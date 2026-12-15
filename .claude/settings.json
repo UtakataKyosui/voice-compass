@@ -14,6 +14,12 @@
         "source": "github",
         "repo": "UtakataKyosui/utakata-cc-mod"
       }
+    },
+    "beautiful-rust": {
+      "source": {
+        "source": "github",
+        "repo": "morganlinton/BeautifulRust"
+      }
     }
   },
   "enabledPlugins": {
@@ -23,6 +29,7 @@
     "task-checkpoint@utakata-cc-mod": true,
     "verification-gate@utakata-cc-mod": true,
     "change-review@utakata-cc-mod": true,
-    "source-citation@utakata-cc-mod": true
+    "source-citation@utakata-cc-mod": true,
+    "beautiful-rust@beautiful-rust": true
   }
 }
