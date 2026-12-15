@@ -1,0 +1,35 @@
+{
+  "env": {
+    "CLAUDE_CODE_ENABLE_FUNCTION_HOOKS": "1"
+  },
+  "extraKnownMarketplaces": {
+    "work-mod": {
+      "source": {
+        "source": "github",
+        "repo": "UtakataKyosui/work-mod"
+      }
+    },
+    "utakata-cc-mod": {
+      "source": {
+        "source": "github",
+        "repo": "UtakataKyosui/utakata-cc-mod"
+      }
+    },
+    "beautiful-rust": {
+      "source": {
+        "source": "github",
+        "repo": "morganlinton/BeautifulRust"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "clarify-fix-request@utakata-cc-mod": true,
+    "approval-guard@utakata-cc-mod": true,
+    "auto-compact@utakata-cc-mod": true,
+    "task-checkpoint@utakata-cc-mod": true,
+    "verification-gate@utakata-cc-mod": true,
+    "change-review@utakata-cc-mod": true,
+    "source-citation@utakata-cc-mod": true,
+    "beautiful-rust@beautiful-rust": true
+  }
+}
