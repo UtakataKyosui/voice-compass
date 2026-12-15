@@ -3,7 +3,7 @@ name = "voice-compass"
 version = "0.1.0"
 description = "A Tauri App"
 authors = ["you"]
-edition = "2024"
+edition.workspace = true
 
 # Existing unused dependencies; remove these exceptions when used or removed.
 [package.metadata.cargo-machete]
@@ -31,45 +31,5 @@ tauri-plugin-process = "2"
 tauri-plugin-shell = "2"
 tauri-plugin-notification = "2"
 
-
-# Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
-[profile.release]
-codegen-units = 1
-lto = true
-opt-level = 3
-panic = "abort"
-strip = true
-
-[lints.rust]
-unsafe_op_in_unsafe_fn = "warn"
-missing_debug_implementations = "warn"
-unreachable_pub = "warn"
-rust_2018_idioms = { level = "warn", priority = -1 }
-
-[lints.clippy]
-all = { level = "warn", priority = -1 }
-pedantic = { level = "warn", priority = -1 }
-unwrap_used = "warn"
-expect_used = "allow"
-panic_in_result_fn = "warn"
-missing_assert_message = "warn"
-allow_attributes = "warn"
-allow_attributes_without_reason = "warn"
-undocumented_unsafe_blocks = "warn"
-multiple_unsafe_ops_per_block = "warn"
-fn_params_excessive_bools = "warn"
-struct_excessive_bools = "warn"
-clone_on_ref_ptr = "warn"
-redundant_clone = "warn"
-rc_buffer = "warn"
-string_add = "warn"
-wildcard_imports = "warn"
-dbg_macro = "warn"
-todo = "warn"
-as_conversions = "warn"
-cast_possible_truncation = "warn"
-cast_sign_loss = "warn"
-module_name_repetitions = "allow"
-must_use_candidate = "allow"
-module_inception = "allow"
-enum_glob_use = "allow"
+[lints]
+workspace = true

@@ -1,6 +1,6 @@
 ## 1. 基盤
 
-- [ ] 1.1 Cargo virtual workspace と `crates/audio-core` を作る（#15）
+- [x] 1.1 Cargo virtual workspace と `crates/audio-core` を作る（#15）
 - [ ] 1.2 CI と package.yml を workspace 対応にする（#16）
 - [ ] 1.3 `docs/AUDIO_PIPELINE.md` に PCM/DSP 仕様を書く（#17）
 - [ ] 1.4 fixtures generator と manifest、ライセンス台帳を作る（#21）
