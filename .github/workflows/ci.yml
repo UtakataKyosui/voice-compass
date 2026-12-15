@@ -42,7 +42,7 @@ jobs:
             fi
             while IFS= read -r -d '' file; do
               case "$file" in
-                src-tauri/*) rust=true ;;
+                src-tauri/*|crates/*|Cargo.toml|Cargo.lock|clippy.toml) rust=true ;;
                 src/*|public/*) frontend=true ;;
                 README.md|LICENSE) ;;
                 *) frontend=true; rust=true ;;
@@ -101,15 +101,15 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            src-tauri/target
-          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+            target
+          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-
       - run: vp install --frozen-lockfile
       - run: vp run build
-      - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
+      - run: cargo fmt --all --check
       - run: cargo check --locked --manifest-path src-tauri/Cargo.toml
-      - run: cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
-      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
   rust-audit:
     runs-on: ubuntu-latest
     steps:
@@ -122,7 +122,7 @@ jobs:
           key: cargo-audit-${{ runner.os }}-${{ runner.arch }}-0.22.2
       - name: Install cargo-audit
         run: command -v cargo-audit || cargo install cargo-audit --version 0.22.2 --locked
-      - run: cargo audit --file src-tauri/Cargo.lock
+      - run: cargo audit --file Cargo.lock
   rust-unused-dependencies:
     needs: changes
     if: needs.changes.outputs.rust == 'true'

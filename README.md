@@ -71,8 +71,14 @@ GitHub Actions の参照はコミット SHA に固定し、Dependabot で更新�
 `vp run lint:duplicates` はコードの重複も検査します。
 
 Rust は `cargo fmt --manifest-path src-tauri/Cargo.toml --check` と
-`cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings`
+`cargo clippy --locked --workspace --all-targets -- -D warnings`
 で確認します。CI の `cargo-audit` はロックファイルの脆弱性を毎回および毎週確認し、
 保守終了などの警告も表示します。`cargo-machete` は未使用の Rust 依存関係を検出します。
 既存の未使用依存 `serde` と `serde_json` は一時的に対象外にしています。
 JavaScript の本番依存関係も `vp pm audit -- --prod` で監査します。
+
+## Rust workspace
+
+ルートの `Cargo.toml` は Cargo の virtual workspace です。`Cargo.lock` と `target/` はルートにあります。
+Tauri に依存しない `crates/audio-core` は `cargo test -p audio-core` で単独にテストできます。
+全体は `cargo test --workspace` で確認します。構成と依存方向は [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) を参照。

@@ -39,9 +39,9 @@ release. Add a tool name to select part of the graph. For example, run
     { "id": "fe-dupes", "description": "重複コードの検出", "command": ["vp", "run", "lint:duplicates"], "timeout_sec": 300 },
     { "id": "fe-test", "description": "フロントエンドのテスト", "command": ["vp", "test", "--passWithNoTests"], "timeout_sec": 600 },
     { "id": "fe-build", "description": "ビルド（tsc と vp build）", "command": ["vp", "run", "build"], "timeout_sec": 600 },
-    { "id": "rust-fmt", "description": "Rust の整形", "command": ["cargo", "fmt", "--manifest-path", "src-tauri/Cargo.toml", "--check"], "timeout_sec": 120 },
-    { "id": "rust-clippy", "description": "clippy（警告はエラー）", "command": ["cargo", "clippy", "--locked", "--manifest-path", "src-tauri/Cargo.toml", "--all-targets", "--", "-D", "warnings"], "timeout_sec": 900 },
-    { "id": "rust-test", "description": "Rust のテスト", "command": ["cargo", "test", "--locked", "--manifest-path", "src-tauri/Cargo.toml"], "timeout_sec": 900 }
+    { "id": "rust-fmt", "description": "Rust の整形", "command": ["cargo", "fmt", "--all", "--check"], "timeout_sec": 120 },
+    { "id": "rust-clippy", "description": "clippy（警告はエラー）", "command": ["cargo", "clippy", "--locked", "--workspace", "--all-targets", "--", "-D", "warnings"], "timeout_sec": 900 },
+    { "id": "rust-test", "description": "Rust のテスト", "command": ["cargo", "test", "--locked", "--workspace"], "timeout_sec": 900 }
   ]
 }
 ```
@@ -50,7 +50,7 @@ Rust のビルドには Tauri 用のシステムライブラリ（Linux では `
 
 ## Rust の書き方
 
-`src-tauri/Cargo.toml` の `[lints]` と `src-tauri/clippy.toml` は [BeautifulRust](https://github.com/morganlinton/BeautifulRust) の `lints/` を、アプリ向けに調整して取り入れたもの。ライブラリ向けの `missing_docs`、`missing_panics_doc`、`missing_errors_doc`、`exhaustive_enums`、`print_stdout`、`print_stderr` は外してある。lint を抑えるときは `#[allow]` ではなく、理由を付けた `#[expect(..., reason = "...")]` を使う。
+ルート `Cargo.toml` の `[workspace.lints]` と `clippy.toml` は [BeautifulRust](https://github.com/morganlinton/BeautifulRust) の `lints/` を、アプリ向けに調整して取り入れたもの。ライブラリ向けの `missing_docs`、`missing_panics_doc`、`missing_errors_doc`、`exhaustive_enums`、`print_stdout`、`print_stderr` は外してある。lint を抑えるときは `#[allow]` ではなく、理由を付けた `#[expect(..., reason = "...")]` を使う。
 
 ## Pull Request の運用
 

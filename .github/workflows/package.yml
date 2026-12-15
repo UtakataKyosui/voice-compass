@@ -26,14 +26,14 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            src-tauri/target
-          key: package-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+            target
+          key: package-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: package-${{ runner.os }}-${{ runner.arch }}-
       - run: vp install --frozen-lockfile
       - run: vp run tauri build -- --locked
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: package-${{ runner.os }}-${{ runner.arch }}
-          path: src-tauri/target/release/bundle/
+          path: target/release/bundle/
           if-no-files-found: error
           retention-days: 7
