@@ -27,7 +27,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
           # push に GITHUB_TOKEN を使うので、認証情報を残す。
