@@ -1,0 +1,28 @@
+{
+  "entities": {
+    "component.desktop_shell": {
+      "signatures": {
+        "src-tauri::src::lib::run": {
+          "file": "src-tauri/src/lib.rs",
+          "signature_hash": "9c5461eb9974b2628347a510547c22f8342f0b2d64f84994c2960a7405537819"
+        }
+      }
+    },
+    "component.web_ui": {
+      "signatures": {
+        "src::App::App": {
+          "file": "src/App.tsx",
+          "signature_hash": "89a0d7ea3cb0e2476a5cd70ddd748c32c3578d2c6c49060ccfb3015783fdf189"
+        }
+      }
+    },
+    "interface.tauri_commands": {
+      "signatures": {
+        "src-tauri::src::lib::greet": {
+          "file": "src-tauri/src/lib.rs",
+          "signature_hash": "ec890d3bfcc35ba8bb0c6f3f711f4ebc28cf36d970ca30f99e425c56359d4bda"
+        }
+      }
+    }
+  }
+}
