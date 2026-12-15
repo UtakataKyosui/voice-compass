@@ -51,3 +51,12 @@ Rust のビルドには Tauri 用のシステムライブラリ（Linux では `
 ## Rust の書き方
 
 `src-tauri/Cargo.toml` の `[lints]` と `src-tauri/clippy.toml` は [BeautifulRust](https://github.com/morganlinton/BeautifulRust) の `lints/` を、アプリ向けに調整して取り入れたもの。ライブラリ向けの `missing_docs`、`missing_panics_doc`、`missing_errors_doc`、`exhaustive_enums`、`print_stdout`、`print_stderr` は外してある。lint を抑えるときは `#[allow]` ではなく、理由を付けた `#[expect(..., reason = "...")]` を使う。
+
+## Pull Request の運用
+
+Mod や Plugin を追加するだけの Pull Request は、作成したらすぐにマージする。レビューの承認を待たない。Draft で作った場合は Ready for review にしてからマージする。
+
+次のような Pull Request には、この扱いを当てはめない。通常どおりレビューと CI の結果を待つ。
+
+- Mod や Plugin の追加に加えて、本体のコードや設定、依存関係を変更するもの
+- 既存の Mod や Plugin を変更、削除するもの
