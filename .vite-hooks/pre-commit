@@ -1,0 +1,79 @@
+#!/usr/bin/env sh
+# ael が入っていない環境ではコミットを止めず、AEL の検査だけを省く。
+if ! command -v ael >/dev/null 2>&1; then
+    echo 'ael が見つからないため AEL の pre-commit 検査を省きました（導入: brew install 0xff-ai/tap/ael）。' >&2
+    exit 0
+fi
+# >>> ael-pre-commit >>>
+(
+    set -e
+    git_env=$(git rev-parse --local-env-vars)
+    # `git -c ael.architect=true commit` accepts a `.ael/` change; read it before `unset`.
+    architect=$(git config --type=bool --get ael.architect || true)
+    checkout=$(git rev-parse --show-toplevel)
+    common=$(git rev-parse --path-format=absolute --git-common-dir)
+    objects=$(git rev-parse --path-format=absolute --git-path objects)
+    index=$(git rev-parse --path-format=absolute --git-path index)
+    format=$(git rev-parse --show-object-format)
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    trap 'exit 1' HUP INT TERM
+    snapshot=$(cd "$tmp" && pwd -P)/worktree
+    if [ -f "$index" ]; then
+        cp "$index" "$tmp/index"
+    fi
+    tree=$(GIT_INDEX_FILE="$tmp/index" git write-tree)
+    if ! head=$(git rev-parse --verify --quiet HEAD); then
+        head="ref: $(git symbolic-ref HEAD)"
+    fi
+    unset $git_env
+    git init --quiet --template= --object-format="$format" "$snapshot"
+    mkdir -p "$snapshot/.git/info"
+    printf '%s\n' '* -text -eol -filter -ident -working-tree-encoding -crlf' > "$snapshot/.git/info/attributes"
+    GIT_OBJECT_DIRECTORY="$objects" git -C "$snapshot" read-tree "$tree"
+    GIT_OBJECT_DIRECTORY="$objects" git -C "$snapshot" -c core.symlinks=true \
+        checkout-index --all --prefix="$snapshot/"
+    printf '%s\n' "$common" > "$snapshot/.git/commondir"
+    printf '%s\n' "$head" > "$snapshot/.git/HEAD"
+    set --
+    base_has_spec=false
+    if GIT_OBJECT_DIRECTORY="$objects" git -C "$snapshot" ls-tree -r --name-only HEAD -- .ael 2>/dev/null \
+        | grep -v '^\.ael/\.gen/' | grep -q '\.k$'; then
+        base_has_spec=true
+    fi
+    staged_has_spec=false
+    if GIT_OBJECT_DIRECTORY="$objects" git -C "$snapshot" ls-tree -r --name-only "$tree" -- .ael 2>/dev/null \
+        | grep -v '^\.ael/\.gen/' | grep -q '\.k$'; then
+        staged_has_spec=true
+    fi
+    if [ "$base_has_spec" = false ]; then
+        [ "$staged_has_spec" = true ] || exit 0
+        set -- --strict
+    fi
+    export AEL_WORKSPACE_ROOT="$checkout"
+    status=0
+    ael --no-daemon --root "$snapshot" check "$@" </dev/null >"$tmp/check.out" 2>&1 || status=$?
+    # Exit 3 means the commit changes `.ael/` against a base that has it.
+    if [ "$status" -ne 3 ]; then
+        cat "$tmp/check.out"
+        exit "$status"
+    fi
+    if [ "$architect" != true ]; then
+        cat "$tmp/check.out"
+        if [ -t 2 ] && ( : </dev/tty ) 2>/dev/null; then
+            printf 'This commit changes .ael/. Accept as architect? [y/N] ' >&2
+            read -r answer </dev/tty || answer=
+            case $answer in
+                [yY] | [yY][eE][sS]) ;;
+                *) exit 3 ;;
+            esac
+        else
+            echo 'ael: this commit changes .ael/. To accept it, commit with `git -c ael.architect=true commit`.' >&2
+            exit 3
+        fi
+    fi
+    ael --no-daemon --root "$snapshot" check --yes --strict
+)
+ael_status=$?
+[ "$ael_status" -eq 0 ] || exit "$ael_status" # ael-managed-hook:1d506e959ee647f2
+# <<< ael-pre-commit <<<
