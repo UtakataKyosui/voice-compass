@@ -42,8 +42,8 @@ Cargoへのフォールバック理由を確認してください。インスト
 Blazeのチェックだけで完了とせず、変更の最終確認には通常のCargoも使ってください。
 
 ```sh
-cargo check --manifest-path src-tauri/Cargo.toml
-cargo test --manifest-path src-tauri/Cargo.toml
+cargo check --locked --workspace
+cargo test --locked --workspace
 ```
 
 配布用ビルドは従来どおり`vp run tauri build`を使います。
@@ -54,13 +54,39 @@ cargo test --manifest-path src-tauri/Cargo.toml
 Rust の変更を判定し、該当する検証とビルドを実行します。共通設定の変更や比較元を
 取得できない場合は両方を検証します。フロントエンドのソースだけを変更した場合は
 関連テストを実行し、ファイルの追加・削除や設定変更時は全テストを実行します。
-依存関係と Rust のビルド結果はキャッシュされます。
+依存関係と Rust のビルド結果（ルートの `target/`）はキャッシュされます。キャッシュの
+キーには OS、arch、Rust ツールチェーン、ルートの `Cargo.lock`、ネイティブ SDK の版を含めます。
 既存ファイルにフォーマット違反があるため、CI では lint と型チェックに加えて
 ワークフローのフォーマットを確認します。全体の `vp check` は違反解消後に有効化できます。
 
 Actions の「Package」を手動実行すると、Linux、macOS、Windows の配布物を
 成果物として7日間保存します。署名、公開、配布先へのデプロイは設定していません。
 GitHub Actions の参照はコミット SHA に固定し、Dependabot で更新を確認します。
+
+### PR の差分と起動するジョブ
+
+分類は `.github/scripts/classify-changes.sh` が行います。`cargo audit`、`pnpm audit`、
+`actions-lock` は差分に関係なく毎回動きます。
+
+| 変更内容 | frontend | rust | rust-unused-dependencies |
+| --- | --- | --- | --- |
+| Rust のみ（`src-tauri/**`、`crates/**`、`Cargo.toml`、`Cargo.lock`、`clippy.toml`、`rust-toolchain.toml`） | 省略 | 実行 | 実行 |
+| フロントのみ（`src/**`、`public/**`） | 実行 | 省略 | 省略 |
+| `fixtures/**` のみ | 省略 | 実行 | 実行 |
+| 共通 workflow・設定（上記以外。例: `ci.yml`、`package.json`） | 実行 | 実行 | 実行 |
+| docs のみ（`README.md`、`LICENSE`、`docs/**`） | 省略 | 省略 | 省略 |
+
+`rust` ジョブは workspace 全体に対して `cargo fmt --all --check`、
+`cargo check --locked --workspace`、`cargo clippy --locked --workspace --all-targets -- -D warnings`、
+`cargo test --locked --workspace` を実行します。実行前に `cargo metadata` で、
+workspace のルート、`target/` の位置、`Cargo.lock` が 1 個であることを確認します。
+SDK なしの core 検査と、macOS arm64 の SDK 統合検査は分けます。後者は native backend を
+追加する PR（#19）で別 job として足します。
+
+ネイティブ SDK は固定した release asset を取得し、SHA-256 を照合します
+（`.github/scripts/fetch-sdk-asset.sh`）。不一致のときは失敗し、別の版へは
+フォールバックしません。配布物は `target/release/bundle/` に出力します
+（`--target` を指定した場合は `target/<triple>/release/bundle/`）。
 
 ### コード品質
 
@@ -70,7 +96,7 @@ GitHub Actions の参照はコミット SHA に固定し、Dependabot で更新�
 解消した項目は確認のうえ基準から削除してください。新しい検出は CI を失敗させます。
 `vp run lint:duplicates` はコードの重複も検査します。
 
-Rust は `cargo fmt --manifest-path src-tauri/Cargo.toml --check` と
+Rust は `cargo fmt --all --check` と
 `cargo clippy --locked --workspace --all-targets -- -D warnings`
 で確認します。CI の `cargo-audit` はロックファイルの脆弱性を毎回および毎週確認し、
 保守終了などの警告も表示します。`cargo-machete` は未使用の Rust 依存関係を検出します。

@@ -27,10 +27,12 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: package-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
+          key: package-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-sdk-none
           restore-keys: package-${{ runner.os }}-${{ runner.arch }}-
       - run: vp install --frozen-lockfile
       - run: vp run tauri build -- --locked
+      # workspace のルートが target/ になる。--target を指定する場合は target/<triple>/release/bundle/ へ変える。
+      # 3 OS の matrix は維持する。未対応の capability（native HRTF など）は各 OS で明示的に無効のままにする。
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: package-${{ runner.os }}-${{ runner.arch }}
