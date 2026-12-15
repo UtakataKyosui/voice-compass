@@ -57,3 +57,7 @@ Rust のビルドには Tauri 用のシステムライブラリ（Linux では `
 Claude Code Plugin の追加だけの Pull Request は、CI（`.github/workflows/ci.yml` の `auto-merge-plugin`）が自動でマージする。手動でマージしない。
 
 対象は、`.claude/settings.json` だけを変更し、`enabledPlugins` に登録済みのマーケットプレイスのプラグインを追加するだけのもの。判定は `.github/scripts/is-plugin-addition.mjs` が行う。`env` やマーケットプレイスの変更、既存プラグインの変更や削除を含むものは対象外で、通常どおりレビューを待つ。
+
+## Issue の仕様化（OpenSpec と AEL）
+
+Issue を詳細化して仕様にするときは `.agents/skills/issue-spec-pipeline/SKILL.md` に従う。OpenSpec（`openspec/`）で人が読む仕様を書き、AEL（`.ael/`）で機械的に検証できる仕様に落とし、`openspec validate --strict` と `ael check --strict --depth` を通す。`ael lock` とコミットの前には利用者に確認する。
