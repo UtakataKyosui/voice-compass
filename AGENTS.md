@@ -51,3 +51,9 @@ Rust のビルドには Tauri 用のシステムライブラリ（Linux では `
 ## Rust の書き方
 
 `src-tauri/Cargo.toml` の `[lints]` と `src-tauri/clippy.toml` は [BeautifulRust](https://github.com/morganlinton/BeautifulRust) の `lints/` を、アプリ向けに調整して取り入れたもの。ライブラリ向けの `missing_docs`、`missing_panics_doc`、`missing_errors_doc`、`exhaustive_enums`、`print_stdout`、`print_stderr` は外してある。lint を抑えるときは `#[allow]` ではなく、理由を付けた `#[expect(..., reason = "...")]` を使う。
+
+## Pull Request の運用
+
+Claude Code Plugin の追加だけの Pull Request は、CI（`.github/workflows/ci.yml` の `auto-merge-plugin`）が自動でマージする。手動でマージしない。
+
+対象は、`.claude/settings.json` だけを変更し、`enabledPlugins` に登録済みのマーケットプレイスのプラグインを追加するだけのもの。判定は `.github/scripts/is-plugin-addition.mjs` が行う。`env` やマーケットプレイスの変更、既存プラグインの変更や削除を含むものは対象外で、通常どおりレビューを待つ。
