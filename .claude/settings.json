@@ -1,7 +1,4 @@
 {
-  "env": {
-    "CLAUDE_CODE_ENABLE_FUNCTION_HOOKS": "1"
-  },
   "extraKnownMarketplaces": {
     "work-mod": {
       "source": {
@@ -15,8 +12,5 @@
         "repo": "UtakataKyosui/utakata-cc-mod"
       }
     }
-  },
-  "enabledPlugins": {
-    "task-flow@work-mod": true
   }
 }
