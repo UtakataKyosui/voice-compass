@@ -1,0 +1,48 @@
+name: Update actions.lock
+on:
+  # Dependabot が workflow の uses を更新したら actions.lock も揃える。
+  # pull_request では Dependabot の GITHUB_TOKEN が読み取り専用になり push できないため、
+  # pull_request_target を使う。PR のコードは実行せず、`gh actions-lock` だけを走らせる。
+  pull_request_target:
+    paths:
+      - ".github/workflows/**"
+  # 初回の actions.lock 生成や、手動での再生成に使う。実行したブランチへ commit する。
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: actions-lock-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  relock:
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (
+        github.actor == 'dependabot[bot]'
+        && github.event.pull_request.head.repo.full_name == github.repository
+      )
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          # push に GITHUB_TOKEN を使うので、認証情報を残す。
+          persist-credentials: true
+      - run: gh extension install github/gh-actions-lock
+      - run: gh actions-lock
+      - name: Commit actions.lock
+        shell: bash
+        run: |
+          if [[ -z "$(git status --porcelain -- .github/workflows)" ]]; then
+            echo "actions.lock is up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/workflows
+          git commit -m "chore: actions.lock を更新する"
+          git push origin "HEAD:refs/heads/$BRANCH"
