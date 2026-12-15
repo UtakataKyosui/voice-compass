@@ -25,3 +25,29 @@ release. Add a tool name to select part of the graph. For example, run
 - [ ] If setup, runtime, or package-manager behavior looks wrong, run `vp env doctor` and include its output when asking for help.
 
 <!--VITE PLUS END-->
+
+## 完了前の検証（verification-gate）
+
+作業の完了を宣言する前に、次の検証条件を `mcp__verification-gate__verify_define` で登録し、変更後に `verify_run` を `{}` で実行する。条件は CI（`.github/workflows/ci.yml`）の手順と揃えてある。Rust を変更していないときは `rust-` で始まる条件を、フロントエンドを変更していないときは `fe-` で始まる条件を、`verify_run` の `id` で個別に省いてよい。
+
+```json
+{
+  "conditions": [
+    { "id": "fe-check", "description": "型・lint（vp check）", "command": ["vp", "check", "--no-fmt"], "timeout_sec": 300 },
+    { "id": "fe-biome", "description": "Biome lint", "command": ["vp", "run", "lint:biome"], "timeout_sec": 300 },
+    { "id": "fe-fallow", "description": "未使用コードの検出", "command": ["vp", "run", "lint:fallow"], "timeout_sec": 300 },
+    { "id": "fe-dupes", "description": "重複コードの検出", "command": ["vp", "run", "lint:duplicates"], "timeout_sec": 300 },
+    { "id": "fe-test", "description": "フロントエンドのテスト", "command": ["vp", "test", "--passWithNoTests"], "timeout_sec": 600 },
+    { "id": "fe-build", "description": "ビルド（tsc と vp build）", "command": ["vp", "run", "build"], "timeout_sec": 600 },
+    { "id": "rust-fmt", "description": "Rust の整形", "command": ["cargo", "fmt", "--manifest-path", "src-tauri/Cargo.toml", "--check"], "timeout_sec": 120 },
+    { "id": "rust-clippy", "description": "clippy（警告はエラー）", "command": ["cargo", "clippy", "--locked", "--manifest-path", "src-tauri/Cargo.toml", "--all-targets", "--", "-D", "warnings"], "timeout_sec": 900 },
+    { "id": "rust-test", "description": "Rust のテスト", "command": ["cargo", "test", "--locked", "--manifest-path", "src-tauri/Cargo.toml"], "timeout_sec": 900 }
+  ]
+}
+```
+
+Rust のビルドには Tauri 用のシステムライブラリ（Linux では `libwebkit2gtk-4.1-dev` など）が要る。
+
+## Rust の書き方
+
+`src-tauri/Cargo.toml` の `[lints]` と `src-tauri/clippy.toml` は [BeautifulRust](https://github.com/morganlinton/BeautifulRust) の `lints/` を、アプリ向けに調整して取り入れたもの。ライブラリ向けの `missing_docs`、`missing_panics_doc`、`missing_errors_doc`、`exhaustive_enums`、`print_stdout`、`print_stderr` は外してある。lint を抑えるときは `#[allow]` ではなく、理由を付けた `#[expect(..., reason = "...")]` を使う。
