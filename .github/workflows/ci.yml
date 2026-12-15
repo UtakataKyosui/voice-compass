@@ -1,4 +1,18 @@
 name: CI
+# PR の差分と起動するジョブ（分類は .github/scripts/classify-changes.sh）:
+#
+# | 変更内容                                                    | frontend | rust | rust-unused-dependencies | audit 系・actions-lock |
+# | ----------------------------------------------------------- | -------- | ---- | ------------------------ | ---------------------- |
+# | Rust のみ（src-tauri/**, crates/**, Cargo.toml/lock, rust-toolchain.toml） | skip | run | run | run |
+# | フロントのみ（src/**, public/**）                           | run      | skip | skip                     | run                    |
+# | fixtures/** のみ                                            | skip     | run  | run                      | run                    |
+# | 共通 workflow・設定（上記以外、例: ci.yml, package.json）   | run      | run  | run                      | run                    |
+# | docs のみ（README.md, LICENSE, docs/**）                    | skip     | skip | skip                     | run                    |
+#
+# base を判定できない push・schedule・workflow_dispatch は frontend と rust の両方を実行する。
+# 任意のジョブ失敗（skip は除く）で auto-merge-plugin は動かない。
+# SDK なしの core 検査（rust ジョブ）と macOS arm64 SDK 統合検査は分離する。
+# SDK 統合検査の job は #19 が native backend を追加する PR で足す。mock だけが通った CI を HRTF の合格にしない。
 on:
   pull_request:
   push:
@@ -8,6 +22,9 @@ on:
     - cron: "17 3 * * 1"
 permissions:
   contents: read
+env:
+  # cache key 用。SDK を採用したら固定 release asset の版に更新する（現在は SDK なし）。
+  NATIVE_SDK_VERSION: none
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -40,14 +57,9 @@ jobs:
             if git diff --name-status --no-renames "$BASE" "$HEAD" | grep -qv '^M[[:space:]]src/'; then
               test_base=''
             fi
-            while IFS= read -r -d '' file; do
-              case "$file" in
-                src-tauri/*) rust=true ;;
-                src/*|public/*) frontend=true ;;
-                README.md|LICENSE) ;;
-                *) frontend=true; rust=true ;;
-              esac
-            done < <(git diff --name-only -z "$BASE" "$HEAD")
+            result=$(git diff --name-only -z "$BASE" "$HEAD" | .github/scripts/classify-changes.sh)
+            frontend=$(sed -n 's/^frontend=//p' <<<"$result")
+            rust=$(sed -n 's/^rust=//p' <<<"$result")
           fi
           {
             echo "frontend=$frontend"
@@ -96,20 +108,30 @@ jobs:
           node-version: "24.22.1"
           cache: true
       - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev librsvg2-dev patchelf
+      - name: Get Rust toolchain version
+        id: toolchain
+        run: echo "rustc=$(rustc -V | tr ' ' '-')" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6.1.0
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            src-tauri/target
-          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src-tauri/Cargo.lock') }}
-          restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-
+            target
+          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.rustc }}-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-sdk-${{ env.NATIVE_SDK_VERSION }}
+          restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.rustc }}-
       - run: vp install --frozen-lockfile
       - run: vp run build
-      - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
-      - run: cargo check --locked --manifest-path src-tauri/Cargo.toml
-      - run: cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
-      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: Verify workspace layout
+        run: |
+          meta=$(cargo metadata --format-version 1 --no-deps --locked)
+          jq -r '.workspace_members[]' <<<"$meta" | sort
+          test "$(jq -r .workspace_root <<<"$meta")" = "$GITHUB_WORKSPACE"
+          test "$(jq -r .target_directory <<<"$meta")" = "$GITHUB_WORKSPACE/target"
+          test "$(git ls-files '*Cargo.lock' | wc -l)" = 1
+      - run: cargo fmt --all --check
+      - run: cargo check --locked --workspace
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
   rust-audit:
     runs-on: ubuntu-latest
     steps:
@@ -122,7 +144,7 @@ jobs:
           key: cargo-audit-${{ runner.os }}-${{ runner.arch }}-0.22.2
       - name: Install cargo-audit
         run: command -v cargo-audit || cargo install cargo-audit --version 0.22.2 --locked
-      - run: cargo audit --file src-tauri/Cargo.lock
+      - run: cargo audit --file Cargo.lock
   rust-unused-dependencies:
     needs: changes
     if: needs.changes.outputs.rust == 'true'
@@ -137,7 +159,7 @@ jobs:
           key: cargo-machete-${{ runner.os }}-${{ runner.arch }}-0.9.1
       - name: Install cargo-machete
         run: command -v cargo-machete || cargo install cargo-machete --version 0.9.1 --locked
-      - run: cargo machete src-tauri
+      - run: cargo machete
   javascript-audit:
     runs-on: ubuntu-latest
     steps:
