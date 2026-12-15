@@ -1,0 +1,11 @@
+[package]
+name = "audio-core"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+description = "Tauri や音声 I/O に依存しない音声処理のコア"
+
+[dependencies]
+
+[lints]
+workspace = true

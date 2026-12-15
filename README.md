@@ -42,8 +42,8 @@ Cargoへのフォールバック理由を確認してください。インスト
 Blazeのチェックだけで完了とせず、変更の最終確認には通常のCargoも使ってください。
 
 ```sh
-cargo check --manifest-path src-tauri/Cargo.toml
-cargo test --manifest-path src-tauri/Cargo.toml
+cargo check --locked --workspace
+cargo test --locked --workspace
 ```
 
 配布用ビルドは従来どおり`vp run tauri build`を使います。
@@ -70,7 +70,7 @@ GitHub Actions の参照はコミット SHA に固定し、Dependabot で更新�
 
 | 変更内容 | frontend | rust | rust-unused-dependencies |
 | --- | --- | --- | --- |
-| Rust のみ（`src-tauri/**`、`crates/**`、`Cargo.toml`、`Cargo.lock`、`rust-toolchain.toml`） | 省略 | 実行 | 実行 |
+| Rust のみ（`src-tauri/**`、`crates/**`、`Cargo.toml`、`Cargo.lock`、`clippy.toml`、`rust-toolchain.toml`） | 省略 | 実行 | 実行 |
 | フロントのみ（`src/**`、`public/**`） | 実行 | 省略 | 省略 |
 | `fixtures/**` のみ | 省略 | 実行 | 実行 |
 | 共通 workflow・設定（上記以外。例: `ci.yml`、`package.json`） | 実行 | 実行 | 実行 |
@@ -102,3 +102,9 @@ Rust は `cargo fmt --all --check` と
 保守終了などの警告も表示します。`cargo-machete` は未使用の Rust 依存関係を検出します。
 既存の未使用依存 `serde` と `serde_json` は一時的に対象外にしています。
 JavaScript の本番依存関係も `vp pm audit -- --prod` で監査します。
+
+## Rust workspace
+
+ルートの `Cargo.toml` は Cargo の virtual workspace です。`Cargo.lock` と `target/` はルートにあります。
+Tauri に依存しない `crates/audio-core` は `cargo test -p audio-core` で単独にテストできます。
+全体は `cargo test --workspace` で確認します。構成と依存方向は [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) を参照。
