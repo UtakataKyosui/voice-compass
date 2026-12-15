@@ -148,3 +148,49 @@ jobs:
         with:
           node-version: "24.22.1"
       - run: vp pm audit -- --prod
+  auto-merge-plugin:
+    # Claude Code Plugin の追加だけの PR は、他のジョブがすべて成功したらマージする。
+    needs:
+      - changes
+      - frontend
+      - rust
+      - rust-audit
+      - rust-unused-dependencies
+      - javascript-audit
+    if: >-
+      !cancelled()
+      && !contains(needs.*.result, 'failure')
+      && !contains(needs.*.result, 'cancelled')
+      && github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Merge a plugin-only pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          files=$(gh api "repos/$GH_REPO/pulls/$PR/files" --paginate --jq '.[] | "\(.status) \(.filename)"')
+          if [[ "$files" != "modified .claude/settings.json" ]]; then
+            echo "Not a plugin-only pull request: changed files are not just .claude/settings.json"
+            exit 0
+          fi
+          merge_base=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
+          git show "$merge_base:.claude/settings.json" > "$RUNNER_TEMP/base.json"
+          git show "$HEAD_SHA:.claude/settings.json" > "$RUNNER_TEMP/head.json"
+          node .github/scripts/is-plugin-addition.mjs "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json" || exit 0
+          if [[ "$(gh pr view "$PR" --json isDraft --jq .isDraft)" == "true" ]]; then
+            gh pr ready "$PR"
+          fi
+          gh pr merge "$PR" --merge --match-head-commit "$HEAD_SHA"

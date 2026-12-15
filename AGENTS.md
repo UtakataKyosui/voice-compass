@@ -54,9 +54,6 @@ Rust のビルドには Tauri 用のシステムライブラリ（Linux では `
 
 ## Pull Request の運用
 
-Mod や Plugin を追加するだけの Pull Request は、作成したらすぐにマージする。レビューの承認を待たない。Draft で作った場合は Ready for review にしてからマージする。
+Claude Code Plugin の追加だけの Pull Request は、CI（`.github/workflows/ci.yml` の `auto-merge-plugin`）が自動でマージする。手動でマージしない。
 
-次のような Pull Request には、この扱いを当てはめない。通常どおりレビューと CI の結果を待つ。
-
-- Mod や Plugin の追加に加えて、本体のコードや設定、依存関係を変更するもの
-- 既存の Mod や Plugin を変更、削除するもの
+対象は、`.claude/settings.json` だけを変更し、`enabledPlugins` に登録済みのマーケットプレイスのプラグインを追加するだけのもの。判定は `.github/scripts/is-plugin-addition.mjs` が行う。`env` やマーケットプレイスの変更、既存プラグインの変更や削除を含むものは対象外で、通常どおりレビューを待つ。
