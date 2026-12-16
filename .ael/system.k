@@ -90,6 +90,9 @@ ael.Component("dsp_core") {
         ael.Forbid(ref.component("render_cli")) {
             reason = "Issue #8: DSP コアは CLI に依存せず、CLI が DSP を呼ぶ向きに限る。"
         }
+        ael.Forbid(ref.component("trajectory")) {
+            reason = "Issue #9（e02-spatial-trajectory の D1）: DSP コアは軌跡 JSON を知らず、block ごとの Params だけを受け取る。E-03（#10）のリアルタイム処理で serde_json を持ち込まないため。"
+        }
     ]
 }
 
@@ -143,15 +146,17 @@ ael.Operation(ref.component("render_cli"), "render") {
         "入力は RIFF/WAVE、48,000Hz、1ch、PCM16 または float32。"
         "入力と出力は別のパス。出力が既にあるときは --overwrite が指定されている。"
         "--gain-db は -60〜0。"
+        "--trajectory を指定するときは、軌跡 JSON が schema v1 の検証を通り、全キーの time_s が入力長以下（e02-spatial-trajectory、Issue #9）。"
     ]
     post = [
         "出力は 48,000Hz、2ch、L/R interleaved、IEEE float32。"
         "全サンプルの絶対値は 0.891251 以下で、制限した数を limited_samples に報告する。"
         "preserve では output_frames = input_frames + tail_frames、trim では output_frames = input_frames。"
         "stdout に input_frames/output_frames/tail_frames/peak/limited_samples/engine/version の JSON を書き、終了コード 0。"
+        "--trajectory のとき、各 block の位置は block 先頭の入力フレーム番号 / 48000 秒で評価した値で、block ごとの位置を JSON Lines のログに残す（Issue #9）。"
     ]
     errors = {
-        "exit_2_invalid_input" = "引数と入力仕様の誤り（対応外形式、破損 header、NaN/Inf/範囲外、空入力、既存出力、同一パス）。終了コード 2 で、既存の出力ファイルは変わらない。"
+        "exit_2_invalid_input" = "引数と入力仕様の誤り（対応外形式、破損 header、NaN/Inf/範囲外、空入力、既存出力、同一パス、不正な軌跡と終端を越えるキー）。終了コード 2 で、既存の出力ファイルは変わらない。"
         "exit_3_io" = "IO の失敗と RIFF 上限への到達。終了コード 3 で、既存の出力ファイルは変わらない。"
         "exit_4_dsp" = "DSP の失敗。終了コード 4 で、既存の出力ファイルは変わらない。"
     }
@@ -165,4 +170,98 @@ ael.Decision("e01_wav_via_hound_in_separate_crate") {
         "wav_io_in_audio_core" = "DSP コアが hound に依存し、リアルタイム処理（#10）での再利用時に不要な依存が残る。"
     }
     governs = [ref.component("audio_io"), ref.component("render_cli").operation("render")]
+}
+
+# ---- E-02 3D 定位・移動・距離制御（OpenSpec change: e02-spatial-trajectory、Issue #9）----
+# spec-first: crate ができた時点で impl.Bind（owns と code）を足す。
+# 方向ベクトル変換（spatial-dsp の coords.rs）と方位の正規化は E-00 で実装済みで、dsp_core に属する。
+
+ael.Component("trajectory") {
+    runtime = "rust_library_crate"
+    title = "音源の軌跡"
+    statement = "crates/trajectory。軌跡 JSON schema v1 の読み込みと検証、位置の補間、block 先頭での評価を行い、Params の列を返す（e02-spatial-trajectory の trajectory、Issue #9）。"
+    uses = [ael.Use(ref.component("dsp_core")) {
+        purpose = "audio-core の Params と Params::validate を使い、キーの位置の範囲検査を DSP と揃える。"
+    }]
+    forbids = [
+        ael.Forbid(ref.component("audio_io")) {
+            reason = "Issue #9（D1）: 軌跡は WAV 入出力を知らない。入力長は呼び出し側がフレーム数で渡す。"
+        }
+        ael.Forbid(ref.component("render_cli")) {
+            reason = "Issue #9（D1）: 軌跡は CLI から使われる側で、E-05（#12）の UI からも再利用する。"
+        }
+        ael.Forbid(ref.component("desktop_shell")) {
+            reason = "Issue #9（D1）: 軌跡のモデルは GUI に依存しない。"
+        }
+    ]
+}
+
+ael.Operation(ref.component("trajectory"), "parse") {
+    title = "軌跡 JSON の読み込み"
+    statement = "軌跡 JSON schema v1 を読み、検証を通ったキーフレーム列を返す（e02-spatial-trajectory の trajectory、Issue #9）。"
+    pre = ["入力は UTF-8 の JSON。入力ファイルの長さ（入力フレーム数）が分かっている。"]
+    post = [
+        "キーは 1 つ以上、先頭の time_s は 0、時刻は有限かつ厳密昇順。"
+        "各キーの方位角・仰角・距離は Params::validate を通る（仰角 [-90, 90]、距離 [0.1, 10] m）。"
+        "全キーの time_s は入力フレーム数 / 48000 以下。"
+        "キーの順序は入力のまま。並べ替えも clamp もしない。"
+    ]
+    errors = {
+        "unsupported_schema_version" = "schema_version が 1 でない。フィールド schema_version と理由を返す。"
+        "empty_keyframes" = "keyframes が空。"
+        "first_time_not_zero" = "先頭キーの time_s が 0 でない。keyframes[0].time_s と理由を返す。"
+        "not_strictly_increasing" = "負の時刻、重複、順不同。最初に崩れたキーの JSON パスと理由を返す。"
+        "not_finite" = "時刻または位置に NaN/Inf がある。"
+        "out_of_range" = "仰角または距離が範囲外。"
+        "beyond_end_of_input" = "入力の終端より後の time_s を持つキーがある。"
+    }
+}
+
+ael.Operation(ref.component("trajectory"), "position_at") {
+    title = "時刻の位置の評価"
+    statement = "検証済みの軌跡を指定時刻で評価し、補間した位置を Params として返す（e02-spatial-trajectory の trajectory、Issue #9）。"
+    pre = ["軌跡は parse を通っている。時刻は 0 以上の有限値。"]
+    post = [
+        "方位は最短角度の線形補間で、差がちょうど 180° のときは正方向を選ぶ。結果は [-180, 180) に正規化する。"
+        "仰角と距離は時刻に対して線形補間する。"
+        "最終キーより後の時刻では最後のキーの位置を返す。"
+        "返す Params は Params::validate を通る。"
+    ]
+}
+
+ael.Operation(ref.component("dsp_core"), "apply_position") {
+    title = "block の位置の適用"
+    statement = "block 先頭でスナップショットした位置から方向と距離ゲインを決め、その block 全体に適用する（e02-spatial-trajectory の spatial-position、Issue #9）。"
+    pre = ["Params は Params::validate を通っている（距離 [0.1, 10] m）。"]
+    post = [
+        "方向は (cos(e)sin(a), sin(e), -cos(e)cos(a)) の単位ベクトルで、SDK の型への変換は adapter の中だけで行う。"
+        "左右両チャネルに振幅ゲイン min(1, 1/distance_m) を掛ける。ゲインは 0.1 以上 1 以下。"
+        "近接 HRTF、伝搬遅延、Doppler は適用しない。"
+        "オフラインでは追加の ramp をかけない。ライブの手動更新は 20ms（960 frames）で線形に ramp する。"
+    ]
+    errors = {
+        "invalid_parameter" = "非 finite、仰角範囲外、距離が [0.1, 10] m の外。InvalidParameter を返し、clamp しない。"
+    }
+}
+
+ael.Decision("e02_trajectory_outside_dsp_core") {
+    title = "軌跡を DSP コアの外に置く"
+    statement = "軌跡 JSON の読み込みと補間は trajectory crate に置き、DSP コアは block ごとの Params だけを受け取る。"
+    rationale = "Issue #9 の確定仕様は方向を block 先頭で評価するとだけ定める。DSP コアを JSON に依存させないことで、E-03（#10）のリアルタイム処理と E-05（#12）の UI で同じ部品を再利用できる（e02-spatial-trajectory の D1）。"
+    rejected_alternatives = {
+        "trajectory_in_spatial_dsp" = "DSP コアが serde_json に依存し、リアルタイム処理で不要な依存が残る。"
+        "trajectory_in_cli" = "UI（#12）から同じ軌跡のモデルを使えない。"
+    }
+    governs = [ref.component("trajectory"), ref.component("trajectory").operation("parse")]
+}
+
+ael.Decision("e02_reject_out_of_range_positions") {
+    title = "範囲外の位置を拒否する"
+    statement = "範囲外や非有限の位置と不正な軌跡は、clamp や並べ替えをせずにフィールドと理由付きで拒否する。"
+    rationale = "Issue #9 の確定仕様が「範囲外を拒否（黙って clamp しない）」「順不同を勝手に並べ替えず、フィールドと理由を返す」と定めるため。"
+    rejected_alternatives = {
+        "clamp_distance" = "距離 0 などの誤りが気づかれずに出力され、意図しない音量になる。"
+        "sort_keyframes" = "書き手の誤りが隠れ、再現用の軌跡とログが入力と食い違う。"
+    }
+    governs = [ref.component("trajectory").operation("parse"), ref.component("dsp_core").operation("apply_position")]
 }
