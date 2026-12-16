@@ -24,6 +24,8 @@
 ## Decisions
 
 ### D1. 軌跡は新しい crate `crates/trajectory` に置く
+利用者が PR #60 のレビューで承認した（2026-12-16）。
+
 軌跡 JSON の型、serde による読み込み、検証、補間、block 先頭での評価を `trajectory` crate に置く。出力は `audio_core::Params` の列で、DSP コア（`audio-core`、`spatial-dsp`）は軌跡を知らない。CLI が軌跡を評価し、block ごとに `Params` を processor に渡す。
 - 却下: `spatial-dsp` に入れる案。DSP コアが serde_json に依存し、E-03（#10）のリアルタイム処理で不要な依存が残る
 - 却下: CLI に直接書く案。E-05（#12）の UI から同じ軌跡を使えなくなる
