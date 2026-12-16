@@ -1,0 +1,18 @@
+[package]
+name = "spatial-dsp"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+description = "mono から stereo への HRTF 空間化（Issue #19 の PoC）。Steam Audio は feature で有効にする"
+
+[features]
+# 既定はオフ。オンにすると Steam Audio 4.8.1 の binaural effect を使う processor が入る。
+# リンクには環境変数 STEAM_AUDIO_SDK_DIR（展開済み SDK のルート）が必要。
+steam-audio = ["dep:steam-audio-sys", "steam-audio-sys/steam-audio"]
+
+[dependencies]
+audio-core.workspace = true
+steam-audio-sys = { workspace = true, optional = true }
+
+[lints]
+workspace = true

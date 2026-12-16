@@ -1,0 +1,16 @@
+[package]
+name = "steam-audio-sys"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+description = "Steam Audio 4.8.1 C API のうち binaural effect に必要な部分だけの手書き FFI 宣言"
+
+[features]
+# 既定はオフ。SDK なしでもビルドとテストが通る。
+# オンにすると build.rs が環境変数 STEAM_AUDIO_SDK_DIR の SDK を検査して libphonon にリンクする。
+steam-audio = []
+
+[dependencies]
+
+[lints]
+workspace = true
