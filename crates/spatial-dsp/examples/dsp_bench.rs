@@ -593,6 +593,9 @@ fn steady_section(
     })
 }
 
+/// live 準備基準（Issue #22）を判定する block 長。
+const LIVE_BLOCK_FRAMES: usize = 256;
+
 fn nanos_to_secs(ns: u64) -> f64 {
     std::time::Duration::from_nanos(ns).as_secs_f64()
 }
@@ -664,7 +667,12 @@ fn measure_condition(
                         .with("offline_rtf_lt_1", Json::Bool(stats::meets_offline_target(rtf)))
                         .with(
                             "live_criteria_met",
-                            Json::Bool(stats::meets_live_criteria(ratio, over_budget)),
+                            // live 準備基準は 256 frames だけで判定する。他の block 長は null。
+                            if block_frames == LIVE_BLOCK_FRAMES {
+                                Json::Bool(stats::meets_live_criteria(ratio, over_budget))
+                            } else {
+                                Json::Null
+                            },
                         ),
                 ),
         )
