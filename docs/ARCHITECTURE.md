@@ -1,0 +1,58 @@
+# アーキテクチャ
+
+## 構成（#15 時点）
+
+```text
+voice-compass/
+├── Cargo.toml          # Cargo の virtual workspace（resolver = "3"、edition 2024）
+├── Cargo.lock          # workspace 全体で 1 つ。commit する
+├── clippy.toml         # workspace 共通の clippy 設定
+├── target/             # 全 crate のビルド成果物（git 管理外）
+├── crates/
+│   └── audio-core/     # Tauri や音声 I/O に依存しない音声処理のコア
+├── src-tauri/          # Tauri アプリ（package: voice-compass、lib: voice_compass_lib）
+├── src/                # React フロントエンド
+├── package.json        # vp run build / vp run tauri dev / blaze:* などのスクリプト
+├── pnpm-workspace.yaml
+└── vite.config.ts
+```
+
+フロントエンドは Vite+（`vp`）でビルドし、`dist/` を Tauri が `src-tauri/tauri.conf.json` の
+`frontendDist` から読み込む。Tauri の起動は `vp run tauri dev`、パッケージは `vp run tauri build`。
+
+## crate の責務と依存方向
+
+| crate | 責務 | 依存してよいもの |
+| --- | --- | --- |
+| `audio-core` | 純粋な音声処理（数値計算、データ型） | 標準ライブラリと純 Rust の小さな crate だけ |
+| `audio-io`（予定） | cpal / hound による入出力 | `audio-core` |
+| `spatial-dsp`（予定） | 空間化 DSP | `audio-core` |
+| `steam-audio-sys`（予定、#19） | SDK のバインディング | 必要になってから追加 |
+| `voice-compass`（`src-tauri`） | Tauri アプリ、UI との橋渡し | 上記すべて |
+
+依存は `src-tauri` / `voice-compass-cli` → `audio-io` / `spatial-dsp` → `audio-core` の一方向とする。
+`audio-core` は Tauri、cpal、hound、各種 SDK に依存しない。これにより `cargo test -p audio-core` は
+Tauri のシステムライブラリ（webkit2gtk など）も Tauri ランタイムも無い環境で動く。
+
+未実装の crate は空のまま追加しない。必要になった Issue で members に足す。
+
+## workspace の決定事項
+
+- `default-members` は `audio-core`。ルートで素の `cargo test` を打つと速いコアだけを検査する。
+  全体の検査は `--workspace` を明示する（CI も同様）。
+- edition、lint（`[workspace.lints]`）、release profile はルートで共有する。各 crate は
+  `edition.workspace = true` と `[lints] workspace = true` を書く。
+- `Cargo.lock` と `target/` はルートに 1 つ。旧 `src-tauri/Cargo.lock` は `git mv` で移し、
+  依存のバージョンは変えていない。
+- `--manifest-path src-tauri/Cargo.toml` を使う既存コマンド（Blaze の `blaze:*` スクリプト、
+  `cargo machete src-tauri` など）はそのまま動く。Cargo が親ディレクトリの workspace を見つけるため、
+  lockfile と target はルートのものが使われる。
+
+## 移行で変えた箇所
+
+- `.github/workflows/ci.yml`：キャッシュのパスとキーをルートの `target/` と `Cargo.lock` に変更。
+  変更検知に `crates/*`、ルートの `Cargo.toml` / `Cargo.lock` / `clippy.toml` を追加。
+  fmt / clippy / test を `--all` / `--workspace` にした。本格的な検査範囲の拡張は #16。
+- `.github/workflows/package.yml`：キャッシュと成果物のパスを `target/release/bundle/` に変更。
+- `cargo audit --file Cargo.lock`。
+- `.gitignore` にルートの `/target/` を追加した。
