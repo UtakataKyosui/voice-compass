@@ -16,3 +16,8 @@ steam-audio-sys = { workspace = true, optional = true }
 
 [lints]
 workspace = true
+
+# 実エンジンの処理時間を測る。SDK が要るので feature なしではビルド対象から外す。
+[[example]]
+name = "dsp_bench"
+required-features = ["steam-audio"]
