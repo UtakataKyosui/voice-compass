@@ -128,18 +128,19 @@ ael.Operation(ref.component("render_cli"), "render") {
         "preserve では output_frames = input_frames + tail_frames、trim では output_frames = input_frames。"
         "stdout に input_frames/output_frames/tail_frames/peak/limited_samples/engine/version の JSON を書き、終了コード 0。"
     ]
-    errors = [
-        "引数と入力仕様の誤り（対応外形式、破損 header、NaN/Inf/範囲外、空入力、既存出力、同一パス）は終了コード 2。"
-        "IO の失敗と RIFF 上限への到達は終了コード 3。"
-        "DSP の失敗は終了コード 4。"
-        "失敗時に既存の出力ファイルは変わらない。"
-    ]
+    errors = {
+        "exit_2_invalid_input" = "引数と入力仕様の誤り（対応外形式、破損 header、NaN/Inf/範囲外、空入力、既存出力、同一パス）。終了コード 2 で、既存の出力ファイルは変わらない。"
+        "exit_3_io" = "IO の失敗と RIFF 上限への到達。終了コード 3 で、既存の出力ファイルは変わらない。"
+        "exit_4_dsp" = "DSP の失敗。終了コード 4 で、既存の出力ファイルは変わらない。"
+    }
 }
 
 ael.Decision("e01_wav_via_hound_in_separate_crate") {
     title = "WAV 入出力を DSP コアと別の crate にする"
     statement = "WAV の読み書きは hound を使う audio-io crate に置き、DSP コアには入れない。"
     rationale = "Issue #8 の確定仕様が crate 構成（audio-io / voice-compass-cli / spatial-dsp）を指定し、受け入れ条件が DSP コアの IO 非依存を求めるため。"
-    rejected_alternatives = ["audio-core に WAV 入出力を入れる: DSP コアが hound に依存し、リアルタイム処理（#10）での再利用時に不要な依存が残る。"]
+    rejected_alternatives = {
+        "wav_io_in_audio_core" = "DSP コアが hound に依存し、リアルタイム処理（#10）での再利用時に不要な依存が残る。"
+    }
     governs = [ref.component("audio_io"), ref.component("render_cli").operation("render")]
 }
