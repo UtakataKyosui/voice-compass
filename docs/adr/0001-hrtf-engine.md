@@ -222,9 +222,9 @@ adapter が満たす interface は `docs/AUDIO_PIPELINE.md`（#17）の `AudioPr
 | interface | A（Steam Audio） | B（FIR） |
 |---|---|---|
 | `process` | `iplBinauralEffectApply` | 直接 FIR（必要なら partitioned FFT）で畳み込み |
-| `flush` | `iplBinauralEffectGetTail` を `TAILCOMPLETE` まで | FIR の履歴を無音入力で押し出す |
+| `flush` | 無音入力で `iplBinauralEffectApply` を呼び、残りを押し出す（4.8.1 の `iplBinauralEffectGetTail` は最終 block 末尾 B/4 の応答を欠くため使わない。#19 の実測） | FIR の履歴を無音入力で押し出す |
 | `reset` | `iplBinauralEffectReset` | 履歴バッファを 0 にする |
-| `tail_frames` | `iplBinauralEffectGetTailSize` | `N - 1`（`N` は FIR のタップ数） |
+| `tail_frames` | prepare 時に実測して固定する T（#19 では `GetTailSize − L`）。`iplBinauralEffectGetTailSize` は残量で処理につれ変わるため、T には使わず flush の残量確認だけに使う | `N - 1`（`N` は FIR のタップ数） |
 | `latency_frames` | #19 の実測（`docs/AUDIO_PIPELINE.md` のテストケース 12） | 実装で決まる値。#19 と同じ方法で実測する |
 
 `AudioProcessor` の契約の詳細（状態遷移、エラー、L と T の定義）は `docs/AUDIO_PIPELINE.md` が正本であり、この ADR では再定義しない。
