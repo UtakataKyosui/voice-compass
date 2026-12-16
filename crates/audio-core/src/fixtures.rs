@@ -497,10 +497,11 @@ const SHA256_K: [u32; 64] = [
 ];
 
 /// SHA-256 の 1 ブロック（64 bytes）を状態へ畳み込む。
-fn sha256_compress(state: &mut [u32; 8], block: &[u8]) {
+fn sha256_compress(state: &mut [u32; 8], block: &[u8; 64]) {
     let mut schedule = [0_u32; 64];
-    for (slot, word) in schedule.iter_mut().zip(block.chunks_exact(4)) {
-        *slot = u32::from_be_bytes([word[0], word[1], word[2], word[3]]);
+    let (words, _) = block.as_chunks::<4>();
+    for (slot, word) in schedule.iter_mut().zip(words) {
+        *slot = u32::from_be_bytes(*word);
     }
     for i in 16..64 {
         let w15 = schedule[i - 15];
@@ -558,7 +559,8 @@ pub fn sha256_hex(data: &[u8]) -> String {
         msg.push(0);
     }
     msg.extend_from_slice(&bit_len.to_be_bytes());
-    for block in msg.chunks_exact(64) {
+    let (blocks, _) = msg.as_chunks::<64>();
+    for block in blocks {
         sha256_compress(&mut state, block);
     }
     state.iter().fold(String::new(), |mut acc, v| {
