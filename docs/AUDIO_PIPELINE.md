@@ -53,22 +53,29 @@ AudioSource ──(mono planar)──> AudioProcessor ──(stereo planar)─�
 
 1. SDK のハンドルは DSP worker（1 スレッド）が独占する。UI や IO callback から SDK を直接呼ばない。
 2. Tauri IPC はこの層へ直接混入させない。IPC ハンドラは `Params` のスナップショットを更新するだけで、DSP を呼ばない。
-3. エラーは `Result` で返す。panic しない。SDK のエラーはコード付きのエラーに変換する。
+3. エラーは `Result` で返す。panic しない。SDK のエラーはコード付きのエラーに変換する。入力の検査（slice 長、finite、値域、`Params`）は `process` の先頭で SDK 呼出し前に行う。`AudioError.frame` には block 内の index を入れ、offline の renderer が block の開始位置を足して入力 timeline 上の位置にする。
 4. 診断の詳細文字列は非 RT 側で組み立てる。RT スレッドでは `ErrorCode` だけを記録する。
 
 ### ライフサイクル
 
 ```text
 Created ──prepare──> Prepared ──process*──> Running ──flush*──> Flushed
-   ^                    │  ^                  │                    │
-   └────── reset ───────┴──┴───── reset ──────┴──── reset ────────┘
+                        ^ ^                   │ │                  │
+                        │ └───── reset ───────┘ │                  │
+                        └──────── reset ────────┼──────────────────┘
+                                                │ process/SDK エラー（live）
+                                                v
+                                             Faulted ──reset──> Prepared
 ```
 
-- `prepare(sample_rate, block_frames)` で確保と初期化を行う。`prepare` 前の `process`/`flush` は `InvalidState`。
-- `process` は `Prepared`/`Running` で呼べる。`flush` 開始後（`Flushed` 状態への遷移後）の `process` は `InvalidState`。
-- `reset` で履歴と tail を消去し、`Prepared` に戻る。レートと block は維持する。
-- 同一インスタンスの途中でレートと block は変更できない。変更するときは停止して再 `prepare` する。
+- `prepare(sample_rate, block_frames)` で確保と初期化を行う。`Created` からだけ呼べる。`rate != 48000` は `UnsupportedFormat`、`block_frames == 0` は `InvalidParameter`。他の状態からの呼出しは `InvalidState`。
+- `prepare` 前の `process` / `flush` / `reset` は `InvalidState`。
+- `process` は `Prepared` / `Running` で呼べる。成功すると `Running` になる。`Flushed` と `Faulted` での `process` は `InvalidState`。
+- `flush` は `Prepared` / `Running` / `Flushed` で呼べる。`Prepared` で呼ぶと `valid_frames = 0` と `Complete` を返す（`process` 前に flush しても tail はない）。最初の呼出しで `Flushed` になる。
 - `flush` の完了後に再度 `flush` すると、`valid_frames = 0` と `Complete` を返す（エラーにしない）。
+- `reset` で履歴と tail を消去し、`Prepared` に戻る。レートと block は維持する。`Faulted` からの復帰もこれで行う。
+- 同一インスタンスの途中でレートと block は変更できない。変更するときは停止（インスタンスを破棄）して、新しいインスタンスを `prepare` する。
+- `Faulted` は live で process が `Err` を返した後の状態。offline は最初の `Err` で処理全体を中止するため、`Faulted` を使わず呼出し側が破棄する。
 
 ### ブロック長
 
@@ -105,6 +112,8 @@ pub struct AudioError {
 }
 
 /// block 先頭でスナップショット適用されるパラメータ。
+/// 全 field が finite であること。`elevation_deg` は [-90, 90]、`distance_m` は 0 より大きい値。
+/// `azimuth_deg` は finite なら任意で、内部で正規化する。違反は `InvalidParameter`。
 #[derive(Debug, Clone, Copy)]
 pub struct Params {
     pub azimuth_deg: f32,
@@ -186,6 +195,22 @@ process(mono[1024]) → left[1024], right[1024]
 - 入力 FIFO は block が満ちるまで蓄積する。不足分のゼロ埋めは最終 block だけに限る。
 - 論理入力フレーム数 N を必ず保持する。出力 timeline の切り出しに使う。
 
+### サンプル数の契約
+
+| 操作 | 入力 | 出力 |
+|---|---|---|
+| `AudioSource::read(out)` | `out.len()` frames | 0..=`out.len()` frames を書く。戻り値が `out.len()` 未満でも終端とは限らない（0 だけが終端）。`out.len()` を超えて書かない |
+| `AudioProcessor::process` | mono / left / right の長さがすべて `block_frames` | 成功時に left / right へちょうど `block_frames` frames |
+| `AudioProcessor::flush` | left / right の長さがともに `block_frames` | 先頭 `valid_frames`（0..=`block_frames`）だけが有効。残りは未定義なので読まない |
+| `AudioSink::write` | left / right の長さが等しい | 長さ不一致は `BufferLength` |
+| offline 全体 | 論理入力 N frames | preserve は `N + T`、trim は `N` frames |
+
+### 総処理遅延
+
+- offline: 出力 timeline の先頭 L frames を除くので、入力と出力の時間軸は揃う。遅延は残らない。
+- live: 入力から出力までの総遅延は `L + block_frames`（block が満ちるまでの蓄積）＋ ring buffer の滞留 ＋ cpal の入出力 buffer。live は L を捨てられないので遅延としてそのまま残る。
+- 例（live、`block_frames = 256`、`L = 128`）: `128 + 256 = 384 frames`（8.0 ms）に ring と cpal の分が加わる。ring の滞留は 1〜2 block（5.3〜10.7 ms）を目安にする。実測は #19 以降で行い、見直してよい。
+
 ## 5. L / T / padding の定義
 
 | 記号 | 意味 |
@@ -212,7 +237,7 @@ process(mono[1024]) → left[1024], right[1024]
 
 `B = 1024`、`L = 128`、`T = 2000` とする。
 
-| N | P | preserve の出力長 | trim の出力長 | 必要ストリーム長 `L+N+T` | flush で足す frames |
+| N | P | preserve の出力長 | trim の出力長 | 必要ストリーム長 `L+N+T`（preserve） | flush で足す frames（preserve） |
 |---|---|---|---|---|---|
 | 1 | 1024 | 2001 | 1 | 2129 | 1105 |
 | 1023 | 1024 | 3023 | 1023 | 3151 | 2127 |
@@ -233,7 +258,8 @@ flush は「足りないとき」だけ呼ぶ。足りているときは呼ば�
 
 - パラメータは block 先頭で 1 回だけスナップショットして適用する。block の途中では変わらない。
 - 静的な音源方向（オフライン）は、全 block で同じ `Params` を渡す。
-- 時間変化するパラメータは `Params` を block ごとに差し替える。急変による不連続（クリック）を避けるため、DSP 内部で block 間を補間する（補間の方式は #8 以降で決める。契約は block 先頭スナップショットのまま）。
+- 時間変化するパラメータは `Params` を block ごとに差し替える。急変による不連続（クリック）を避けるため、DSP 内部で前 block のスナップショットから今 block のスナップショットへ、1 block 内で線形に補間する。方位角は最短経路（±180 deg をまたぐときは短い側）で補間する。最初の block と `reset` 直後は補間せず、スナップショットをそのまま使う。補間の細かい方式（角度のベクトル補間など）は #8 で調整してよいが、「block 先頭でスナップショット」「次の block 先頭で目標値に到達」は変えない。
+- 不正な `Params`: offline は `InvalidParameter` で中止する。live は不正なスナップショットを捨てて直前の値を使い、counter を増やす（`Faulted` にはしない）。
 - 所有権: 設定の書き手は UI 側（IPC ハンドラ）、読み手は DSP worker だけ。受け渡しは lock-free な単一スロット（最新値上書き）を使い、DSP 側は mutex を待たない。
 
 ## 7. リアルタイム制約
@@ -253,6 +279,8 @@ cpal 出力 callback <──pop(stereo L/R)── [SPSC ring B] <──push─�
         └ underrun: 無音を出して counter++（ログは非RT側が counter を読んで出す）
 ```
 
+- ring buffer の容量は `prepare` 時に確保し、frames で数える。初期値は `block_frames * 8`（256 frames なら 2,048 frames、約 42.7 ms）。ring A は mono の `f32`、ring B は planar の L / R を持つ。interleave は cpal の出力 callback が pop しながら行う（固定サイズのコピーだけで、確保しない）。
+- cpal の callback が渡す frames は不定で、`block_frames` の倍数とは限らない。ring が境界を吸収し、DSP worker は常に `block_frames` ぶんだけ pop / push する。
 - IO callback は ring buffer の push/pop と固定サイズのコピーだけを行う。
 - DSP worker は `prepare` 時に確保した buffer だけを使う。
 - 入力 ring が不足したら block を埋めない（待たない）。出力 ring が足りなければ無音を出す。
@@ -328,7 +356,13 @@ live で非 finite（NaN/Inf/abs > 1）を検出したら、該当 block を無�
 |---|---|---|
 | サンプルレートが 48,000 でない | `UnsupportedFormat`（SDK 呼出し前） | 同左（開始前に拒否） |
 | チャンネル数が mono/stereo の規約外 | `UnsupportedFormat`（SDK 呼出し前） | 同左 |
+| 入力ファイルが mono でない | `UnsupportedFormat`（MVP は downmix しない） | 該当なし（デバイスは mono で開く。開けなければ開始前に拒否） |
 | slice 長が `block_frames` と不一致 | `BufferLength`（SDK 呼出し前） | 同左。該当 block を無音にして `Faulted` |
+| sink の left / right の長さが不一致 | `BufferLength` | 同左 |
+| Source が `out.len()` を超えて返す（余剰） | 契約違反。renderer が `BufferLength` | 該当なし |
+| Source が `out.len()` 未満を返す（不足） | 正常。FIFO に蓄積して block を満たす。0 が終端 | 該当なし |
+| `Params` が不正 | `InvalidParameter` | 捨てて直前値を使い counter++ |
+| 入力 ring A が満杯（overrun） | 該当なし | 入力 callback は新しい frames を捨てて counter++ |
 | NaN / Inf | `NonFiniteSample`（frame 位置付き） | 該当 block を無音化し `Faulted` |
 | abs > 1 | `NonFiniteSample`（frame 位置付き）で拒否 | 同上 |
 | 空入力（0 frames） | renderer が `InvalidParameter` | 該当なし（入力は継続ストリーム） |
@@ -359,6 +393,9 @@ live で非 finite（NaN/Inf/abs > 1）を検出したら、該当 block を無�
 | 12 | インパルスを block 先頭 / 末尾に置く | adapter の L / T が実測と一致する（#19 の PoC で検証） |
 | 13 | 可変長 chunk（例 300 / 1500 / 40） | FIFO で固定 block に整形され、結果が 1024 一括入力と一致 |
 | 14 | prepare 前 / flush 開始後の `process` | `InvalidState` |
+| 15 | `process` 前の `flush`（`Prepared`） | `valid_frames = 0` / `Complete` |
+| 16 | 不正な `Params`（NaN、`distance_m <= 0`） | offline は `InvalidParameter`、live は直前値を維持 |
+| 17 | live の出力 ring B が不足 / ring A が満杯 | 無音を出す / 入力を捨てる。どちらも counter++ で、待たない |
 
 ## 11. #8 と #19 への引き継ぎ
 
