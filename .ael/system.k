@@ -265,3 +265,88 @@ ael.Decision("e02_reject_out_of_range_positions") {
     }
     governs = [ref.component("trajectory").operation("parse"), ref.component("dsp_core").operation("apply_position")]
 }
+
+# ---- E-03 リアルタイム音声処理（OpenSpec change: e03-realtime-audio、Issue #10）----
+# spec-first: crate ができた時点で impl.Bind（owns と code）と verified_by を足す。
+# crate の場所（crates/live-audio）は design.md の D1 で、レビューの承認待ち。
+
+ael.Component("live_audio") {
+    runtime = "rust_library_crate"
+    title = "リアルタイム音声経路"
+    statement = "crates/live-audio。cpal の入出力 stream、bounded SPSC ring、専用 DSP worker、rubato によるクロック差の吸収、状態機械と安全停止を受け持つ（e03-realtime-audio、Issue #10）。"
+    uses = [ael.Use(ref.component("dsp_core")) {
+        purpose = "DSP worker で AudioProcessor を block 単位で呼び、マイク入力に HRTF を掛ける。"
+    }]
+    forbids = [
+        ael.Forbid(ref.component("desktop_shell")) {
+            reason = "Issue #10（e03-realtime-audio の D1）: UI なしで合成クロック差の試験と測定ができるよう、リアルタイム経路は Tauri に依存しない。"
+        }
+        ael.Forbid(ref.component("audio_io")) {
+            reason = "Issue #10 の Out of Scope: ファイル録音は扱わない。WAV 入出力に依存しない。"
+        }
+        ael.Forbid(ref.component("render_cli")) {
+            reason = "Issue #10: リアルタイム経路はオフライン CLI と独立に使われる。"
+        }
+        ael.Forbid(ref.component("trajectory")) {
+            reason = "Issue #10: 位置はバージョン付き snapshot で受け取り、軌跡 JSON を知らない。"
+        }
+    ]
+}
+
+ael.Operation(ref.component("live_audio"), "start") {
+    title = "ライブ経路の開始"
+    statement = "選んだ入出力デバイスで stream を開き、DSP worker を起動して Running にする（e03-realtime-audio の live-device、live-pipeline、live-safety、Issue #10）。"
+    pre = [
+        "状態は Stopped。"
+        "入出力とも 48kHz に対応し、sample 型は f32/i16/u16。入力 ch は存在する（既定 ch1）。"
+    ]
+    post = [
+        "出力 ring に 512 frames を蓄積してから出力を始める。両 ring の容量は 4096 frames。"
+        "Running に入った直後は出力がミュート。Unmute 後は -12dB から 20ms で ramp する。"
+        "出力の最終段で sample peak を ±0.891251 に制限する（#8 と共用）。"
+        "入力 ch は選んだ 1ch だけを使い、平均化しない。"
+    ]
+    errors = {
+        "unsupported_rate" = "入力か出力が 48kHz に対応しない。stream を開かない。"
+        "unsupported_sample_format" = "f32/i16/u16 以外。stream を開かない。"
+        "invalid_channel" = "存在しない入力 ch。"
+        "permission_denied" = "OS がマイクの権限を拒否した。Running にならない。"
+    }
+}
+
+ael.Operation(ref.component("live_audio"), "run_realtime") {
+    title = "リアルタイム処理の実行中の約束"
+    statement = "Running 中の入力 callback、DSP worker、出力 callback が守る約束（e03-realtime-audio の live-pipeline、live-control、live-safety、live-measurement、Issue #10）。"
+    pre = ["状態は Running。"]
+    post = [
+        "callback と DSP worker の処理ループは allocation、lock、IO、ログをせず、カウンタだけを更新する。"
+        "HRTF とリサンプリングは DSP worker で行い、callback では行わない。"
+        "出力クロック基準で、入力クロック差を ±1000ppm の範囲で吸収し、補正比を急変させない。"
+        "ring が満杯なら新規サンプルを捨てて overflow を、空ならゼロで埋めて underflow を数える。"
+        "設定はバージョン付き snapshot を block 境界でだけ適用する。"
+    ]
+    errors = {
+        "faulted_xrun" = "1 秒内に連続 10 callback の不足または超過。ミュートして Faulted。"
+        "faulted_stall" = "100ms 進捗がない。ミュートして Faulted。"
+        "device_lost" = "切断・権限拒否・レート変更。ミュートして停止し、再接続しても自動で再生しない。"
+    }
+}
+
+ael.Measure("live_e2e_latency_p95") {
+    title = "ライブ経路の E2E 遅延 p95"
+    statement = "有線機器の loopback で 100 回以上測った E2E 遅延の 95 パーセンタイル（e03-realtime-audio の live-measurement、Issue #10）。"
+    description = "暫定目標は p95 30ms 以下（Bluetooth は対象外）。測定（03-08）と benchmark ができるまで Constraint の bound にはしない。未達なら計測値と原因を記録し、ADR で目標を変えるか改善するまで Gate C を保留する。"
+    scope = [ref.component("live_audio")]
+    unit = "ms"
+}
+
+ael.Decision("e03_output_clock_with_dsp_worker") {
+    title = "出力クロック基準と専用 DSP worker"
+    statement = "入力 callback → SPSC → DSP worker → SPSC → 出力 callback で処理し、worker 内のリサンプラーで出力クロックに合わせる。"
+    rationale = "Issue #10 の確定仕様。入出力の stream は独立クロックで駆動され、callback サイズも一定でないため、DSP を callback から切り離して差を吸収する場所を作る（e03-realtime-audio の D2、D3）。"
+    rejected_alternatives = {
+        "dsp_in_output_callback" = "callback サイズが変わると処理時間が読めず、入力クロックとの差を吸収する場所がない。"
+        "per_field_atomics" = "複数の atomic を個別に更新すると、途中の組み合わせが audio 側に見える（D7）。"
+    }
+    governs = [ref.component("live_audio"), ref.component("live_audio").operation("run_realtime")]
+}

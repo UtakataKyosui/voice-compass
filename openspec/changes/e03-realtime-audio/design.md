@@ -1,0 +1,74 @@
+## Context
+
+#10 の確定仕様（2026-10-28）と、E-00（#7）の `audio-core`（`AudioProcessor`、`Params`、block 先頭のスナップショット）、`spatial-dsp`（Steam Audio adapter）を前提にする。E-01（#8）の出力 sample peak 制限（±0.891251）と E-02（#9）の 20ms 位置 ramp を共用する。
+
+数値の約束（#10）:
+
+- 内部 48kHz、DSP block 既定 256 frames（5.333ms）。比較用に 128/512
+- 両 ring の容量は初期 4096 frames、出力起動前の蓄積目標は 512 frames
+- クロック補正は ±1000ppm。急変を制限する
+- Faulted の条件は、1 秒内に連続 10 callback の不足/超過、または 100ms 無進捗
+- Unmute 後は -12dB から 20ms で ramp
+- E2E 遅延の目標は有線機器で p95 30ms。測定は 100 回以上
+
+## Goals / Non-Goals
+
+**Goals**
+- マイク → HRTF → ヘッドホンの経路を、callback をブロックせずに連続動作させる
+- 入出力の独立クロックを吸収し、queue が一方向に発散しない
+- 異常時はミュートして安全停止し、原因を観測できるようにする
+- 遅延とドロップアウトを、条件付きの数値で報告する
+
+**Non-Goals**
+- 48kHz 以外のレート変換、Bluetooth 機器の合否判定
+- OBS 仮想入力、録音、ASMR プリセット（E-04、E-06）
+- GUI の完成と UI 通知の画面（E-05 #12。この change は通知に使う状態と原因の API まで）
+- lookahead limiter（#11）。この change は #8 の sample peak 制限を使う
+
+## Decisions
+
+### D1. リアルタイム経路は新しい crate `crates/live-audio` に置く（要承認）
+cpal の stream、ring buffer、DSP worker、リサンプラー、状態機械を `live-audio` crate に置く。DSP コアは cpal を知らず、`AudioProcessor` を block 単位で呼ばれるだけにする。#10 は crate 構成を定めていないため、レビューで承認を得る。
+- 却下: `spatial-dsp` に入れる案。DSP コアが cpal とデバイスに依存し、オフライン変換（#8）でも不要な依存が残る
+- 却下: `src-tauri` に直接書く案。UI なしの試験（合成クロック差の 60 分試験、測定ツール）ができない
+
+### D2. スレッドは入力 callback、DSP worker、出力 callback の 3 つ
+入力 callback は変換と ring への書き込みだけ、出力 callback は ring からの読み出しと peak 制限・ミュート・ramp だけを行う。HRTF とリサンプリングは専用の DSP worker で行う（#10 の構成）。
+- 却下: 出力 callback の中で DSP を回す案。callback サイズが変わると処理時間が読めず、入力クロックとの差を吸収する場所がない
+
+### D3. クロック基準は出力、補正は worker 内の rubato
+出力 ring の深さを目標 512 frames に保つよう、worker が rubato 非同期リサンプラーの比率を ±1000ppm の範囲で調整する。比率の変化量は 1 回あたりに上限を設け、急変させない（上限値は Open Questions）。
+- 却下: 入力クロックを基準にする案。ヘッドホンへの再生の連続性を優先する（#10）
+
+### D4. overflow は新規を捨て、underflow はゼロで埋める
+ring が満杯のとき入力 callback は新規サンプルを捨ててカウントする。空のとき出力 callback は不足分をゼロで埋めてカウントする。どちらも RT 中はカウンタの更新だけを行う。1 秒の窓で連続 10 callback の不足/超過、または 100ms 無進捗で Faulted にしてミュートする。
+
+### D5. 状態機械と安全停止
+Stopped→Starting→Running→Stopping→Stopped。異常時は Faulted。権限拒否、デバイス切断、サンプルレート変更は Faulted か Stopped にし、デバイスが戻っても自動で再生しない。再開は利用者の明示的な開始だけ。
+
+### D6. 開始時ミュートと Unmute の ramp
+Running に入った直後はミュート。明示的な Unmute のあと、-12dB から 20ms（960 frames）でゲインを上げる。最終段で #8 の sample peak 制限（±0.891251）を掛ける。
+
+### D7. 設定はバージョン付きの一括 snapshot
+位置・音量などは 1 つの snapshot 構造にまとめ、バージョン番号を付けて bounded SPSC で worker に送る。制御側は最新値に coalesce し、worker は block 境界で最新の snapshot を適用する。複数の atomic を個別に更新する案は、途中の組み合わせが見えるため却下する。
+
+### D8. 測定は DSP 単体と E2E を分ける
+E2E 遅延は loopback で 100 回以上測り、p50/p95/max と、機器・OS・rate・実 queue 深さ・補正比を記録する。DSP 単体の計測（#22）とは別のレポートにする。30ms 未達は値と原因を記録し、ADR で目標を変えるか改善するまで Gate C を保留する。
+
+## Risks / Trade-offs
+
+- block 256 frames と蓄積 512 frames だけで約 16ms になる。デバイスの callback と変換を足すと 30ms に収まらない可能性がある
+- Steam Audio の `process` が RT 安全（allocation なし）かは未確認。worker で動かすので callback よりは影響が小さいが、監査（03-09）で確かめる
+- 実機の 60 分試験とハウリング対策は手作業になり、CI では検証できない
+- macOS 以外の OS での挙動は、#10 の検証計画にない
+
+## Open Questions
+
+- D1 の crate 名と場所（`crates/live-audio` で良いか）
+- SPSC ring の crate（rtrb、ringbuf など）。#10 は bounded SPSC とだけ定める
+- クロック補正の比率変化の上限（1 回あたり、または 1 秒あたり何 ppm か）
+- #8 の sample peak 制限の置き場所（E-01 で CLI に置く場合、`audio-core` などへ移すか）
+- 位置の 20ms ramp（E-02 #57）と設定 snapshot の関係（ramp を worker で行うか）
+- 状態と原因を UI（#12）へ通知する API の形（コールバック、ポーリング、Tauri イベント）
+- Faulted から Stopped に戻す操作（明示的な reset が要るか）
+- 「100ms 無進捗」の進捗の定義（出力 callback が呼ばれないことか、worker が block を作らないことか）
