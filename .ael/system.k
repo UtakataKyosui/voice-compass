@@ -71,25 +71,47 @@ impl.Bind(ref.component("repo_automation").operation("classify_plugin_addition")
     code = [impl.file(".github/scripts/is-plugin-addition.mjs")]
 }
 
-# ---- E-01 オフライン WAV のバイノーラル変換（OpenSpec change: e01-offline-wav-render、Issue #8）----
-# spec-first: crate ができた時点で impl.Bind（owns と code）を足す。
+# ---- E-00 で追加した DSP の crate（Issue #49）----
 
 ael.Component("dsp_core") {
     runtime = "rust_library_crate"
     title = "DSP コア"
-    statement = "audio-core と spatial-dsp。AudioProcessor 契約と HRTF 空間化を提供する（e01-offline-wav-render の要件「DSP コアの分離」、Issue #8）。"
+    statement = "audio-core と spatial-dsp。AudioProcessor 契約と HRTF 空間化を提供する。File IO、GUI、CLI には依存しない。"
+    uses = [ael.Use(ref.component("steam_audio_sys")) {
+        purpose = "spatial-dsp の feature steam-audio で、Steam Audio の binaural effect を safe な API に包む。"
+    }]
     forbids = [
+        ael.Forbid(ref.component("desktop_shell")) {
+            reason = "DSP コアは GUI（Tauri）に依存しない。リアルタイム処理とオフライン変換の両方で再利用するため（Issue #8、#10）。"
+        }
         ael.Forbid(ref.component("audio_io")) {
             reason = "Issue #8 の受け入れ条件「DSP コアは File IO/GUI へ依存しない」。E-03（#10）のリアルタイム処理で再利用するため。"
         }
         ael.Forbid(ref.component("render_cli")) {
             reason = "Issue #8: DSP コアは CLI に依存せず、CLI が DSP を呼ぶ向きに限る。"
         }
-        ael.Forbid(ref.component("desktop_shell")) {
-            reason = "Issue #8: DSP コアは GUI（Tauri）に依存しない。"
-        }
     ]
 }
+
+ael.Component("steam_audio_sys") {
+    runtime = "rust_ffi_crate"
+    title = "Steam Audio FFI"
+    statement = "Steam Audio 4.8.1 の C API のうち binaural effect に必要な部分だけを手書きで宣言する FFI crate。safe な API は dsp_core の spatial-dsp が作る。"
+    forbids = [ael.Forbid(ref.component("dsp_core")) {
+        reason = "FFI の宣言は依存される側に限る。spatial-dsp が steam-audio-sys を使う向きだけを許す。"
+    }]
+}
+
+impl.Bind(ref.component("dsp_core")) {
+    owns = [impl.glob("crates/audio-core/**"), impl.glob("crates/spatial-dsp/**")]
+}
+
+impl.Bind(ref.component("steam_audio_sys")) {
+    owns = [impl.glob("crates/steam-audio-sys/**")]
+}
+
+# ---- E-01 オフライン WAV のバイノーラル変換（OpenSpec change: e01-offline-wav-render、Issue #8）----
+# spec-first: crate ができた時点で impl.Bind（owns と code）を足す。
 
 ael.Component("audio_io") {
     runtime = "rust_library_crate"

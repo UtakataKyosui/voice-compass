@@ -63,19 +63,19 @@ openspec validate <change> --strict
 ```
 
 ```bash
-ael reconcile
+ael check --strict
 ```
 
 ```bash
-ael check --strict --depth
+ael vet
 ```
 
-- `ael reconcile` の divergence（宣言していない依存）は、意図したものなら `uses` に `purpose` を付けて足し、そうでなければ利用者に確認する。
+- `ael vet` の divergence（宣言していない依存）は、意図したものなら `uses` に `purpose` を付けて足し、そうでなければ利用者に確認する。
 - 危険なファイルには `ael contract <file>` を実行し、所有者・守るべき条件・禁止依存・守るテストが読み取れるか確かめる。
-- `ael lock` とコミットは、利用者に確認してから行う。`ael check --yes` は自分では使わない。
+- `ael pin` とコミットは、利用者に確認してから行う。`ael check --yes` は自分では使わない。
 
 ## 完了の条件
 
 - `openspec validate <change> --strict` が通る
-- `ael check --strict --depth` がエラー 0・警告 0（lock は利用者の了承後）
+- `ael check --strict` がエラー 0・警告 0（pin は利用者の了承後）で、`ael vet` に divergence がない
 - Issue の受け入れ条件それぞれについて、OpenSpec のシナリオと、AEL で検証される項目（または未検証である理由）の対応を利用者に示した

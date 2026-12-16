@@ -10,6 +10,7 @@ name: CI
 # | docs のみ（README.md, LICENSE, docs/**）                    | skip     | skip | skip                     | run                    |
 #
 # base を判定できない push・schedule・workflow_dispatch は frontend と rust の両方を実行する。
+# ael ジョブ（AEL の仕様検査）は差分によらず常に実行する。
 # 任意のジョブ失敗（skip は除く）で auto-merge-plugin は動かない。
 # SDK なしの core 検査（rust ジョブ）と macOS arm64 SDK 統合検査は分離する。
 # SDK 統合検査の job は #19 が native backend を追加する PR で足す。mock だけが通った CI を HRTF の合格にしない。
@@ -170,6 +171,23 @@ jobs:
         with:
           node-version: "24.22.1"
       - run: vp pm audit -- --prod
+  ael:
+    # AEL（.ael/）の仕様とコードの対応を検査する。ael は ael.sh で版を固定して入れる。
+    runs-on: ubuntu-latest
+    env:
+      AEL_VERSION: v0.3.0
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install ael
+        run: |
+          curl -fsSL https://ael.sh -o "$RUNNER_TEMP/ael-install.sh"
+          AEL_INSTALL_DIR="$RUNNER_TEMP/ael-bin" sh "$RUNNER_TEMP/ael-install.sh"
+          echo "$RUNNER_TEMP/ael-bin" >> "$GITHUB_PATH"
+      - run: ael check --strict
+      - run: ael vet
   actions-lock:
     runs-on: ubuntu-latest
     steps:
@@ -186,6 +204,7 @@ jobs:
       - rust-audit
       - rust-unused-dependencies
       - javascript-audit
+      - ael
       - actions-lock
     if: >-
       !cancelled()
