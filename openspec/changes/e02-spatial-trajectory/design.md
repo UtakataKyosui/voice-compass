@@ -1,0 +1,70 @@
+## Context
+
+#9 の確定仕様（2026-10-28）と、E-00（#7）で入った `audio-core`（`Params`、`AudioProcessor`、block 先頭で `Params` をスナップショットする契約）、`spatial-dsp`（`coords.rs` の方向ベクトル変換、Steam Audio adapter）、`docs/AUDIO_PIPELINE.md`（#17）を前提にする。CLI は E-01（#8、change `e01-offline-wav-render`）の `vc-render` に足す。
+
+座標の約束（#9）:
+
+- アプリ座標は右手系で +X 右、+Y 上、-Z 正面。方位角は正面 0°、右 +90°、左 -90°、背面 ±180°。仰角は + が上
+- 方向ベクトルは `(cos(e)sin(a), sin(e), -cos(e)cos(a))`。SDK の座標への変換は adapter だけに置く（実装済み）
+
+## Goals / Non-Goals
+
+**Goals**
+- キーフレームの JSON から、移動する音のバイノーラル WAV をオフラインで書き出す
+- 不正な座標と軌跡を、黙って直さずにフィールドと理由付きで拒否する
+- 方向の評価結果を数値ログで残し、聴感に頼らず検証できるようにする
+- 距離 0 や非 finite で無限大や爆音を出さない
+
+**Non-Goals**
+- 頭部追跡、視線センサー、個別 HRTF 測定、複数同時音源
+- 近接 HRTF（near-field）、伝搬遅延、Doppler
+- HRTF の切替処理そのものの検証（#19）
+- 補間方式の選択肢（v1 は線形だけ。#9 の入力に「補間方式」とあるが、確定仕様は線形と最短角度だけを定める）
+
+## Decisions
+
+### D1. 軌跡は新しい crate `crates/trajectory` に置く
+軌跡 JSON の型、serde による読み込み、検証、補間、block 先頭での評価を `trajectory` crate に置く。出力は `audio_core::Params` の列で、DSP コア（`audio-core`、`spatial-dsp`）は軌跡を知らない。CLI が軌跡を評価し、block ごとに `Params` を processor に渡す。
+- 却下: `spatial-dsp` に入れる案。DSP コアが serde_json に依存し、E-03（#10）のリアルタイム処理で不要な依存が残る
+- 却下: CLI に直接書く案。E-05（#12）の UI から同じ軌跡を使えなくなる
+
+### D2. 距離の範囲は `Params::validate` で検査する
+`[0.1, 10]` m を `audio-core` の `Params::validate` に入れ、範囲外は `InvalidParameter`。軌跡の検証でも同じ範囲を使い、どのキーのどのフィールドかを報告する。
+- 却下: 距離を 0.1〜10 に clamp する案。#9 は「範囲外を拒否（黙って clamp しない）」と定める
+
+### D3. 距離ゲインは processor の出力段で掛ける
+`min(1, 1/distance_m)` を左右の両チャネルに同じ値で掛ける。HRTF の方向処理とは独立させ、近接モデルと混同しない。距離が範囲内なら 1/d は 0.1〜10 の有限値で、上限 1 により増幅はしない。
+- 却下: Steam Audio の距離減衰モデルを使う案。エンジン依存になり、Rust FIR の代替 processor と結果がずれる
+
+### D4. 方位の補間は最短角度、180° は正方向
+区間の方位差 `d = normalize(a1 - a0)` を `[-180, 180)` で求め、`d == -180` のときは `+180` とする（同距離 180° は正方向）。補間値は `a0 + d * t` を正規化する。周回は 0→90→180→270→360 のように 180° 未満の区間に分けて書く。0→360 の 2 点は差 0 なので回転しない（仕様どおり）。
+
+### D5. 評価時刻は block 先頭のフレーム番号 / 48000
+block `k` の先頭フレーム `k * block_frames` を 48000 で割った時刻で軌跡を評価し、その block 全体に同じ位置を使う。オフラインではこれ以外の ramp をかけない。block 内の切替の平滑化は HRTF エンジン側の処理（#19）に任せる。
+
+### D6. ライブ更新は 20ms ramp
+ライブ（手動更新）では、新しい位置に向けて方位（最短角度）、仰角、距離を 20ms（960 frames）かけて線形に変える。ramp 中も block 先頭で評価する。この ramp はオフラインのキーフレーム描画には使わない。
+
+### D7. 位置ログは JSON Lines
+block ごとに `block_index`、`start_frame`、`time_s`、`azimuth_deg`、`elevation_deg`、`distance_m`、`gain` を 1 行の JSON で書く。`--position-log <path>` で出力先を指定する。再現のため、入力の軌跡 JSON をそのまま残す（コピーするか、レポートに SHA-256 を書くかは Open Questions）。
+
+### D8. エラーはフィールドと理由で返す
+軌跡の検証エラーは `keyframes[2].time_s` のような JSON パスと理由（`not_strictly_increasing`、`out_of_range`、`not_finite` など）を持つ。並べ替えや clamp はしない。CLI は E-01 の分類に合わせて終了コード 2 を返す。
+
+## Risks / Trade-offs
+
+- block 先頭での評価は、block 長 1024 frames（約 21ms）単位の階段状の位置変化になる。HRTF エンジンの補間が弱いとクリックが出うる。#19 の検証結果によっては block 内の補間を足す必要がある
+- `Params::validate` の距離範囲を狭めると、E-00 のテストやベンチの値（距離 1m 以外）が影響を受けうる。変更時に既存テストを確かめる
+- 聴感テストは個人差が大きい。前後・上下の誤認は記録するだけで完了条件にしない（#9）
+- 背面跨ぎや周回で方位が ±180 をまたぐとき、ログ上の値が不連続に見える。検証は正規化前の差分ではなく方向ベクトルで比べる
+
+## Open Questions
+
+- `--trajectory` と `--azimuth/--elevation/--distance` を同時に指定したときの扱い（エラーにするか、軌跡を優先するか）。#9 に記述がない
+- 位置ログの既定の出力先と、`--position-log` を省いたときにログを書くか。#9 は「残す」とだけ定める
+- 再現用の軌跡をログと一緒にコピーするか、実行レポートに SHA-256 を書くだけにするか
+- 軌跡 JSON のファイルサイズやキー数の上限
+- `schema_version` が 1 以外のときのエラー名と、未知のフィールドを拒否するか無視するか
+- ライブ ramp の実装場所（E-03 #10 のリアルタイム経路が未着手のため、ramp の型だけを先に `spatial-dsp` に置くか、#10 に回すか）
+- 聴感テストの評価票の形式（Markdown の表か CSV か）と、結果を置く場所
+- ファイル終端後のキーの判定に使う長さ（入力フレーム数か、tail を含む出力フレーム数か）。#9 の「ファイル終端」を入力長と読む前提で書いている
