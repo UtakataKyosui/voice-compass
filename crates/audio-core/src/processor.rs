@@ -1,0 +1,266 @@
+//! `AudioProcessor` の契約。`docs/AUDIO_PIPELINE.md`（Issue #17）の 2〜6 節に対応する。
+//!
+//! この module は型と検査だけを持ち、HRTF や SDK には依存しない。実装は `spatial-dsp` など
+//! 別 crate に置く。型の名前は #8 で最終化してよいが、長さ・エラー・状態の契約は変えない。
+
+use core::fmt;
+
+/// 標準エラーの分類。診断の詳細文字列は非リアルタイム側で組み立てる。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ErrorCode {
+    /// サンプルレートやチャンネル数が MVP の規約外。
+    UnsupportedFormat,
+    /// 空入力、範囲外のパラメータ、`block_frames == 0` など。
+    InvalidParameter,
+    /// `prepare` 前の呼出し、flush 開始後の `process` など。
+    InvalidState,
+    /// slice の長さが `block_frames` と一致しない。
+    BufferLength,
+    /// 入力が NaN、Inf、または絶対値が 1 を超える。
+    NonFiniteSample,
+    /// SDK のエラー。`AudioError::backend_code` に SDK のコードを入れる。
+    BackendFailure,
+}
+
+/// DSP のエラー。panic の代わりに `Result` で返す。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AudioError {
+    /// エラーの分類。
+    pub code: ErrorCode,
+    /// 位置付きエラー用の frame 番号。processor は block 内の index を入れ、
+    /// offline の renderer が block の開始位置を足して入力 timeline 上の位置にする。
+    pub frame: Option<u64>,
+    /// SDK 由来のコード。診断用。
+    pub backend_code: Option<i32>,
+}
+
+impl AudioError {
+    /// 位置も SDK コードも持たないエラーを作る。
+    #[must_use]
+    pub const fn new(code: ErrorCode) -> Self {
+        Self {
+            code,
+            frame: None,
+            backend_code: None,
+        }
+    }
+
+    /// frame 番号（単位は frames、0 始まり）を付ける。
+    #[must_use]
+    pub const fn with_frame(mut self, frame: u64) -> Self {
+        self.frame = Some(frame);
+        self
+    }
+
+    /// SDK のエラーコードを付ける。
+    #[must_use]
+    pub const fn with_backend_code(mut self, backend_code: i32) -> Self {
+        self.backend_code = Some(backend_code);
+        self
+    }
+}
+
+impl fmt::Display for AudioError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:?}", self.code)?;
+        if let Some(frame) = self.frame {
+            write!(f, " (frame {frame})")?;
+        }
+        if let Some(code) = self.backend_code {
+            write!(f, " (backend code {code})")?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for AudioError {}
+
+/// block 先頭でスナップショットして適用するパラメータ。座標は #9（+X 右、+Y 上、-Z 正面。
+/// 方位は正面 0 deg、右 +90 deg、左 -90 deg）。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Params {
+    /// 方位角（deg）。finite なら任意の値を受け、`normalized_azimuth_deg` で正規化する。
+    pub azimuth_deg: f32,
+    /// 仰角（deg）。範囲は `[-90, 90]`。+ が上。
+    pub elevation_deg: f32,
+    /// 距離（m）。0 より大きい finite な値。
+    pub distance_m: f32,
+}
+
+impl Params {
+    /// 検査する。全 field が finite、`elevation_deg` が `[-90, 90]`、`distance_m > 0` であること。
+    /// 違反は `InvalidParameter`（黙って clamp しない）。
+    ///
+    /// # Errors
+    /// 範囲外または非 finite の field があるとき `InvalidParameter`。
+    pub fn validate(&self) -> Result<(), AudioError> {
+        let ok = self.azimuth_deg.is_finite()
+            && self.elevation_deg.is_finite()
+            && (-90.0..=90.0).contains(&self.elevation_deg)
+            && self.distance_m.is_finite()
+            && self.distance_m > 0.0;
+        if ok {
+            Ok(())
+        } else {
+            Err(AudioError::new(ErrorCode::InvalidParameter))
+        }
+    }
+
+    /// 方位角を `[-180, 180)` deg に正規化した値。finite でない入力は NaN を返す。
+    #[must_use]
+    pub fn normalized_azimuth_deg(&self) -> f32 {
+        (self.azimuth_deg + 180.0).rem_euclid(360.0) - 180.0
+    }
+}
+
+/// `flush` の完了状態。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FlushStatus {
+    /// processor の出力が `L + P + T` frames に達した。
+    Complete,
+    /// まだ出力が残っている。
+    Remaining,
+}
+
+/// `flush` の結果。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FlushResult {
+    /// 先頭から有効な frames 数（`0..=block_frames`）。残りは未定義なので読まない。
+    pub valid_frames: usize,
+    /// 完了状態。
+    pub status: FlushStatus,
+}
+
+/// 補償可能な遅延と tail。単位はどちらも frames。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Timing {
+    /// 純粋遅延 L。出力ストリームの先頭 L frames は捨てる。
+    pub latency_frames: usize,
+    /// 論理入力終端の後に続く有効な応答 T。
+    pub tail_frames: usize,
+}
+
+/// mono から stereo への変換器。契約の全文は `docs/AUDIO_PIPELINE.md` の 2〜6 節。
+///
+/// 状態は `Created`、`Prepared`、`Running`、`Flushed`、`Faulted`。状態に合わない呼出しは
+/// `InvalidState` を返す。`process` と `flush` の slice は planar で、長さは `block_frames`。
+pub trait AudioProcessor {
+    /// L と T。`prepare` の後に確定する。`prepare` 前は 0 を返す。
+    fn timing(&self) -> Timing;
+
+    /// 確保と初期化。`Created` からだけ呼べる。
+    ///
+    /// # Errors
+    /// `sample_rate != 48000` は `UnsupportedFormat`、`block_frames == 0` は
+    /// `InvalidParameter`、`Created` 以外は `InvalidState`、SDK の失敗は `BackendFailure`。
+    fn prepare(&mut self, sample_rate: u32, block_frames: usize) -> Result<(), AudioError>;
+
+    /// `mono.len() == left.len() == right.len() == block_frames`。成功時は `block_frames`
+    /// frames を left と right に書く。入力は finite かつ `[-1, 1]`。
+    ///
+    /// # Errors
+    /// 長さの不一致は `BufferLength`、不正な入力は `NonFiniteSample`、不正な `params` は
+    /// `InvalidParameter`、状態違反は `InvalidState`（いずれも SDK 呼出し前）。
+    /// SDK の失敗は `BackendFailure` で、`Faulted` になる。
+    fn process(
+        &mut self,
+        mono: &[f32],
+        left: &mut [f32],
+        right: &mut [f32],
+        params: &Params,
+    ) -> Result<(), AudioError>;
+
+    /// 最大 `block_frames` frames を left と right に書く。
+    ///
+    /// # Errors
+    /// 長さの不一致は `BufferLength`、状態違反は `InvalidState`、SDK の失敗は `BackendFailure`。
+    fn flush(&mut self, left: &mut [f32], right: &mut [f32]) -> Result<FlushResult, AudioError>;
+
+    /// 履歴と tail を消去して `Prepared` に戻る。レートと block は維持する。
+    ///
+    /// # Errors
+    /// `prepare` 前は `InvalidState`。
+    fn reset(&mut self) -> Result<(), AudioError>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{AudioError, ErrorCode, Params};
+
+    fn params(azimuth_deg: f32, elevation_deg: f32, distance_m: f32) -> Params {
+        Params {
+            azimuth_deg,
+            elevation_deg,
+            distance_m,
+        }
+    }
+
+    #[test]
+    fn valid_params_are_accepted() {
+        assert!(params(0.0, 0.0, 1.0).validate().is_ok(), "正面");
+        assert!(
+            params(720.0, 90.0, 0.1).validate().is_ok(),
+            "方位は任意、仰角は端を含む"
+        );
+        assert!(
+            params(-33.0, -90.0, 10.0).validate().is_ok(),
+            "仰角 -90 は有効"
+        );
+    }
+
+    #[test]
+    fn invalid_params_are_rejected_with_invalid_parameter() {
+        let invalid = [
+            params(f32::NAN, 0.0, 1.0),
+            params(f32::INFINITY, 0.0, 1.0),
+            params(0.0, f32::NAN, 1.0),
+            params(0.0, 90.5, 1.0),
+            params(0.0, -90.5, 1.0),
+            params(0.0, 0.0, 0.0),
+            params(0.0, 0.0, -1.0),
+            params(0.0, 0.0, f32::NAN),
+            params(0.0, 0.0, f32::INFINITY),
+        ];
+        for p in invalid {
+            assert_eq!(
+                p.validate(),
+                Err(AudioError::new(ErrorCode::InvalidParameter)),
+                "{p:?} は拒否する"
+            );
+        }
+    }
+
+    #[test]
+    fn azimuth_wraps_into_half_open_range() {
+        let cases = [
+            (0.0, 0.0),
+            (90.0, 90.0),
+            (-90.0, -90.0),
+            (180.0, -180.0),
+            (-180.0, -180.0),
+            (190.0, -170.0),
+            (-190.0, 170.0),
+            (540.0, -180.0),
+            (360.0, 0.0),
+        ];
+        for (input, expected) in cases {
+            let got = params(input, 0.0, 1.0).normalized_azimuth_deg();
+            assert!(
+                (got - expected).abs() < 1e-4,
+                "{input} -> {got}（期待 {expected}）"
+            );
+        }
+    }
+
+    #[test]
+    fn error_display_includes_position_and_backend_code() {
+        let e = AudioError::new(ErrorCode::BackendFailure)
+            .with_frame(7)
+            .with_backend_code(3);
+        let text = e.to_string();
+        assert!(
+            text.contains("BackendFailure") && text.contains('7') && text.contains('3'),
+            "{text}"
+        );
+    }
+}

@@ -1,0 +1,4 @@
+//! mono から stereo への HRTF 空間化。
+pub mod coords;
+#[cfg(feature = "steam-audio")]
+pub mod steam_audio;
