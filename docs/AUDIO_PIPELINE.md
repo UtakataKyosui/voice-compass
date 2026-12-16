@@ -249,7 +249,7 @@ N = 1025 の流れを詳しく書く。
 
 1. block 1 に入力 1〜1024 を、block 2 に入力 1025 と 1023 frames のゼロを渡す（P = 2048）。
 2. process が出したストリームは 2048 frames（index 0〜2047）。
-3. 必要長は 3153 frames なので、不足は 1105 frames。renderer は flush を 2 回呼ぶ。1 回目も 2 回目も 1024 frames で `Remaining` を返し、ストリームは 4096 frames になって必要長を超える。renderer はここで flush を打ち切る。processor 側の完了点は `L + P + T = 128 + 2048 + 2000 = 4176` frames なので、最後まで呼べば 3 回目が 80 frames で `Complete` になる。N = 2048 で末尾 1023 frames が本物の無音の入力でも processor への呼出しは同じになり、違いは renderer が N から計算する必要長（5176 frames）にだけ現れる。
+3. 必要長は 3153 frames なので、不足は 1105 frames。renderer は flush を 2 回呼ぶ。1 回目も 2 回目も 1024 frames で `Remaining` を返し、ストリームは 4096 frames になって必要長を超える。renderer はここで flush を打ち切る。processor 側の完了点は `L + P + T = 128 + 2048 + 2000 = 4176` frames なので、最後まで呼べば 3 回目が 80 frames で `Complete` になる。N = 2048 で末尾 1023 frames が本物の無音の入力でも processor への呼出しは同じになり、違いは renderer が N から計算する必要長（`128 + 2048 + 2000 = 4176` frames）にだけ現れる。
 4. ストリーム index `128 .. 128 + 1025 + 2000 = 3153` を切り出す。preserve の出力長は 3025。
 5. trim なら index `128 .. 1153` で 1025 frames。flush は不要（ストリームは 2048 frames 出ており、1153 以下で足りる）。
 
