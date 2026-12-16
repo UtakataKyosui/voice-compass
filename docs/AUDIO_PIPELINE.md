@@ -226,7 +226,8 @@ process(mono[1024]) → left[1024], right[1024]
 - process と flush を合わせた出力ストリームを 1 本に連結し、論理出力 `y[k] = stream[k + L]` とする（先頭 L frames を除く）。
 - `preserve`: `y[0 .. N + T]` を返す（長さ N + T）。
 - `trim`: `y[0 .. N]` を返す（長さ N）。
-- ストリームの必要長は `L + N + T`（preserve）または `L + N`（trim）。process が出した P frames で足りなければ、足りるまで flush を呼ぶ。
+- processor は N を知らない（最終 block の有効長も渡されない）。そのため flush の完了は P を基準に定義する。processor は process と flush を合わせたストリームが `L + P + T` frames に達した時点で `Complete` を返す。
+- renderer は N を保持し、ストリームの必要長 `L + N + T`（preserve）または `L + N`（trim）を自分で計算する。process が出した P frames で足りなければ flush を呼び、必要長に達した時点で flush を打ち切って残りを捨てる。`Complete` を待つ必要はない。必要長は常に `L + P + T` 以下なので、`Complete` より先に足りなくなることはない。
 - padding 由来の余分な無音は出力しない。切り出しは P ではなく N を基準にする。
 - SDK の padding 分を丸ごと捨てると、本来の tail を失う。tail は padding 区間に重なって出力されるため、P 基準ではなく N 基準で切る。tail の二重計上もしない。
 - tail は振幅 threshold で打ち切らない。SDK の状態、または定義済みの長さ T を使う。
@@ -248,11 +249,11 @@ N = 1025 の流れを詳しく書く。
 
 1. block 1 に入力 1〜1024 を、block 2 に入力 1025 と 1023 frames のゼロを渡す（P = 2048）。
 2. process が出したストリームは 2048 frames（index 0〜2047）。
-3. 必要長は 3153 frames なので、不足は 1105 frames。flush を 2 回呼ぶ。1 回目は 1024 frames で `Remaining`、2 回目は 81 frames で `Complete`。
+3. 必要長は 3153 frames なので、不足は 1105 frames。renderer は flush を 2 回呼ぶ。1 回目も 2 回目も 1024 frames で `Remaining` を返し、ストリームは 4096 frames になって必要長を超える。renderer はここで flush を打ち切る。processor 側の完了点は `L + P + T = 128 + 2048 + 2000 = 4176` frames なので、最後まで呼べば 3 回目が 80 frames で `Complete` になる。N = 2048 で末尾 1023 frames が本物の無音の入力でも processor への呼出しは同じになり、違いは renderer が N から計算する必要長（5176 frames）にだけ現れる。
 4. ストリーム index `128 .. 128 + 1025 + 2000 = 3153` を切り出す。preserve の出力長は 3025。
 5. trim なら index `128 .. 1153` で 1025 frames。flush は不要（ストリームは 2048 frames 出ており、1153 以下で足りる）。
 
-flush は「足りないとき」だけ呼ぶ。足りているときは呼ばないか、呼んでも結果を捨てる。呼出し後の再 flush は `0 / Complete`。
+flush は「足りないとき」だけ呼ぶ。足りているときは呼ばないか、呼んでも結果を捨てる。必要長に達したら `Complete` 前でも打ち切ってよく、そのインスタンスは次に使う前に `reset` する。`Complete` の後の再 flush は `0 / Complete`。
 
 ## 6. パラメータ更新の境界
 
