@@ -27,8 +27,10 @@
 
 ## Decisions
 
-### D1. リアルタイム経路は新しい crate `crates/live-audio` に置く（要承認）
-cpal の stream、ring buffer、DSP worker、リサンプラー、状態機械を `live-audio` crate に置く。DSP コアは cpal を知らず、`AudioProcessor` を block 単位で呼ばれるだけにする。#10 は crate 構成を定めていないため、レビューで承認を得る。
+### D1. リアルタイム経路は新しい crate `crates/live-audio` に置く
+利用者が PR #72 のレビューで承認した（2026-12-16）。
+
+cpal の stream、ring buffer、DSP worker、リサンプラー、状態機械を `live-audio` crate に置く。DSP コアは cpal を知らず、`AudioProcessor` を block 単位で呼ばれるだけにする。#10 は crate 構成を定めていない。
 - 却下: `spatial-dsp` に入れる案。DSP コアが cpal とデバイスに依存し、オフライン変換（#8）でも不要な依存が残る
 - 却下: `src-tauri` に直接書く案。UI なしの試験（合成クロック差の 60 分試験、測定ツール）ができない
 
@@ -64,7 +66,6 @@ E2E 遅延は loopback で 100 回以上測り、p50/p95/max と、機器・OS�
 
 ## Open Questions
 
-- D1 の crate 名と場所（`crates/live-audio` で良いか）
 - SPSC ring の crate（rtrb、ringbuf など）。#10 は bounded SPSC とだけ定める
 - クロック補正の比率変化の上限（1 回あたり、または 1 秒あたり何 ppm か）
 - #8 の sample peak 制限の置き場所（E-01 で CLI に置く場合、`audio-core` などへ移すか）

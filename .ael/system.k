@@ -268,7 +268,7 @@ ael.Decision("e02_reject_out_of_range_positions") {
 
 # ---- E-03 リアルタイム音声処理（OpenSpec change: e03-realtime-audio、Issue #10）----
 # spec-first: crate ができた時点で impl.Bind（owns と code）と verified_by を足す。
-# crate の場所（crates/live-audio）は design.md の D1 で、レビューの承認待ち。
+# crate の場所（crates/live-audio）は design.md の D1 で、PR #72 のレビューで承認済み。
 
 ael.Component("live_audio") {
     runtime = "rust_library_crate"
