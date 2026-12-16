@@ -60,4 +60,4 @@ Claude Code Plugin の追加だけの Pull Request は、CI（`.github/workflows
 
 ## Issue の仕様化（OpenSpec と AEL）
 
-Issue を詳細化して仕様にするときは `.agents/skills/issue-spec-pipeline/SKILL.md` に従う。OpenSpec（`openspec/`）で人が読む仕様を書き、AEL（`.ael/`）で機械的に検証できる仕様に落とし、`openspec validate --strict` と `ael check --strict --depth` を通す。`ael lock` とコミットの前には利用者に確認する。
+Issue を詳細化して仕様にするときは `.agents/skills/issue-spec-pipeline/SKILL.md` に従う。OpenSpec（`openspec/`）で人が読む仕様を書き、AEL（`.ael/`）で機械的に検証できる仕様に落とし、`openspec validate --strict`、`ael check --strict`、`ael vet` を通す。`ael pin` とコミットの前には利用者に確認する。
