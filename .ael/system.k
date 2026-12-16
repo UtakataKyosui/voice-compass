@@ -80,9 +80,17 @@ ael.Component("dsp_core") {
     uses = [ael.Use(ref.component("steam_audio_sys")) {
         purpose = "spatial-dsp の feature steam-audio で、Steam Audio の binaural effect を safe な API に包む。"
     }]
-    forbids = [ael.Forbid(ref.component("desktop_shell")) {
-        reason = "DSP コアは GUI（Tauri）に依存しない。リアルタイム処理とオフライン変換の両方で再利用するため（Issue #8、#10）。"
-    }]
+    forbids = [
+        ael.Forbid(ref.component("desktop_shell")) {
+            reason = "DSP コアは GUI（Tauri）に依存しない。リアルタイム処理とオフライン変換の両方で再利用するため（Issue #8、#10）。"
+        }
+        ael.Forbid(ref.component("audio_io")) {
+            reason = "Issue #8 の受け入れ条件「DSP コアは File IO/GUI へ依存しない」。E-03（#10）のリアルタイム処理で再利用するため。"
+        }
+        ael.Forbid(ref.component("render_cli")) {
+            reason = "Issue #8: DSP コアは CLI に依存せず、CLI が DSP を呼ぶ向きに限る。"
+        }
+    ]
 }
 
 ael.Component("steam_audio_sys") {
@@ -100,4 +108,61 @@ impl.Bind(ref.component("dsp_core")) {
 
 impl.Bind(ref.component("steam_audio_sys")) {
     owns = [impl.glob("crates/steam-audio-sys/**")]
+}
+
+# ---- E-01 オフライン WAV のバイノーラル変換（OpenSpec change: e01-offline-wav-render、Issue #8）----
+# spec-first: crate ができた時点で impl.Bind（owns と code）を足す。
+
+ael.Component("audio_io") {
+    runtime = "rust_library_crate"
+    title = "WAV 入出力"
+    statement = "crates/audio-io。hound で 48kHz/1ch PCM16・float32 WAV をストリーミングで読み、2ch float32 WAV を一時ファイル経由で書く（e01-offline-wav-render の wav-io、Issue #8）。"
+    forbids = [
+        ael.Forbid(ref.component("render_cli")) {
+            reason = "Issue #8: WAV 入出力は CLI から使われる側で、CLI の引数や終了コードに依存しない。"
+        }
+        ael.Forbid(ref.component("desktop_shell")) {
+            reason = "Issue #8 の Out of Scope: E-01 は Tauri UI を扱わない。"
+        }
+    ]
+}
+
+ael.Component("render_cli") {
+    runtime = "rust_binary_crate"
+    title = "vc-render CLI"
+    statement = "crates/voice-compass-cli（バイナリ vc-render）。render サブコマンド、終了コード 0/2/3/4、stdout の JSON レポートを提供する（e01-offline-wav-render の offline-render、Issue #8）。"
+    forbids = [ael.Forbid(ref.component("desktop_shell")) {
+        reason = "Issue #8: CLI はアプリ本体 voice-compass と分け、Tauri に依存しない。"
+    }]
+}
+
+ael.Operation(ref.component("render_cli"), "render") {
+    title = "WAV のバイノーラル変換"
+    statement = "モノラル WAV を指定方向に定位した 2ch float32 WAV に変換する（e01-offline-wav-render、Issue #8）。"
+    pre = [
+        "入力は RIFF/WAVE、48,000Hz、1ch、PCM16 または float32。"
+        "入力と出力は別のパス。出力が既にあるときは --overwrite が指定されている。"
+        "--gain-db は -60〜0。"
+    ]
+    post = [
+        "出力は 48,000Hz、2ch、L/R interleaved、IEEE float32。"
+        "全サンプルの絶対値は 0.891251 以下で、制限した数を limited_samples に報告する。"
+        "preserve では output_frames = input_frames + tail_frames、trim では output_frames = input_frames。"
+        "stdout に input_frames/output_frames/tail_frames/peak/limited_samples/engine/version の JSON を書き、終了コード 0。"
+    ]
+    errors = {
+        "exit_2_invalid_input" = "引数と入力仕様の誤り（対応外形式、破損 header、NaN/Inf/範囲外、空入力、既存出力、同一パス）。終了コード 2 で、既存の出力ファイルは変わらない。"
+        "exit_3_io" = "IO の失敗と RIFF 上限への到達。終了コード 3 で、既存の出力ファイルは変わらない。"
+        "exit_4_dsp" = "DSP の失敗。終了コード 4 で、既存の出力ファイルは変わらない。"
+    }
+}
+
+ael.Decision("e01_wav_via_hound_in_separate_crate") {
+    title = "WAV 入出力を DSP コアと別の crate にする"
+    statement = "WAV の読み書きは hound を使う audio-io crate に置き、DSP コアには入れない。"
+    rationale = "Issue #8 の確定仕様が crate 構成（audio-io / voice-compass-cli / spatial-dsp）を指定し、受け入れ条件が DSP コアの IO 非依存を求めるため。"
+    rejected_alternatives = {
+        "wav_io_in_audio_core" = "DSP コアが hound に依存し、リアルタイム処理（#10）での再利用時に不要な依存が残る。"
+    }
+    governs = [ref.component("audio_io"), ref.component("render_cli").operation("render")]
 }

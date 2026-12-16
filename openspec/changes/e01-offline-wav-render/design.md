@@ -1,0 +1,48 @@
+## Context
+
+#8 の確定仕様（2026-10-28）と、E-00（#7）で入った `audio-core`（`AudioProcessor` の prepare/process/flush/reset、`AudioError`）、`spatial-dsp`（HRTF PoC、Steam Audio は feature）、`docs/AUDIO_PIPELINE.md`（#17）、`docs/adr/0001-hrtf-engine.md`（#20）を前提にする。
+
+## Goals / Non-Goals
+
+**Goals**
+- 48kHz mono WAV → 48kHz 2ch float32 バイノーラル WAV の CLI
+- 構造化エラーと終了コード、既存出力の保護
+- 入力長に比例しないメモリ使用
+- DSP コアを IO/GUI から分離したまま再利用できること
+
+**Non-Goals**
+- リサンプリング、MP3、多チャンネル、ライブ入力、UI、軌跡（#9）
+
+## Decisions
+
+### D1. crate の分け方
+`audio-io`（WAV の読み書きと検証）、`voice-compass-cli`（バイナリ `vc-render`、引数とレポート、レンダリングのループ）、DSP は既存の `spatial-dsp` と `audio-core` を使う。アプリ本体 `voice-compass` とバイナリ名を分ける。
+- 却下: `audio-core` に WAV を入れる案。DSP コアが hound に依存し、#8 の受け入れ条件「DSP コアは File IO に依存しない」に反する。
+
+### D2. WAV ライブラリは hound
+#8 の確定仕様どおり。RF64 と 24bit は hound の header を読んだ時点で拒否する。RF64 は先頭 4 バイトを先に確かめて判定する。
+
+### D3. ブロック長 1024 frames と tail
+読み出しは 1024 frames ずつ。最後のブロックは 0 で埋め、`flush` で tail を取り出す。trim は入力長で切る。長さの数え方は #17 の契約に合わせ、レンダリングのループ側でだけ計算する。
+
+### D4. 出力は一時ファイル → rename
+同じディレクトリに一時ファイルを作り、`WavWriter::finalize` 成功後に rename する。失敗時は一時ファイルを消す。同一パスは正規化したパスで比べる。
+
+### D5. エラーの分類
+`audio-io` は入力仕様の誤り（2）と IO（3）を区別するエラー型を返し、DSP の `AudioError` は 4 に写す。分類は CLI の 1 か所で終了コードに変換する。
+
+### D6. ピーク制限
+ゲイン適用後に ±0.891251 で clamp し、clamp した数を数える。true-peak 処理やリミッタは入れない。
+
+## Risks / Trade-offs
+
+- HRTF エンジンが Steam Audio の場合、CI ではリンクできない。CI のテストは feature なしで動く代替 processor で長さと IO を検証し、実エンジンの検証は手元または macOS ジョブで行う
+- 60 分入力のメモリ検証は時間がかかる。CI では `#[ignore]` ではなく生成した入力を使う短い比較（10 秒と 10 分）にするかを実装時に決める
+- RIFF 上限の検査は実ファイルで再現しにくいため、上限値を注入できる形にしてテストする
+
+## Open Questions
+
+- 既定のエンジン: ADR 0001 の結論（Steam Audio か Rust FIR か）に従う。feature なしビルドで何を `engine` として報告するか
+- CLI 引数解析の crate（clap 等）の採否。依存追加になるため実装 PR で決める
+- 60 分入力のメモリ測定方法（`/usr/bin/time -v` の最大常駐か、アロケータ計測か）と許容差
+- 音声例（docs に置く WAV）のライセンスとサイズ上限。#21 の台帳に追加するか
