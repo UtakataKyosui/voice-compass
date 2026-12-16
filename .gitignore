@@ -25,3 +25,7 @@ dist-ssr
 
 # Cargo workspace
 /target/
+
+# 生成した音声 fixture（正本は generator と fixtures/manifest.json）
+/fixtures/audio/*.wav
+/fixtures/audio/manifest.json

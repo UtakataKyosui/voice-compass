@@ -1,5 +1,6 @@
 //! Tauri、cpal、hound などに依存しない音声処理のコア。
 
+pub mod fixtures;
 pub mod processor;
 
 pub use processor::{
