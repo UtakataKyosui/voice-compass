@@ -109,7 +109,9 @@ impl Params {
     /// 方位角を `[-180, 180)` deg に正規化した値。finite でない入力は NaN を返す。
     #[must_use]
     pub fn normalized_azimuth_deg(&self) -> f32 {
-        (self.azimuth_deg + 180.0).rem_euclid(360.0) - 180.0
+        // 先に剰余を取る。大きな値に 180 を足すと f32 の丸めで消えるため。
+        let r = self.azimuth_deg.rem_euclid(360.0);
+        if r >= 180.0 { r - 360.0 } else { r }
     }
 }
 
@@ -242,6 +244,10 @@ mod tests {
             (-190.0, 170.0),
             (540.0, -180.0),
             (360.0, 0.0),
+            // 180 を先に足すと f32 の丸めで消える大きさ。1e10 ≡ 280 (mod 360)。
+            (10_000_000_000.0, -80.0),
+            (-10_000_000_000.0, 80.0),
+            (-1e-8, 0.0),
         ];
         for (input, expected) in cases {
             let got = params(input, 0.0, 1.0).normalized_azimuth_deg();
