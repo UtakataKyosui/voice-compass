@@ -1,5 +1,7 @@
 //! Tauri、cpal、hound などに依存しない音声処理のコア。
 
+pub mod fixtures;
+
 /// 線形のゲインをデシベルへ変換する。0 以下は負の無限大になる。
 #[must_use]
 pub fn gain_to_db(gain: f32) -> f32 {
