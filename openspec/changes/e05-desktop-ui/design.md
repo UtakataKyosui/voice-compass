@@ -1,0 +1,81 @@
+## Context
+
+- 根拠は Issue #12 の「実装仕様・決定事項（2026-10-28）」節
+- 現在の UI は `src/App.tsx` の greet の雛形。Rust 側は `src-tauri/src/lib.rs` の `greet` command だけ
+- `src-tauri/capabilities/default.json` は core/opener/dialog/process/shell/notification を許可している
+- ライブ経路の状態は desktop_shell が Tauri event で UI に送る（e03-realtime-audio の D10）
+- preset schema v1 と同梱 preset は `crates/preset`（e04-asmr-dsp の D2、D8）。保存先と UI はこの change の範囲
+- `.ael/system.k` は web_ui から desktop_shell への直接参照を禁じ、境界を tauri_commands の IPC だけにしている
+
+## Goals / Non-Goals
+
+**Goals:**
+- UI からオフライン変換とライブ処理を開始・停止・設定変更できる
+- 60 分の WAV の変換中も UI が操作でき、取消後にファイルと状態が整合する
+- 位置・仰角・距離の UI と DSP の座標系が一致し、検証が #9 と同じになる
+- すべての操作にキーボードだけで到達できる
+- IPC の契約を Rust の DTO と共有 fixture で検査する
+
+**Non-Goals:**
+- Electron や Web サーバーへの移植、DAW タイムライン、ヘッドトラッキング
+- 型生成ツールの導入（#12 で初期必須にしない）
+- 新しい状態管理フレームワーク
+
+## Decisions
+
+### D1. 画面は 4 つ、起動画面は File
+Live / File / Presets / Settings。既存の React、Tauri 2、Vite+、shadcn 系の部品を使い、新しい Web サーバーや状態管理フレームワークは足さない（#12）。
+
+### D2. 音声とファイルの処理は Rust、React は制御と表示だけ
+IPC で PCM を送らない。重い処理は desktop_shell が起こす worker で行い、command は待たずに返る。render は job_id を即返す。同時 render は 1 件で、live 中の render は v0.4 では拒否する（CPU の競合を避ける、#12）。
+
+### D3. command と event
+- Commands: list_devices / start_live / stop_live / set_parameters / start_render / cancel_render / list_presets / save_preset / delete_preset
+- Events: engine_state / render_progress / levels / engine_error
+- 全変更 command は検証済み DTO を受け取り、`Result<T, {code, message, retryable, details}>` を返す
+- 送信頻度: render_progress は最大 10Hz（完了・取消・失敗は即時）、levels は最大 20Hz、UI からの set_parameters は最大 30Hz で最新値に集約する
+- 間引きは desktop_shell 側で行い、音声 callback から event を直接出さない
+
+### D4. Rust の serde DTO を契約の正本にする
+TypeScript の型は手で書き、Rust と TS の両方が同じ JSON fixture を読む契約テストで一致を確かめる。fixture には正常系、error、未知の schema、不正な位置を含める。型生成ツールは足さない（#12）。
+
+### D5. 位置の UI と検証
+上面図と角度の数値入力、仰角と距離のスライダー。矢印キーで 1°、Shift で 10°、距離は 0.1m 刻み。値の検証は Rust の `Params::validate`（#9）で行い、UI は同じ範囲を表示に使うだけにする。範囲外は command がエラーで拒否する。
+
+### D6. render ジョブの状態と取消
+状態は Idle/Running/Completed/Cancelled/Failed。取消は次の処理 block 境界で受け付け、writer の終了後に Cancelled を通知する。一時ファイルを破棄し、既存の出力ファイルは変えない（#12、E-01 の一時ファイル経由の書き出し）。アプリ終了時は処理中の render と live を止める。
+
+### D7. preset の保存
+Tauri の app-data 配下の JSON に、一時ファイルへ書いて rename で置き換える。同梱 preset は読み取り専用で、編集するには複製する。読めない JSON は隔離ディレクトリへ移し、黙って上書きしない（#12）。読み書きと検証は `crates/preset` の API を使う。
+
+### D8. ファイルアクセスと capability の最小化
+ファイルは dialog で選んだパスだけを Rust に渡す。汎用の shell コマンド実行と任意 URL のロードは公開しない。`shell:default` を capability から外し、使わないプラグインの許可を外す（#12）。
+
+### D9. エラー UX
+エラーは `{code, message, retryable, details}` を UI 向けの文言に変える。マイク拒否は OS 設定の案内、デバイス切断は再選択と明示的な Start、SDK 欠如は診断コードを表示する。メーターは無信号を -∞dBFS と表示し、NaN を出さない（#12）。
+
+### D10. オフライン変換は別 crate に切り出す（承認済み）
+vc-render の変換ループを新しいライブラリ crate `crates/offline-render`（component `offline_render`）に移し、vc-render と desktop_shell の両方が使う。進捗の通知と block 境界での取消の口を持たせる。
+- 却下: voice-compass-cli に lib target を足す案。CLI と UI が結びつく
+- 却下: vc-render を子プロセスで起動する案。shell 実行を公開しない方針（D8）とぶつかり、進捗が stdout 経由になる
+
+### D11. Settings はデバイスと診断だけ（承認済み）
+入出力デバイスの既定、SDK の診断コード、ログの場所を置く。デバイスの値は Live 画面の選択と共有する。
+
+### D12. File 画面の方向は固定方向と軌跡 JSON の読み込み（承認済み）
+位置 UI で固定方向を指定するか、E-02 の軌跡 JSON（または preset の trajectory）を選ぶ。キーフレームの編集は作らない（DAW タイムラインは Out of Scope）。
+
+### D13. capability、エラーコード、fixture（承認済み）
+- capability から `shell:default` と `opener:default` を外し、shell と opener のプラグインを削除する。process（終了時の停止）と notification（変換完了の通知）は残す
+- エラーコードは snake_case（例: render_busy、live_running、invalid_dto）。全一覧は 05-02 の DTO と fixture で確定する
+- 契約 fixture は `src-tauri/tests/fixtures/ipc/` に置き、TS のテストは相対パスで読む
+
+## Risks / Trade-offs
+
+- [UI の state 更新が音声 callback を詰まらせる] → levels は DSP 側で集計し、desktop_shell が 20Hz に間引いて送る
+- [TS の型と Rust の DTO のずれ] → 共有 fixture の契約テストを CI の Rust と フロントの両方で走らせる
+- [`tauri.conf.json` の beforeDev/BuildCommand が pnpm 前提] → 05-01 で変更が要るかを確かめる
+
+## Open Questions
+
+なし
