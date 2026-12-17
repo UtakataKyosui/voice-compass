@@ -14,6 +14,17 @@ ael.Component("desktop_shell") {
     title = "デスクトップシェル"
     statement = "Tauri 2 アプリを起動し、プラグインの登録と IPC コマンドの提供を受け持つ Rust crate（voice-compass / voice_compass_lib）。"
     implements = [ref.interface("tauri_commands")]
+    uses = [
+        ael.Use(ref.component("live_audio")) {
+            purpose = "Live の開始・停止と状態の event を UI に中継する（e05-desktop-ui、Issue #12）。"
+        }
+        ael.Use(ref.component("preset")) {
+            purpose = "preset の読み書きと検証を使い、app-data 配下へ保存する（e05-desktop-ui の preset-store、Issue #12）。"
+        }
+        ael.Use(ref.component("offline_render")) {
+            purpose = "変換ジョブを worker で動かし、進捗と取消を UI に中継する（e05-desktop-ui の D10、Issue #12）。"
+        }
+    ]
 }
 
 ael.Component("web_ui") {
@@ -425,4 +436,57 @@ ael.Decision("e04_effects_in_dsp_core_preset_separate") {
         "preset_in_trajectory" = "trajectory crate の責務が広がる。"
     }
     governs = [ref.component("preset"), ref.component("dsp_core").operation("process_chain")]
+}
+
+ael.Operation(ref.component("desktop_shell"), "start_render") {
+    title = "変換ジョブの開始"
+    statement = "dialog で選んだ入力と保存先で変換ジョブを worker に起こし、job_id を即返す（e05-desktop-ui の file-render-ui、Issue #12）。"
+    pre = ["DTO は検証を通っている。入力と保存先は dialog で選ばれたパス。"]
+    post = [
+        "同時に走る render は 1 件。状態は Idle/Running/Completed/Cancelled/Failed で、render_progress は最大 10Hz、完了・取消・失敗は即時に通知する。"
+        "取消は次の block 境界で受け付け、writer の終了後に Cancelled を通知する。一時ファイルを破棄し、既存の出力ファイルは変えない。"
+    ]
+    errors = {
+        "render_busy" = "別の render が Running。"
+        "live_running" = "Live が Running。v0.4 では CPU の競合を避けるため拒否する。"
+        "invalid_dto" = "DTO が検証を通らない（未知の schema、範囲外の位置など）。code/message/retryable/details を返す。"
+    }
+}
+
+ael.Operation(ref.component("desktop_shell"), "save_preset") {
+    title = "preset の保存"
+    statement = "preset を app-data 配下の JSON に一時ファイルと rename で保存する（e05-desktop-ui の preset-store、Issue #12）。"
+    pre = ["preset は schema v1 の検証を通っている。"]
+    post = ["保存は原子的で、再起動後に同じ設定値で読み込める。同梱 preset は変更しない。"]
+    errors = {
+        "builtin_read_only" = "同梱 preset を上書きまたは削除しようとした。複製を求める。"
+        "io_failed" = "書き込みか rename に失敗した。既存のファイルは変えない。"
+    }
+}
+
+ael.Decision("e05_rust_owns_audio_ui_controls") {
+    title = "音声とファイルの処理は Rust、UI は制御と表示だけ"
+    statement = "desktop_shell が worker で render と live を動かし、web_ui は検証済み DTO の command と間引いた event だけでやり取りする。IPC で PCM を送らない。"
+    rationale = "Issue #12 の確定仕様。UI の state 更新を音声 callback に直接流さず、60 分の変換中も UI が応答するようにする。"
+    rejected_alternatives = {
+        "pcm_over_ipc" = "高頻度の PCM 往復は IPC と WebView を詰まらせる。"
+        "type_generation_tool" = "#12 は型生成ツールを初期必須にしない。共有 fixture の契約テストで一致を確かめる。"
+    }
+    governs = [ref.component("desktop_shell").operation("start_render"), ref.component("desktop_shell").operation("save_preset")]
+}
+
+# spec-first: crates/offline-render ができた時点で impl.Bind を足す。
+ael.Component("offline_render") {
+    runtime = "rust_library_crate"
+    title = "オフライン変換"
+    statement = "crates/offline-render。vc-render の変換ループ（WAV 読み込み、DSP、一時ファイル経由の書き出し）を進捗の通知と block 境界の取消つきで提供する（e05-desktop-ui の D10、Issue #12）。"
+    uses = [
+        ael.Use(ref.component("dsp_core")) { purpose = "block ごとに DSP chain を呼ぶ。" }
+        ael.Use(ref.component("audio_io")) { purpose = "WAV を読み、一時ファイル経由で書く。" }
+        ael.Use(ref.component("trajectory")) { purpose = "軌跡 JSON から block ごとの Params を得る。" }
+    ]
+    forbids = [
+        ael.Forbid(ref.component("desktop_shell")) { reason = "Issue #12（D10）: CLI と UI の両方から使う側で、Tauri に依存しない。" }
+        ael.Forbid(ref.component("render_cli")) { reason = "Issue #12（D10）: CLI が変換ループを呼ぶ向きに限る。" }
+    ]
 }
