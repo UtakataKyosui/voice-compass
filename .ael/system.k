@@ -490,3 +490,53 @@ ael.Component("offline_render") {
         ael.Forbid(ref.component("render_cli")) { reason = "Issue #12（D10）: CLI が変換ループを呼ぶ向きに限る。" }
     ]
 }
+
+# ---- E-06 録音・配信音声ルーティング（OpenSpec change: e06-record-routing、Issue #13）----
+# spec-first: crates/live-record ができた時点で impl.Bind を足す。
+
+ael.Component("live_record") {
+    runtime = "rust_library_crate"
+    title = "ライブ録音"
+    statement = "crates/live-record。DSP worker から録音専用の bounded SPSC で受け、writer thread で 48kHz stereo float32 WAV に書く。.part/.partial の finalize と 60 分分割を受け持つ（e06-record-routing の D1、Issue #13）。"
+    uses = [
+        ael.Use(ref.component("audio_io")) { purpose = "WAV の header と書き出しを使う。" }
+    ]
+    forbids = [
+        ael.Forbid(ref.component("desktop_shell")) { reason = "Issue #13（D1）: 録音は GUI に依存せず、desktop_shell から使われる側。" }
+        ael.Forbid(ref.component("render_cli")) { reason = "Issue #13: 録音はライブ経路の機能で CLI を知らない。" }
+        ael.Forbid(ref.component("live_audio")) { reason = "Issue #13（D1）: live_audio が queue に push する向きに限り、逆の依存を作らない。" }
+    ]
+}
+
+ael.Operation(ref.component("live_record"), "record") {
+    title = "ライブ録音"
+    statement = "master/limiter 後・monitor mute 前の信号を録音し、停止時に finalize する（e06-record-routing の live-record、record-export、routing-failures、Issue #13）。"
+    pre = [
+        "ライブ経路は Running。出力先に既存ファイルがないか、上書きが明示指定されている。"
+    ]
+    post = [
+        "48kHz stereo float32、L/R interleaved。録音開始時点を 0 frame とし、開始前の音を含めない。"
+        "queue は 96,000 stereo frames の bounded SPSC。DSP worker は録音のために allocation、lock、IO をしない。"
+        "書込中は .part.wav。停止時は queue を drain して header を確定し rename する。"
+        "60 分（172,800,000 frames）ごとに分割し、2 本目から <name>_002.wav のように連番を付ける。"
+        "上書き指定でも finalize 成功まで元ファイルを変えない。"
+    ]
+    errors = {
+        "output_exists" = "出力先に既存ファイルがあり、上書きの指定がない。録音を始めない。"
+        "queue_overrun" = "queue が満杯。録音を止めて .partial.wav を残し、ライブは続ける。"
+        "disk_full" = "ディスク満杯。.partial.wav と保存済み frames を通知し、ライブは続ける。"
+        "permission_denied" = "書き込めない。ファイルを作らない。"
+    }
+}
+
+ael.Decision("e06_record_crate_and_blackhole_routing") {
+    title = "録音は別 crate、配信は外部の BlackHole 2ch"
+    statement = "録音の queue と writer は crates/live-record に置き、配信経路は利用者が入れる BlackHole 2ch → OBS を手順で示す。"
+    rationale = "Issue #13 の確定仕様。live_audio を IO から切り離し、仮想オーディオドライバは独自開発しない。"
+    rejected_alternatives = {
+        "record_in_live_audio" = "リアルタイム経路の crate に IO と finalize が混ざる。"
+        "bundle_virtual_driver" = "#13 は同梱・再配布・自動導入をしない。"
+        "silent_drop_on_overrun" = "欠落を隠して続けると録音が壊れていることに気づけない。"
+    }
+    governs = [ref.component("live_record"), ref.component("live_record").operation("record")]
+}
