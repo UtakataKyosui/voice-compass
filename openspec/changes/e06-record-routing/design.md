@@ -43,7 +43,7 @@ monitor mute と record start/stop は別の制御。グローバル Stop/Faulte
 BlackHole 2ch を採用し、利用者が公式配布から入れる。名前だけで正常動作を断定しない。推奨経路は Voice Compass output → BlackHole 2ch → OBS Audio Input Capture。OBS のモニタは有線ヘッドホンへ出し、モニタ先に BlackHole を指定しない。マイク直音の別ソースと二重モニタは OFF。Audio MIDI/OBS/アプリを 48kHz に揃え、OBS で stereo を保つ（#13）。
 
 ### D9. ループの拒否
-仮想入力と同じデバイスへの出力を、既知の ID 一致で拒否する。任意の外部ループを自動検知できるとは保証しない（#13）。
+既知の仮想ループバックデバイスを入力に選んだとき、同じ ID への出力を拒否する。物理の全二重インターフェースは拒否しない。任意の外部ループを自動検知できるとは保証しない（#13）。
 
 ## Risks / Trade-offs
 
