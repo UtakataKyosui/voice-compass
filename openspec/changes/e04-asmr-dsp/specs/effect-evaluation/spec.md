@@ -15,7 +15,7 @@
 - **THEN** 採否とその根拠が記録に残り、製品の依存は増えていない
 
 ### Requirement: コストと限界の記録
-システムの評価は、reverb OFF/ON の tail 長と処理費用、各エフェクトの CPU と追加遅延を測り、#10 の性能条件と比べて記録しなければならない（SHALL）。
+システムの評価は、reverb OFF/ON の tail 長と処理費用、各エフェクトの CPU と追加遅延を測り、#10 の性能条件と比べて記録しなければならない（SHALL）。HRTF を除くエフェクト全体の 1 block の処理時間は、最悪値で block 時間（256 frames、5.333ms）の 25% 以下を目標とする。
 
 #### Scenario: reverb の費用
 - **WHEN** reverb OFF と ON で同じ入力を処理して測る

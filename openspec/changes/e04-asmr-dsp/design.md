@@ -35,18 +35,33 @@ input gain → mono EQ → 距離 gain → HRTF → 任意 stereo reverb → mas
 
 ### D4. パラメータ変更は block 境界で受け取り、20ms で移す
 ゲインは 20ms（960 frames）の ramp、EQ は旧/新フィルタの 20ms crossfade（#11）。係数が NaN か不安定極になる設定は適用前に拒否し、旧設定を保つ。
+shelf は Audio EQ Cookbook（RBJ）の biquad で、slope S=1 とする。
+クリックの許容は、自動テストの数値基準と聴感の記録の両方で判定する。数値基準は、切替中の隣接サンプル差が、同じ信号を切替なしで処理したときの最大の隣接サンプル差を超えないこと。
+- 却下: Q=0.707 での指定、1 次 shelf（傾きが緩く近接感の演出に弱い）
+- 却下: 聴感だけ（CI で検証できない）、数値だけ（聴感上の違和感を見落とす）
 
 ### D5. limiter は stereo-linked、最後に guard
 左右共通の gain で、ceiling -1dBFS、lookahead 240 frames、release 50ms（#11）。その後に ±0.891251 の guard を掛け、NaN/Inf などの異常値は出力をミュートしてエラーを返す。limiter は true-peak や聴覚保護を保証する機能として扱わない。
+attack は lookahead 240 frames 全体を使い、ピークの 240 frames 前から gain を滑らかに下げ、ピークの時点で ceiling に収める。
+- 却下: ピーク直前で gain を一気に下げる brickwall（歪みとクリックが出やすい）
 
 ### D6. 遅延と tail は chain 全体で合算する
 chain の `latency_frames` は各段の和（limiter の 240 を含む）、`tail_frames` は HRTF と reverb（上限 2 秒）の tail と lookahead から決める。offline は出力時間軸から latency を差し引いて補償し、live は E2E 測定（#10）に加える。#17 の契約を拡張する。
 
 ### D7. reverb は軽量なアルゴリズムで、tail を打ち切る
 静的な初期反射パターン 1 種と残響 tail を分け、tail は上限 2 秒、最後の 200ms を fade して打ち切る（#11）。初期 OFF。IR の追加配布はしない。
+残響 tail は 4〜8 本の FDN（Feedback Delay Network）、初期反射は別の tap delay で作る。
+- 却下: Schroeder/Freeverb 型（金属的な響きが出やすい）
 
 ### D8. preset schema v1
 フィールドは id/name/schema_version/position/trajectory/eq/reverb/master_gain_db（#11）。未知の version、非 finite、範囲外は拒否する。録音パスとデバイス ID は含めない。同梱 preset の値を聴感評価で変えるときは version を上げる。
+trajectory は E-02 の軌跡 schema v1 を preset JSON の中に埋め込む。preset 1 ファイルで再現できるようにする。
+Orbit の軌跡は、仰角 0°、距離 1m で、正面→右→後ろ→左の時計回りに 8 秒で 1 周する。
+- 却下: 別ファイルの軌跡を参照する案（preset が単体で再現できない）
+
+### D9. エフェクトの CPU 予算は block 時間の 25%
+HRTF を除いたエフェクト全体の 1 block の処理時間は、最悪値で block 時間（256 frames = 5.333ms）の 25%（約 1.33ms）以下とする。#10 にエフェクトの CPU の数値がないため、この change で定める。reverb ON を含めて測り、超えたら記録して ADR で目標を変えるか改善する。
+- 却下: HRTF を含む chain 全体で 50%、測ってから決める案
 
 ## Risks / Trade-offs
 
@@ -57,10 +72,4 @@ chain の `latency_frames` は各段の和（limiter の 240 を含む）、`tai
 
 ## Open Questions
 
-- shelf フィルタの形（slope または Q）と、係数の計算式
-- limiter の attack（lookahead 内でどう gain を下げるか）
-- reverb のアルゴリズム（例: FDN、Schroeder）と初期反射パターンの値
-- preset の trajectory を JSON に埋め込むか、別ファイルを参照するか
-- Orbit の 8 秒周回の具体的な軌跡（半径、仰角、方向）
-- 「#10 の性能条件」の具体的な CPU 予算の数値
-- 「操作中のクリックが許容範囲」の判定方法（数値基準か聴感か）
+なし（すべて Decisions に反映した）。
