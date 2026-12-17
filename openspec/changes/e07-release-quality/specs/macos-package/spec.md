@@ -1,0 +1,22 @@
+## ADDED Requirements
+
+### Requirement: macOS arm64 の配布物
+`package.yml` は matrix に macOS arm64 を明示し、arm64 の .app/.dmg と CLI の arm64 archive を作らなければならない（SHALL）。Linux/Windows の matrix は experimental として残さなければならない（SHALL）。
+
+#### Scenario: Package の実行
+- **WHEN** Package workflow を手動で実行する
+- **THEN** macOS arm64 の .dmg と CLI archive が artifact に出る
+
+### Requirement: 署名と notarization
+v1.0 の配布物は Developer ID 署名と notarization に成功しなければならない（SHALL）。資格情報がなければ署名を省いて未署名と明示し、v1.0 gate を保留にする。秘密情報をログに出してはならない（MUST NOT）。
+
+#### Scenario: 資格情報なし
+- **WHEN** secrets がない状態で Package を実行する
+- **THEN** 未署名の artifact ができ、名前か説明で未署名と分かる
+
+### Requirement: 音声 capability の無効化
+SDK が使えない OS では音声 capability を無効にし、無音の偽成功を返してはならない（MUST NOT）。
+
+#### Scenario: Linux の experimental ビルド
+- **WHEN** SDK のない Linux ビルドで HRTF を使おうとする
+- **THEN** 使えないことを示すエラーが返る

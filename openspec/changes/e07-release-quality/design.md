@@ -1,0 +1,49 @@
+## Context
+
+- 根拠は Issue #14 の「実装仕様・決定事項（2026-10-28）」節
+- `package.yml` は workflow_dispatch で ubuntu/macos/windows の matrix を回し、native HRTF などは各 OS で無効のまま
+- 計測の前例は `docs/benchmarks/hrtf-dsp-benchmark.md`
+- version は雛形の 0.1.0
+
+## Goals / Non-Goals
+
+**Goals:**
+- 数値 DSP テストと主要な回帰テストが CI で動く
+- macOS arm64 の再現可能な配布物と導入手順
+- 第三者素材の配布条件を確認した記録
+- 未実測・未署名・条件未確認の項目を「合格」で埋めない release checklist
+
+**Non-Goals:**
+- 全 OS でのバイノーラル保証、自動更新、App Store 配布、配信サーバー
+
+## Decisions
+
+### D1. サポート対象
+初期の音声機能は macOS 14 以降の Apple Silicon。v1.0 で macOS 14 とリリース時の現行 macOS を検証する。未検証の版を対応済みと表示しない。SDK が使えない OS では音声 capability を無効にし、無音の偽成功を返さない（#14）。
+
+### D2. 音響回帰の baseline は同梱
+数秒の固定入力と baseline WAV を `tests/fixtures/regression/` に置く（利用者の回答）。同じ engine/data の baseline と比べ、frame 長、finite、無音 |x| ≤ 1e-7、peak ≤ 0.891251、左右 ch の向きを検査する。SDK 変更時は hash 一致を求めず、差分波形と聴感をレビューしてから PR で baseline を更新する（#14）。
+
+### D3. 計測と soak
+基準機は Apple Silicon Mac、有線入出力、48kHz。OS/CPU/RAM/機器/commit を記録する。60 分 soak 後の crash = 0、warm-up 後の dropout = 0、停止/開始 20 回、切断・権限拒否・スリープ復帰を試す。RSS の増加は 5 分の warm-up から 60 分までで 20MiB 以下を目標とし、allocator の一時増加と継続リークを分けて記録する。未達なら原因を直すか、根拠付きの ADR で判定する（#14）。記録は `docs/benchmarks/` に置く（利用者の回答）。
+
+### D4. 配布物
+`package.yml` の matrix に macOS arm64 を明示し、arm64 の .app/.dmg と CLI の arm64 archive を作る。Linux/Windows の matrix は experimental として残し、削除しない（利用者の回答、#14）。v0.x は未署名の開発用として明示して配布してよい。v1.0 は Developer ID 署名と notarization の成功を必須とし、資格情報がなければ v1.0 gate を保留する。秘密情報を Issue やログに書かない。
+
+### D5. 公開と version
+GitHub Releases へ手動承認付きで公開する。アプリと CLI の version を揃え、雛形の 0.1.0 を機能完成の証拠にしない（#14）。
+
+### D6. license 台帳
+SDK 本体、内蔵 HRTF、追加 HRIR、音源、アイコンごとに URL/tag/hash/利用条件/同梱 notice を記録する。SDK のライセンスだけで全素材を確認済みとしない（#14）。
+
+### D7. docs
+初回変換 1 例、ライブ設定、権限、限界、録音の復旧、OBS、アンインストールを必須とする。端末全体のセキュリティ無効化を標準手順にしない（#14）。
+
+## Risks / Trade-offs
+
+- Apple の資格情報が未用意 → v1.0 gate を保留にでき、v0.x は未署名で出せる
+- 実機の計測は CI で再現できない → 手順と記録の書式を固定し、端末と commit を必ず書く
+
+## Open Questions
+
+なし
