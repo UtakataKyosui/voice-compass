@@ -1,0 +1,75 @@
+## Context
+
+- 根拠は Issue #11 の「実装仕様・決定事項（2026-10-28）」節
+- 処理は 48kHz、block 256 frames（E-03）。入力は mono、HRTF の後は stereo
+- `AudioProcessor` は prepare/process/flush と `latency_frames`/`tail_frames` を持つ（#17、`crates/audio-core`）
+- 出力の sample peak 制限 ±0.891251 は #73 で `audio-core` に置く
+- E-03 の live 経路は DSP worker で processor を block 単位に呼ぶ（e03-realtime-audio の D2）
+
+## Goals / Non-Goals
+
+**Goals:**
+- ファイルとライブで同じ順序の DSP chain を 1 つの実装で提供する
+- 極端な設定、急な切替、無音、インパルスでも finite で、sample peak が 0.891252 以下
+- preset を保存して読み戻し、同じ設定と同じ出力（許容誤差 1e-6）を再現する
+- 各エフェクトのコスト、音質上のトレードオフ、限界を記録する
+
+**Non-Goals:**
+- 一般の dry/wet、true-peak 制御、聴覚保護の保証
+- ノイズ除去の製品機能、AI モデル、外部 SDK
+- preset の保存先と UI（E-05、#12）
+
+## Decisions
+
+### D1. エフェクトは新しい crate `crates/effects` に置く（承認済み）
+EQ、gain ramp、reverb、limiter、guard と chain の組み立てを `crates/effects` に置き、component は `dsp_core` に含める。`audio-core` の `AudioProcessor` 契約を使い、`vc-render` と `live-audio` の両方から使う。#11 は crate 構成を定めていない。
+- 却下: `audio-core` に入れる案。契約と実装が同じ crate に混ざる
+- 却下: `spatial-dsp` に入れる案。Steam Audio への依存がエフェクトにも及ぶ
+
+### D2. preset は新しい crate `crates/preset` に置く（承認済み）
+preset schema v1 の JSON の読み書きと検証を `crates/preset`（component `preset`）に置く。DSP コアに serde_json を持ち込まない（e02-spatial-trajectory の D1）。preset の trajectory は E-02 の軌跡 schema v1 をそのまま使い、検証は `trajectory` crate に任せる。
+- 却下: `trajectory` crate に入れる案。crate の責務が広がる
+
+### D3. chain の順序を 1 か所で固定する
+input gain → mono EQ → 距離 gain → HRTF → 任意 stereo reverb → master gain → stereo-linked limiter → sample-peak guard（#11）。順序は chain の型が決め、呼び出し側（CLI、live）は並べ替えられない。HRTF は 100% wet で、wet を調整できるのは reverb だけ（0〜0.15、既定 0）。
+
+### D4. パラメータ変更は block 境界で受け取り、20ms で移す
+ゲインは 20ms（960 frames）の ramp、EQ は旧/新フィルタの 20ms crossfade（#11）。係数が NaN か不安定極になる設定は適用前に拒否し、旧設定を保つ。
+shelf は Audio EQ Cookbook（RBJ）の biquad で、slope S=1 とする。
+クリックの許容は、自動テストの数値基準と聴感の記録の両方で判定する。数値基準は、切替中の隣接サンプル差が、同じ信号を切替なしで処理したときの最大の隣接サンプル差を超えないこと。
+- 却下: Q=0.707 での指定、1 次 shelf（傾きが緩く近接感の演出に弱い）
+- 却下: 聴感だけ（CI で検証できない）、数値だけ（聴感上の違和感を見落とす）
+
+### D5. limiter は stereo-linked、最後に guard
+左右共通の gain で、ceiling -1dBFS、lookahead 240 frames、release 50ms（#11）。その後に ±0.891251 の guard を掛け、NaN/Inf などの異常値は出力をミュートしてエラーを返す。limiter は true-peak や聴覚保護を保証する機能として扱わない。
+attack は lookahead 240 frames 全体を使い、ピークの 240 frames 前から gain を滑らかに下げ、ピークの時点で ceiling に収める。
+- 却下: ピーク直前で gain を一気に下げる brickwall（歪みとクリックが出やすい）
+
+### D6. 遅延と tail は chain 全体で合算する
+chain の `latency_frames` は各段の和（limiter の 240 を含む）、`tail_frames` は HRTF と reverb（上限 2 秒）の tail と lookahead から決める。offline は出力時間軸から latency を差し引いて補償し、live は E2E 測定（#10）に加える。#17 の契約を拡張する。
+
+### D7. reverb は軽量なアルゴリズムで、tail を打ち切る
+静的な初期反射パターン 1 種と残響 tail を分け、tail は上限 2 秒、最後の 200ms を fade して打ち切る（#11）。初期 OFF。IR の追加配布はしない。
+残響 tail は 4〜8 本の FDN（Feedback Delay Network）、初期反射は別の tap delay で作る。
+- 却下: Schroeder/Freeverb 型（金属的な響きが出やすい）
+
+### D8. preset schema v1
+フィールドは id/name/schema_version/position/trajectory/eq/reverb/master_gain_db（#11）。未知の version、非 finite、範囲外は拒否する。録音パスとデバイス ID は含めない。同梱 preset の値を聴感評価で変えるときは version を上げる。
+trajectory は E-02 の軌跡 schema v1 を preset JSON の中に埋め込む。preset 1 ファイルで再現できるようにする。
+Orbit の軌跡は、仰角 0°、距離 1m で、正面→右→後ろ→左の時計回りに 8 秒で 1 周する。
+- 却下: 別ファイルの軌跡を参照する案（preset が単体で再現できない）
+
+### D9. エフェクトの CPU 予算は block 時間の 25%
+HRTF を除いたエフェクト全体の 1 block の処理時間は、最悪値で block 時間（256 frames = 5.333ms）の 25%（約 1.33ms）以下とする。#10 にエフェクトの CPU の数値がないため、この change で定める。reverb ON を含めて測り、超えたら記録して ADR で目標を変えるか改善する。
+- 却下: HRTF を含む chain 全体で 50%、測ってから決める案
+
+## Risks / Trade-offs
+
+- limiter の lookahead 240 frames（5ms）が live の E2E 遅延に加わる。E-03 の目標 p95 30ms に収まらない可能性がある
+- reverb ON で処理費用が増える。#10 の性能条件を再評価する
+- 過度なコンプレッションは ASMR の小音量ディテールを潰す。limiter は ceiling 付近だけで働くよう保守的にする
+- 近接感は距離 gain と EQ の演出で、1m 未満の物理的な近接 HRTF は再現しない。UI と文書でそう示さない
+
+## Open Questions
+
+なし（すべて Decisions に反映した）。

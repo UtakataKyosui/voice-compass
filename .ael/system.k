@@ -76,7 +76,7 @@ impl.Bind(ref.component("repo_automation").operation("classify_plugin_addition")
 ael.Component("dsp_core") {
     runtime = "rust_library_crate"
     title = "DSP コア"
-    statement = "audio-core と spatial-dsp。AudioProcessor 契約と HRTF 空間化を提供する。File IO、GUI、CLI には依存しない。"
+    statement = "audio-core と spatial-dsp、E-04 で足す effects。AudioProcessor 契約、HRTF 空間化、ASMR 向けの EQ・reverb・limiter と共通 DSP chain を提供する。File IO、GUI、CLI には依存しない。"
     uses = [ael.Use(ref.component("steam_audio_sys")) {
         purpose = "spatial-dsp の feature steam-audio で、Steam Audio の binaural effect を safe な API に包む。"
     }]
@@ -349,4 +349,80 @@ ael.Decision("e03_output_clock_with_dsp_worker") {
         "per_field_atomics" = "複数の atomic を個別に更新すると、途中の組み合わせが audio 側に見える（D7）。"
     }
     governs = [ref.component("live_audio"), ref.component("live_audio").operation("run_realtime")]
+}
+
+# ---- E-04 ASMR 専用 DSP・音質調整（OpenSpec change: e04-asmr-dsp、Issue #11）----
+# spec-first: crate ができた時点で impl.Bind（owns と code）を足す。crates/effects は dsp_core に属する。
+
+ael.Component("preset") {
+    runtime = "rust_library_crate"
+    title = "ASMR preset"
+    statement = "crates/preset。preset schema v1 の JSON の読み書きと検証、同梱 preset を提供する（e04-asmr-dsp の asmr-preset、Issue #11）。"
+    uses = [
+        ael.Use(ref.component("dsp_core")) {
+            purpose = "effects の設定型と範囲検査を使い、preset の値の検証を DSP と揃える。"
+        }
+        ael.Use(ref.component("trajectory")) {
+            purpose = "preset の trajectory を E-02 の軌跡 schema v1 として検証する。"
+        }
+    ]
+    forbids = [
+        ael.Forbid(ref.component("audio_io")) {
+            reason = "Issue #11: preset は録音パスやデバイスを含まず、WAV 入出力を知らない。"
+        }
+        ael.Forbid(ref.component("render_cli")) {
+            reason = "Issue #11（D2）: preset は CLI と UI（E-05、#12）から使われる側。"
+        }
+        ael.Forbid(ref.component("desktop_shell")) {
+            reason = "Issue #11（D2）: preset のモデルは GUI に依存しない。保存先と UI は E-05（#12）の範囲。"
+        }
+        ael.Forbid(ref.component("live_audio")) {
+            reason = "Issue #11: preset はデバイス ID を含まず、ライブ経路を知らない。"
+        }
+    ]
+}
+
+ael.Operation(ref.component("preset"), "parse") {
+    title = "preset JSON の読み込み"
+    statement = "preset schema v1 を読み、検証を通った preset を返す（e04-asmr-dsp の asmr-preset、Issue #11）。"
+    pre = ["入力は UTF-8 の JSON。"]
+    post = [
+        "フィールドは id/name/schema_version/position/trajectory/eq/reverb/master_gain_db。録音パスとデバイス ID は含まない。"
+        "EQ の各ゲインは -6〜+6dB、reverb wet は 0〜0.15、値はすべて finite。"
+        "serialize して deserialize すると同じ設定値になる。"
+    ]
+    errors = {
+        "unsupported_schema_version" = "schema_version が 1 でない。フィールドと理由を返す。"
+        "not_finite" = "NaN/Inf の値がある。フィールドと理由を返す。"
+        "out_of_range" = "範囲外の値がある。フィールドと理由を返す。"
+    }
+}
+
+ael.Operation(ref.component("dsp_core"), "process_chain") {
+    title = "ASMR DSP chain の処理"
+    statement = "input gain → mono EQ → 距離 gain → HRTF → 任意 stereo reverb → master gain → stereo-linked limiter → sample-peak guard の順で 1 block を処理する（e04-asmr-dsp の dsp-chain、Issue #11）。"
+    pre = ["chain は prepare 済み。設定は範囲検査を通っている（EQ ±6dB、reverb wet 0〜0.15）。"]
+    post = [
+        "ファイル変換とライブ処理で同じ段を同じ順序で使う。HRTF は 100% wet。"
+        "出力は finite で、全サンプルの絶対値は 0.891251 以下。"
+        "limiter は左右共通の gain で、ceiling -1dBFS、lookahead 240 frames、release 50ms。"
+        "latency_frames は各段の遅延の和で、limiter 有効時は 240 を含む。"
+        "ゲインの変更は 20ms の ramp、EQ の変更は 20ms の crossfade で移る。"
+    ]
+    errors = {
+        "non_finite_output" = "段の途中で NaN/Inf が生じた。出力をミュートしてエラーを返す。"
+        "invalid_coefficients" = "EQ の係数が NaN か不安定極になる。設定を拒否し、旧設定のまま処理を続ける。"
+    }
+}
+
+ael.Decision("e04_effects_in_dsp_core_preset_separate") {
+    title = "エフェクトは DSP コア、preset は別 crate"
+    statement = "EQ・reverb・limiter と chain は dsp_core に属する crates/effects に置き、preset schema の JSON は crates/preset に置く。"
+    rationale = "Issue #11 の確定仕様がファイルとライブで同じ chain を求める。DSP コアに serde_json を持ち込まない方針（e02-spatial-trajectory の D1）を保つため、JSON は別 crate にする。"
+    rejected_alternatives = {
+        "effects_in_audio_core" = "契約と実装が同じ crate に混ざる。"
+        "effects_in_spatial_dsp" = "Steam Audio への依存がエフェクトにも及ぶ。"
+        "preset_in_trajectory" = "trajectory crate の責務が広がる。"
+    }
+    governs = [ref.component("preset"), ref.component("dsp_core").operation("process_chain")]
 }
