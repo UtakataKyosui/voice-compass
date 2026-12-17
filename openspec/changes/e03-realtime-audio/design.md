@@ -1,0 +1,91 @@
+## Context
+
+#10 の確定仕様（2026-10-28）と、E-00（#7）の `audio-core`（`AudioProcessor`、`Params`、block 先頭のスナップショット）、`spatial-dsp`（Steam Audio adapter）を前提にする。E-01（#8）の出力 sample peak 制限（±0.891251）と E-02（#9）の 20ms 位置 ramp を共用する。
+
+数値の約束（#10）:
+
+- 内部 48kHz、DSP block 既定 256 frames（5.333ms）。比較用に 128/512
+- 両 ring の容量は初期 4096 frames、出力起動前の蓄積目標は 512 frames
+- クロック補正は ±1000ppm。急変を制限する
+- Faulted の条件は、1 秒内に連続 10 callback の不足/超過、または 100ms 無進捗
+- Unmute 後は -12dB から 20ms で ramp
+- E2E 遅延の目標は有線機器で p95 30ms。測定は 100 回以上
+
+## Goals / Non-Goals
+
+**Goals**
+- マイク → HRTF → ヘッドホンの経路を、callback をブロックせずに連続動作させる
+- 入出力の独立クロックを吸収し、queue が一方向に発散しない
+- 異常時はミュートして安全停止し、原因を観測できるようにする
+- 遅延とドロップアウトを、条件付きの数値で報告する
+
+**Non-Goals**
+- 48kHz 以外のレート変換、Bluetooth 機器の合否判定
+- OBS 仮想入力、録音、ASMR プリセット（E-04、E-06）
+- GUI の完成と UI 通知の画面（E-05 #12。この change は通知に使う状態と原因の API まで）
+- lookahead limiter（#11）。この change は #8 の sample peak 制限を使う
+
+## Decisions
+
+### D1. リアルタイム経路は新しい crate `crates/live-audio` に置く
+利用者が PR #72 のレビューで承認した（2026-12-16）。
+
+cpal の stream、ring buffer、DSP worker、リサンプラー、状態機械を `live-audio` crate に置く。DSP コアは cpal を知らず、`AudioProcessor` を block 単位で呼ばれるだけにする。#10 は crate 構成を定めていない。
+- 却下: `spatial-dsp` に入れる案。DSP コアが cpal とデバイスに依存し、オフライン変換（#8）でも不要な依存が残る
+- 却下: `src-tauri` に直接書く案。UI なしの試験（合成クロック差の 60 分試験、測定ツール）ができない
+
+### D2. スレッドは入力 callback、DSP worker、出力 callback の 3 つ
+入力 callback は変換と ring への書き込みだけ、出力 callback は ring からの読み出しと peak 制限・ミュート・ramp だけを行う。HRTF とリサンプリングは専用の DSP worker で行う（#10 の構成）。
+- 却下: 出力 callback の中で DSP を回す案。callback サイズが変わると処理時間が読めず、入力クロックとの差を吸収する場所がない
+
+### D3. クロック基準は出力、補正は worker 内の rubato
+出力 ring の深さを目標 512 frames に保つよう、worker が rubato 非同期リサンプラーの比率を ±1000ppm の範囲で調整する。比率の変化量は 1 秒あたり 100ppm を上限にし、急変させない（±1000ppm の端まで約 10 秒）。音程の揺れを耳に分からない程度に抑えつつ、デバイス間のずれには十分追従できる。
+- 却下: block ごとの上限（例: 1 回 10ppm）。block 長で 1 秒あたりの量が変わる
+- 却下: 入力クロックを基準にする案。ヘッドホンへの再生の連続性を優先する（#10）
+
+### D4. overflow は新規を捨て、underflow はゼロで埋める
+ring が満杯のとき入力 callback は新規サンプルを捨ててカウントする。空のとき出力 callback は不足分をゼロで埋めてカウントする。どちらも RT 中はカウンタの更新だけを行う。1 秒の窓で連続 10 callback の不足/超過、または 100ms 無進捗で Faulted にしてミュートする。無進捗は、出力 callback が呼ばれないことと、worker が block を作らないことの両方を監視し、どちらかが 100ms 続けば成立とする。
+
+### D5. 状態機械と安全停止
+Stopped→Starting→Running→Stopping→Stopped。異常時は Faulted。権限拒否、デバイス切断、サンプルレート変更は Faulted か Stopped にし、デバイスが戻っても自動で再生しない。再開は利用者の明示的な開始だけ。Faulted から Stopped へは、利用者が原因を確認したうえでの明示的な reset でだけ戻す。通常の stop では戻さない（故障を見落とさないため）。
+
+### D6. 開始時ミュートと Unmute の ramp
+Running に入った直後はミュート。明示的な Unmute のあと、-12dB から 20ms（960 frames）でゲインを上げる。最終段で #8 の sample peak 制限（±0.891251）を掛ける。この制限は `audio-core` に移し、CLI（E-01）と `live-audio` で同じ実装を共有する。
+- 却下: `live-audio` に別に実装する案。実装が 2 つになり、挙動が食い違うおそれがある
+
+### D7. 設定はバージョン付きの一括 snapshot
+位置・音量などは 1 つの snapshot 構造にまとめ、バージョン番号を付けて bounded SPSC で worker に送る。制御側は最新値に coalesce し、worker は block 境界で最新の snapshot を適用する。複数の atomic を個別に更新する案は、途中の組み合わせが見えるため却下する。
+位置の 20ms ramp（E-02 #57）は worker が snapshot 適用時に行う。snapshot は目標値だけを運び、worker が block ごとに補間する。
+- 却下: 制御側が中間値の snapshot を細かく送る案。送信の頻度とタイミングに依存する
+
+### D8. 測定は DSP 単体と E2E を分ける
+E2E 遅延は loopback で 100 回以上測り、p50/p95/max と、機器・OS・rate・実 queue 深さ・補正比を記録する。DSP 単体の計測（#22）とは別のレポートにする。30ms 未達は値と原因を記録し、ADR で目標を変えるか改善するまで Gate C を保留する。
+
+### D9. SPSC ring には ringbuf を採用する
+#10 は bounded SPSC とだけ定めている。候補は次の 2 つで、**ringbuf を採用する**。
+
+| | rtrb | ringbuf |
+|---|---|---|
+| 狙い | リアルタイム音声向けに絞った SPSC | 汎用の SPSC |
+| 機能 | SPSC だけ。chunk 単位の読み書き | SPSC に加え、固定長配列版（`no_std`）、上書き版、async 版（別 crate） |
+| RT 安全性 | 作成後に確保しない、待たない | SPSC として使えば同じく確保しない、待たない |
+
+採用理由: この crate の ring は cpal callback と worker の間だけでなく、設定 snapshot（D7）や状態通知など、リアルタイムでない経路にも使う可能性がある。用途の広い ringbuf に揃え、ring の実装を 1 つにする。callback 内では確保やブロッキングを伴う API を使わない。
+
+却下理由（rtrb）: RT 経路には十分だが、非 RT の経路で別の仕組みが要り、ring の実装が 2 種類になる。
+
+### D10. 状態と原因は Tauri イベントで UI へ push する
+`live-audio` は状態と原因を非 RT のチャネル（D9 の ringbuf）で出す。`desktop_shell` がそれを受けて Tauri イベントに変え、UI（#12）へ送る。`live-audio` は Tauri を知らない。
+- 却下: UI からのポーリング。反映が遅れる
+- 却下: `live-audio` へのコールバック登録。RT 側から呼ばない注意が要る
+
+## Risks / Trade-offs
+
+- block 256 frames と蓄積 512 frames だけで約 16ms になる。デバイスの callback と変換を足すと 30ms に収まらない可能性がある
+- Steam Audio の `process` が RT 安全（allocation なし）かは未確認。worker で動かすので callback よりは影響が小さいが、監査（03-09）で確かめる
+- 実機の 60 分試験とハウリング対策は手作業になり、CI では検証できない
+- macOS 以外の OS での挙動は、#10 の検証計画にない
+
+## Open Questions
+
+なし（すべて Decisions に反映した）。
