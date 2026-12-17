@@ -539,6 +539,7 @@ ael.Decision("e06_record_crate_and_blackhole_routing") {
         "silent_drop_on_overrun" = "欠落を隠して続けると録音が壊れていることに気づけない。"
     }
     governs = [ref.component("live_record"), ref.component("live_record").operation("record")]
+}
 
 # ---- E-07 品質保証・配布・ドキュメント（OpenSpec change: e07-release-quality、Issue #14）----
 
