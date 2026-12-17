@@ -540,3 +540,25 @@ ael.Decision("e06_record_crate_and_blackhole_routing") {
     }
     governs = [ref.component("live_record"), ref.component("live_record").operation("record")]
 }
+
+# ---- E-07 品質保証・配布・ドキュメント（OpenSpec change: e07-release-quality、Issue #14）----
+
+ael.Measure("soak_rss_growth_60min") {
+    title = "60 分 soak の RSS 増加"
+    statement = "基準機で 5 分の warm-up 後から 60 分までの RSS 増加（e07-release-quality の resource-soak、Issue #14）。"
+    description = "目標は 20MiB 以下。allocator の一時増加と継続リークを分けて docs/benchmarks/ に記録する。未達なら原因を解消するか根拠付きの ADR で判定する。実測までは Constraint の bound にしない。"
+    scope = [ref.component("live_audio")]
+    unit = "MiB"
+}
+
+ael.Decision("e07_macos_arm64_release_with_evidence") {
+    title = "macOS arm64 を正式対象とし、証拠付きでリリースを判定する"
+    statement = "package.yml の matrix に macOS arm64 を明示して .app/.dmg と CLI archive を作り、Linux/Windows は experimental で残す。v1.0 は署名と notarization を必須とし、release checklist で未実測の項目を合格にしない。"
+    rationale = "Issue #14 の確定仕様。採用 SDK と検証環境が macOS arm64 に限られ、他 OS の matrix を無断で消さない。"
+    rejected_alternatives = {
+        "separate_release_workflow" = "package.yml と二重管理になる（利用者の回答）。"
+        "hash_only_regression" = "SDK 更新で hash は変わるため、差分波形と聴感で判断する。"
+        "drop_linux_windows" = "#14 は既存 matrix の維持を求める。"
+    }
+    governs = [ref.component("desktop_shell"), ref.component("render_cli")]
+}

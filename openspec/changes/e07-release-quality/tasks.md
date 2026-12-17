@@ -1,0 +1,19 @@
+## 1. テスト（dsp-quality-tests、audio-regression）
+
+- [ ] 1.1 DSP の数値テストを固定 fixture で足す（07-01、#101）
+- [ ] 1.2 baseline を同梱した音響回帰テストを作る（07-02、#102）
+
+## 2. 計測（resource-soak）
+
+- [ ] 2.1 CPU・メモリ・headroom の計測を記録する（07-03、#103）
+- [ ] 2.2 60 分 soak と停止/開始・切断・スリープ復帰の試験を記録する（07-04、#104）
+
+## 3. 配布（macos-package、license-audit）
+
+- [ ] 3.1 package.yml に macOS arm64 を足し、署名と notarization の口を作る（07-05、#105）
+- [ ] 3.2 license 台帳と THIRD_PARTY_NOTICES を作る（07-06、#106）
+
+## 4. docs と判定（user-docs、release-gate）
+
+- [ ] 4.1 利用者向け docs を書く（07-07、#107）
+- [ ] 4.2 release checklist と version 方針を作る（07-08、#108）
