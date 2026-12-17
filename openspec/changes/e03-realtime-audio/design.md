@@ -57,6 +57,19 @@ Running に入った直後はミュート。明示的な Unmute のあと、-12d
 ### D8. 測定は DSP 単体と E2E を分ける
 E2E 遅延は loopback で 100 回以上測り、p50/p95/max と、機器・OS・rate・実 queue 深さ・補正比を記録する。DSP 単体の計測（#22）とは別のレポートにする。30ms 未達は値と原因を記録し、ADR で目標を変えるか改善するまで Gate C を保留する。
 
+### D9. SPSC ring には ringbuf を採用する
+#10 は bounded SPSC とだけ定めている。候補は次の 2 つで、**ringbuf を採用する**。
+
+| | rtrb | ringbuf |
+|---|---|---|
+| 狙い | リアルタイム音声向けに絞った SPSC | 汎用の SPSC |
+| 機能 | SPSC だけ。chunk 単位の読み書き | SPSC に加え、固定長配列版（`no_std`）、上書き版、async 版（別 crate） |
+| RT 安全性 | 作成後に確保しない、待たない | SPSC として使えば同じく確保しない、待たない |
+
+採用理由: この crate の ring は cpal callback と worker の間だけでなく、設定 snapshot（D7）や状態通知など、リアルタイムでない経路にも使う可能性がある。用途の広い ringbuf に揃え、ring の実装を 1 つにする。callback 内では確保やブロッキングを伴う API を使わない。
+
+却下理由（rtrb）: RT 経路には十分だが、非 RT の経路で別の仕組みが要り、ring の実装が 2 種類になる。
+
 ## Risks / Trade-offs
 
 - block 256 frames と蓄積 512 frames だけで約 16ms になる。デバイスの callback と変換を足すと 30ms に収まらない可能性がある
@@ -66,7 +79,6 @@ E2E 遅延は loopback で 100 回以上測り、p50/p95/max と、機器・OS�
 
 ## Open Questions
 
-- SPSC ring の crate（rtrb、ringbuf など）。#10 は bounded SPSC とだけ定める
 - クロック補正の比率変化の上限（1 回あたり、または 1 秒あたり何 ppm か）
 - #8 の sample peak 制限の置き場所（E-01 で CLI に置く場合、`audio-core` などへ移すか）
 - 位置の 20ms ramp（E-02 #57）と設定 snapshot の関係（ramp を worker で行うか）
