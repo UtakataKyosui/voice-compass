@@ -39,20 +39,24 @@ cpal の stream、ring buffer、DSP worker、リサンプラー、状態機械�
 - 却下: 出力 callback の中で DSP を回す案。callback サイズが変わると処理時間が読めず、入力クロックとの差を吸収する場所がない
 
 ### D3. クロック基準は出力、補正は worker 内の rubato
-出力 ring の深さを目標 512 frames に保つよう、worker が rubato 非同期リサンプラーの比率を ±1000ppm の範囲で調整する。比率の変化量は 1 回あたりに上限を設け、急変させない（上限値は Open Questions）。
+出力 ring の深さを目標 512 frames に保つよう、worker が rubato 非同期リサンプラーの比率を ±1000ppm の範囲で調整する。比率の変化量は 1 秒あたり 100ppm を上限にし、急変させない（±1000ppm の端まで約 10 秒）。音程の揺れを耳に分からない程度に抑えつつ、デバイス間のずれには十分追従できる。
+- 却下: block ごとの上限（例: 1 回 10ppm）。block 長で 1 秒あたりの量が変わる
 - 却下: 入力クロックを基準にする案。ヘッドホンへの再生の連続性を優先する（#10）
 
 ### D4. overflow は新規を捨て、underflow はゼロで埋める
-ring が満杯のとき入力 callback は新規サンプルを捨ててカウントする。空のとき出力 callback は不足分をゼロで埋めてカウントする。どちらも RT 中はカウンタの更新だけを行う。1 秒の窓で連続 10 callback の不足/超過、または 100ms 無進捗で Faulted にしてミュートする。
+ring が満杯のとき入力 callback は新規サンプルを捨ててカウントする。空のとき出力 callback は不足分をゼロで埋めてカウントする。どちらも RT 中はカウンタの更新だけを行う。1 秒の窓で連続 10 callback の不足/超過、または 100ms 無進捗で Faulted にしてミュートする。無進捗は、出力 callback が呼ばれないことと、worker が block を作らないことの両方を監視し、どちらかが 100ms 続けば成立とする。
 
 ### D5. 状態機械と安全停止
-Stopped→Starting→Running→Stopping→Stopped。異常時は Faulted。権限拒否、デバイス切断、サンプルレート変更は Faulted か Stopped にし、デバイスが戻っても自動で再生しない。再開は利用者の明示的な開始だけ。
+Stopped→Starting→Running→Stopping→Stopped。異常時は Faulted。権限拒否、デバイス切断、サンプルレート変更は Faulted か Stopped にし、デバイスが戻っても自動で再生しない。再開は利用者の明示的な開始だけ。Faulted から Stopped へは、利用者が原因を確認したうえでの明示的な reset でだけ戻す。通常の stop では戻さない（故障を見落とさないため）。
 
 ### D6. 開始時ミュートと Unmute の ramp
-Running に入った直後はミュート。明示的な Unmute のあと、-12dB から 20ms（960 frames）でゲインを上げる。最終段で #8 の sample peak 制限（±0.891251）を掛ける。
+Running に入った直後はミュート。明示的な Unmute のあと、-12dB から 20ms（960 frames）でゲインを上げる。最終段で #8 の sample peak 制限（±0.891251）を掛ける。この制限は `audio-core` に移し、CLI（E-01）と `live-audio` で同じ実装を共有する。
+- 却下: `live-audio` に別に実装する案。実装が 2 つになり、挙動が食い違うおそれがある
 
 ### D7. 設定はバージョン付きの一括 snapshot
 位置・音量などは 1 つの snapshot 構造にまとめ、バージョン番号を付けて bounded SPSC で worker に送る。制御側は最新値に coalesce し、worker は block 境界で最新の snapshot を適用する。複数の atomic を個別に更新する案は、途中の組み合わせが見えるため却下する。
+位置の 20ms ramp（E-02 #57）は worker が snapshot 適用時に行う。snapshot は目標値だけを運び、worker が block ごとに補間する。
+- 却下: 制御側が中間値の snapshot を細かく送る案。送信の頻度とタイミングに依存する
 
 ### D8. 測定は DSP 単体と E2E を分ける
 E2E 遅延は loopback で 100 回以上測り、p50/p95/max と、機器・OS・rate・実 queue 深さ・補正比を記録する。DSP 単体の計測（#22）とは別のレポートにする。30ms 未達は値と原因を記録し、ADR で目標を変えるか改善するまで Gate C を保留する。
@@ -70,6 +74,11 @@ E2E 遅延は loopback で 100 回以上測り、p50/p95/max と、機器・OS�
 
 却下理由（rtrb）: RT 経路には十分だが、非 RT の経路で別の仕組みが要り、ring の実装が 2 種類になる。
 
+### D10. 状態と原因は Tauri イベントで UI へ push する
+`live-audio` は状態と原因を非 RT のチャネル（D9 の ringbuf）で出す。`desktop_shell` がそれを受けて Tauri イベントに変え、UI（#12）へ送る。`live-audio` は Tauri を知らない。
+- 却下: UI からのポーリング。反映が遅れる
+- 却下: `live-audio` へのコールバック登録。RT 側から呼ばない注意が要る
+
 ## Risks / Trade-offs
 
 - block 256 frames と蓄積 512 frames だけで約 16ms になる。デバイスの callback と変換を足すと 30ms に収まらない可能性がある
@@ -79,9 +88,4 @@ E2E 遅延は loopback で 100 回以上測り、p50/p95/max と、機器・OS�
 
 ## Open Questions
 
-- クロック補正の比率変化の上限（1 回あたり、または 1 秒あたり何 ppm か）
-- #8 の sample peak 制限の置き場所（E-01 で CLI に置く場合、`audio-core` などへ移すか）
-- 位置の 20ms ramp（E-02 #57）と設定 snapshot の関係（ramp を worker で行うか）
-- 状態と原因を UI（#12）へ通知する API の形（コールバック、ポーリング、Tauri イベント）
-- Faulted から Stopped に戻す操作（明示的な reset が要るか）
-- 「100ms 無進捗」の進捗の定義（出力 callback が呼ばれないことか、worker が block を作らないことか）
+なし（すべて Decisions に反映した）。
