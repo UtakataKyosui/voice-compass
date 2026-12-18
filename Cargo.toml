@@ -10,6 +10,8 @@ steam-audio-sys = { path = "crates/steam-audio-sys" }
 
 [workspace.package]
 edition = "2024"
+# MSRV。依存のうち最も新しい要求（tauri-plugin-fs と tauri-plugin-dialog の 1.94）に揃える。CI の rust-msrv job で検査する。
+rust-version = "1.94"
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

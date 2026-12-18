@@ -4,6 +4,8 @@ version = "0.1.0"
 description = "A Tauri App"
 authors = ["you"]
 edition.workspace = true
+rust-version.workspace = true
+publish = false
 
 # Existing unused dependencies; remove these exceptions when used or removed.
 [package.metadata.cargo-machete]

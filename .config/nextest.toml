@@ -1,0 +1,11 @@
+# cargo-nextest の設定。CI は `--profile ci` で走らせる。
+[profile.ci]
+# 失敗しても残りのテストを最後まで走らせ、失敗をまとめて報告する。
+fail-fast = false
+# 不安定なテストを隠さないため、再試行はしない。
+retries = 0
+failure-output = "immediate-final"
+
+[profile.ci.junit]
+# target/nextest/ci/junit.xml に出力し、artifact に載せる。
+path = "junit.xml"

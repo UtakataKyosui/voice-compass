@@ -2,6 +2,7 @@
 name = "steam-audio-sys"
 version = "0.1.0"
 edition.workspace = true
+rust-version.workspace = true
 publish = false
 description = "Steam Audio 4.8.1 C API のうち binaural effect に必要な部分だけの手書き FFI 宣言"
 
