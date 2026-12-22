@@ -19,11 +19,11 @@
 - **THEN** 出力は finite で、切替は 960 frames で完了し、sample peak は 0.891252 以下
 
 ### Requirement: 軽量 reverb
-システムは静的な初期反射パターン 1 種と残響 tail を持つ reverb を提供しなければならない（SHALL）。tail は 2 秒を上限とし、最後の 200ms を fade して打ち切らなければならない（SHALL）。初期状態は OFF でなければならない（SHALL）。
+システムは静的な初期反射パターン 1 種と残響 tail を持つ reverb を提供しなければならない（SHALL）。tail は reverb への入力が無音になってから 2 秒を上限とし、最後の 200ms を fade して打ち切らなければならない（SHALL）。初期状態は OFF でなければならない（SHALL）。
 
 #### Scenario: tail の打ち切り
 - **WHEN** reverb を ON にしてインパルスを処理する
-- **THEN** 2 秒後以降の出力は 0 で、最後の 200ms は単調に減衰する
+- **THEN** 2 秒後以降の出力は 0 で、最後の 200ms は単調に下がる fade が掛かる
 
 #### Scenario: 初期状態
 - **WHEN** 既定の設定で chain を作る

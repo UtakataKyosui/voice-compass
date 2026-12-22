@@ -211,6 +211,10 @@
         "crates::effects::src::limiter::Limiter::process": {
           "file": "crates/effects/src/limiter.rs",
           "signature_hash": "2660c0a8dcaae68adfd3a107d7012cf4c37ec33bbb7449aaea6bdcf88e557ee0"
+        },
+        "crates::effects::src::reverb::Reverb::process": {
+          "file": "crates/effects/src/reverb.rs",
+          "signature_hash": "2660c0a8dcaae68adfd3a107d7012cf4c37ec33bbb7449aaea6bdcf88e557ee0"
         }
       },
       "verifier_symbols": {
@@ -222,7 +226,7 @@
         "crates::effects::src::chain::tests::block_size_does_not_change_the_output": {
           "file": "crates/effects/src/chain/tests.rs",
           "signature_hash": "6e375308d8a4234f74c624613788acf9a2b5df98c15d1a273345b6caa272ad21",
-          "body_hash": "0bfb065492e37538eb05f91bef2cd9a7ae72eca4a9bfe89990ccaa4eb3c126a3"
+          "body_hash": "4888c7bb90c94f5ad955b02447fa3d55d40d9a0934961780bd5294c9cc11058f"
         },
         "crates::effects::src::chain::tests::eq_switch_crossfades_without_clicks": {
           "file": "crates/effects/src/chain/tests.rs",
@@ -259,6 +263,11 @@
           "signature_hash": "992c1786ae8274109f0714aca36e942872a3162c4db2554adf08a69483190dc2",
           "body_hash": "6b9926ac7b8fd31e4ca2aba10dbbe2be621bfc18719942feac767bb4d5f92f6f"
         },
+        "crates::effects::src::chain::tests::reverb_adds_its_tail_only_when_enabled": {
+          "file": "crates/effects/src/chain/tests.rs",
+          "signature_hash": "99c3a4c6da72d7a0ceecbf239ae3793b8b0db3932881253cd8d89121bb4dcc90",
+          "body_hash": "625faf4debf338882e7d8d2e1675f3d541114da00acf3a0cd4d0c8d95dfb23e1"
+        },
         "crates::effects::src::chain::tests::stages_run_in_the_fixed_order": {
           "file": "crates/effects/src/chain/tests.rs",
           "signature_hash": "e6b55cd418fa1880d1a38e56cba005bd27dfdb3ed615a79ce985aa6d41cff52d",
@@ -294,6 +303,11 @@
           "signature_hash": "560c62ef1a1e677c21ff9539e16611d652f0a497264017c4d3e175261b780404",
           "body_hash": "a11884dc961a67ff6bf5613a2b6d59ad4add021c115af2f1ce6ef3922171286b"
         },
+        "crates::effects::src::reverb::tests::tail_fades_out_over_the_last_200_ms_and_is_zero_after_2_s": {
+          "file": "crates/effects/src/reverb.rs",
+          "signature_hash": "d67b0359b1a8aed28e339b103e56ed83d42ae2dae014200e582e5d67fbb9c22a",
+          "body_hash": "e3f3e76412ed6c7d6c2b829ccd043c88663b8eda03a1c9458ed6807229e869f7"
+        },
         "crates::voice-compass-cli::tests::chain::distance_gain_is_applied_once_through_the_chain": {
           "file": "crates/voice-compass-cli/tests/chain.rs",
           "signature_hash": "e1d0d86fa9476439ca16d844f8f20b94c0d1499b424a387ed1be2a9c853d4442",
@@ -303,6 +317,11 @@
           "file": "crates/voice-compass-cli/tests/chain.rs",
           "signature_hash": "f7a0425aa080533ae792e9be0c2bf6b1ef596daedd751bb8e96df567c70311f2",
           "body_hash": "afc36dc09fbec8626752752be1c97d4404107c36f05de5a09979b0361b3c7f77"
+        },
+        "crates::voice-compass-cli::tests::chain::reverb_tail_is_rendered_to_the_end": {
+          "file": "crates/voice-compass-cli/tests/chain.rs",
+          "signature_hash": "0f95231fc6292297d8647e54df56e090b707a426f9d17205c812c9104fa06dcd",
+          "body_hash": "487a1b82862fcffae433815bff0bfa12b6e76dd4860a646b07a510ddb063e2ac"
         }
       }
     },

@@ -4,7 +4,7 @@ use std::path::Path;
 
 use audio_core::Params;
 use audio_io::Overwrite;
-use effects::{ChainSettings, GainDb};
+use effects::{ChainSettings, GainDb, REVERB_TAIL_FRAMES, ReverbWet};
 use voice_compass_cli::convert::TailMode;
 use voice_compass_cli::engine::TestEnginePolicy;
 use voice_compass_cli::job::{Placement, Request, render_file, render_file_with_chain};
@@ -99,5 +99,27 @@ fn lookahead_is_compensated_in_offline_rendering() {
     assert!(
         a.iter().zip(&b).all(|(x, y)| (x - y).abs() <= 1e-6),
         "インパルス位置と値が同じ"
+    );
+}
+
+/// reverb の 2 秒の tail を含むファイル変換が、flush の上限に掛からない。
+#[test]
+fn reverb_tail_is_rendered_to_the_end() {
+    let dir = tempfile::tempdir().expect("作れる");
+    let mut input = vec![0.0; 1000];
+    input[0] = 0.5;
+    write_mono(&dir.path().join("in.wav"), &input);
+    let plain = render_file(&request(dir.path(), "plain.wav")).expect("変換");
+    let settings = ChainSettings {
+        reverb: ReverbWet::new(0.15).expect("範囲内"),
+        ..ChainSettings::default()
+    };
+    let reverbed =
+        render_file_with_chain(&request(dir.path(), "reverb.wav"), &settings).expect("変換");
+    let tail = u64::try_from(REVERB_TAIL_FRAMES).expect("u64");
+    assert_eq!(
+        reverbed.lengths.tail_frames,
+        plain.lengths.tail_frames + tail,
+        "HRTF の tail に 2 秒を足す"
     );
 }

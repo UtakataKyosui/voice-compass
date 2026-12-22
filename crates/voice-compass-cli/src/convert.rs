@@ -11,8 +11,9 @@ use audio_io::{SAMPLE_RATE_HZ, WavError, WavReader, WavWriter};
 
 /// 1 回の `process` に渡す frames。processor はこの長さで `prepare` しておく。
 pub const BLOCK_FRAMES: usize = 1024;
-/// `flush` で取り出す上限（frames）。2 秒。超える場合は DSP の失敗にする。
-const MAX_FLUSH_FRAMES: u64 = 96_000;
+/// `flush` で取り出す上限（frames）。超える場合は DSP の失敗にする。HRTF の tail（上限 2 秒）に、
+/// 共通 DSP chain の reverb の tail（上限 2 秒）と遅延が足されるので、余裕を持たせる。
+const MAX_FLUSH_FRAMES: u64 = 200_000;
 
 /// 出力の長さの決め方。
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
