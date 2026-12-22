@@ -96,6 +96,26 @@ impl FrameSink for WavWriter {
     }
 }
 
+/// block ごとの音源の位置。
+///
+/// [`convert`] は入力のある block ごとに 1 回だけ、`process` の直前に呼ぶ。返した値は
+/// その block 全体に使うので、呼んだ後の変更は次の block から効く。flush では呼ばない
+/// （processor は直前の block の位置を使う）。位置に追加の ramp はかけない（Issue #9）。
+pub trait PositionSource {
+    /// 先頭の入力 frame が `start_frame` の block の位置。
+    ///
+    /// # Errors
+    /// 位置を記録できないなど、この block を処理してはならない場合。
+    fn position(&mut self, start_frame: u64) -> Result<Params, RenderError>;
+}
+
+/// 全 block で同じ位置（固定方向）。
+impl PositionSource for Params {
+    fn position(&mut self, _: u64) -> Result<Params, RenderError> {
+        Ok(*self)
+    }
+}
+
 /// 変換した長さ（frames）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Lengths {
@@ -178,7 +198,7 @@ fn fill(source: &mut impl FrameSource, block: &mut [f32]) -> Result<usize, Rende
 /// `source` を全部変換して `sink` に書く。
 ///
 /// `processor` は [`BLOCK_FRAMES`] で `prepare` した直後のものを渡す。変換後は再利用する前に
-/// `reset` する。全 block に同じ `params` を使う。
+/// `reset` する。各 block の位置は `positions` から取る。
 ///
 /// # Errors
 /// 空入力は `InvalidParameter`。`source` と `sink` の失敗はそのまま返す。processor の失敗、
@@ -187,7 +207,7 @@ fn fill(source: &mut impl FrameSource, block: &mut [f32]) -> Result<usize, Rende
 pub fn convert(
     source: &mut impl FrameSource,
     processor: &mut dyn AudioProcessor,
-    params: &Params,
+    positions: &mut impl PositionSource,
     tail: TailMode,
     sink: &mut impl FrameSink,
 ) -> Result<Lengths, RenderError> {
@@ -214,9 +234,10 @@ pub fn convert(
             break;
         }
         input.mono_mut()[filled..].fill(0.0);
+        let params = positions.position(input_frames)?;
         let (left, right) = output.stereo_mut();
         processor
-            .process(input.mono(), left, right, params)
+            .process(input.mono(), left, right, &params)
             .map_err(|mut error| {
                 error.frame = error.frame.map(|frame| frame + input_frames);
                 error
@@ -263,6 +284,7 @@ pub fn convert(
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
     use std::collections::VecDeque;
 
     use audio_core::{
@@ -270,8 +292,8 @@ mod tests {
     };
 
     use super::{
-        BLOCK_FRAMES, FrameSink, FrameSource, Lengths, MAX_FLUSH_FRAMES, RenderError, TailMode,
-        convert,
+        BLOCK_FRAMES, FrameSink, FrameSource, Lengths, MAX_FLUSH_FRAMES, PositionSource,
+        RenderError, TailMode, convert,
     };
 
     const L: usize = 128;
@@ -286,6 +308,10 @@ mod tests {
         fed: usize,
         flush_calls: usize,
         fault: Fault,
+        /// `process` が受け取った方位。
+        azimuths: Vec<f32>,
+        /// `process` の途中で書き換える位置。
+        live: Option<std::rc::Rc<Cell<f32>>>,
     }
 
     /// 注入する失敗。
@@ -313,6 +339,8 @@ mod tests {
                 fed: 0,
                 flush_calls: 0,
                 fault: Fault::None,
+                azimuths: Vec::new(),
+                live: None,
             }
         }
 
@@ -348,7 +376,7 @@ mod tests {
             mono: &[f32],
             left: &mut [f32],
             right: &mut [f32],
-            _: &Params,
+            params: &Params,
         ) -> Result<(), AudioError> {
             // 固定の block 長でなければ失敗させる。
             if [mono.len(), left.len(), right.len()] != [BLOCK_FRAMES; 3] {
@@ -358,6 +386,11 @@ mod tests {
                 return Err(AudioError::new(ErrorCode::BackendFailure).with_frame(3));
             }
             self.fed += BLOCK_FRAMES;
+            // block の途中で新しい位置が与えられても、この block の値は変わらない。
+            if let Some(live) = &self.live {
+                live.set(live.get() + 10.0);
+            }
+            self.azimuths.push(params.azimuth_deg);
             for ((&x, l), r) in mono.iter().zip(left).zip(right) {
                 (*l, *r) = self.step(x);
                 if self.fault == Fault::NanOutput {
@@ -450,7 +483,7 @@ mod tests {
     ) -> Result<(Lengths, Collected), RenderError> {
         let mut source = Slice { rest: input, chunk };
         let mut sink = Collected::default();
-        let lengths = convert(&mut source, processor, &params(), tail, &mut sink)?;
+        let lengths = convert(&mut source, processor, &mut params(), tail, &mut sink)?;
         Ok((lengths, sink))
     }
 
@@ -515,6 +548,54 @@ mod tests {
             run(&input, 300, &mut Delay::new(L, T), TailMode::Preserve).expect("成功する");
         assert_eq!(lengths.output_frames, 7000, "長さ");
         assert_eq!(bits(&out.left), bits(&delayed(&input, 0, 7000)), "左");
+    }
+
+    /// 呼ばれた block の先頭 frame を記録し、共有の値を方位にする。
+    struct Live {
+        azimuth: std::rc::Rc<Cell<f32>>,
+        starts: Vec<u64>,
+    }
+
+    impl PositionSource for Live {
+        fn position(&mut self, start_frame: u64) -> Result<Params, RenderError> {
+            self.starts.push(start_frame);
+            Ok(Params {
+                azimuth_deg: self.azimuth.get(),
+                ..params()
+            })
+        }
+    }
+
+    #[test]
+    fn a_position_given_during_a_block_applies_from_the_next_block() {
+        let azimuth = std::rc::Rc::new(Cell::new(0.0));
+        let mut positions = Live {
+            azimuth: std::rc::Rc::clone(&azimuth),
+            starts: Vec::new(),
+        };
+        let mut processor = Delay::new(L, T);
+        processor.live = Some(azimuth);
+        let input = signal(3000);
+        let mut source = input.as_slice();
+        let mut sink = Collected::default();
+        convert(
+            &mut source,
+            &mut processor,
+            &mut positions,
+            TailMode::Preserve,
+            &mut sink,
+        )
+        .expect("成功する");
+        assert_eq!(positions.starts, [0, 1024, 2048], "block ごとに先頭で 1 回");
+        assert_eq!(
+            processor
+                .azimuths
+                .iter()
+                .map(|v| v.to_bits())
+                .collect::<Vec<_>>(),
+            [0.0_f32, 10.0, 20.0].map(f32::to_bits),
+            "途中の変更は次の block から"
+        );
     }
 
     #[test]
@@ -588,7 +669,7 @@ mod tests {
             let error = convert(
                 &mut source,
                 &mut Delay::new(L, T),
-                &params(),
+                &mut params(),
                 TailMode::Preserve,
                 &mut sink,
             )

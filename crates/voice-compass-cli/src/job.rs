@@ -139,7 +139,7 @@ pub fn render_file(request: &Request) -> Result<Outcome, JobError> {
     let lengths = convert(
         &mut reader,
         engine.processor.as_mut(),
-        &request.params,
+        &mut { request.params },
         request.tail,
         &mut stage,
     )?;

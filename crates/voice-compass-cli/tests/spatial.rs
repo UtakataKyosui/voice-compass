@@ -38,7 +38,7 @@ fn energies_at(azimuth_deg: f32, distance_m: f32) -> (f64, f64) {
     let lengths = convert(
         &mut input.as_slice(),
         engine.processor.as_mut(),
-        &params,
+        &mut { params },
         TailMode::Preserve,
         &mut stage,
     )
@@ -98,4 +98,51 @@ fn distance_scales_the_energy_by_the_square_of_the_gain() {
             );
         }
     }
+}
+
+/// 6 方向のインパルスを変換して、(左, 右) を返す。順は正面、背面、左、右、上、下。
+fn six_impulses() -> [(Vec<f32>, Vec<f32>); 6] {
+    let input = audio_core::fixtures::impulse(4096);
+    [
+        (0.0, 0.0),
+        (180.0, 0.0),
+        (-90.0, 0.0),
+        (90.0, 0.0),
+        (0.0, 90.0),
+        (0.0, -90.0),
+    ]
+    .map(|(azimuth_deg, elevation_deg)| {
+        let mut engine = engine::create(TestEnginePolicy::Allow).expect("作れる");
+        let mut sink = Collected::default();
+        let mut position = Params {
+            azimuth_deg,
+            elevation_deg,
+            distance_m: 1.0,
+        };
+        convert(
+            &mut input.as_slice(),
+            engine.processor.as_mut(),
+            &mut position,
+            TailMode::Preserve,
+            &mut sink,
+        )
+        .expect("変換できる");
+        (sink.0, sink.1)
+    })
+}
+
+#[test]
+fn impulses_render_in_six_directions_and_left_right_are_mirrored() {
+    let outputs = six_impulses();
+    let energy = |x: &[f32]| x.iter().map(|&v| f64::from(v) * f64::from(v)).sum::<f64>();
+    for (index, (left, right)) in outputs.iter().enumerate() {
+        assert!(
+            left.iter().chain(right).all(|v| v.is_finite()),
+            "{index}: 有限"
+        );
+        assert!(energy(left) + energy(right) > 0.0, "{index}: 無音でない");
+    }
+    let (left, right) = (&outputs[2], &outputs[3]);
+    assert!(energy(&left.0) > energy(&left.1), "左に置くと左が大きい");
+    assert!(energy(&right.1) > energy(&right.0), "右に置くと右が大きい");
 }
