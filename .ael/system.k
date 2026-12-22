@@ -170,6 +170,10 @@ ael.Component("audio_io") {
     ]
 }
 
+impl.Bind(ref.component("audio_io")) {
+    owns = [impl.glob("crates/audio-io/**")]
+}
+
 ael.Component("render_cli") {
     runtime = "rust_binary_crate"
     title = "vc-render CLI"
