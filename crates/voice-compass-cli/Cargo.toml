@@ -6,9 +6,14 @@ rust-version.workspace = true
 publish = false
 description = "モノラル WAV を指定方向のバイノーラル WAV に変換する（vc-render）"
 
+[features]
+# 既定はオフ。オンにすると HRTF（Steam Audio）で変換する。STEAM_AUDIO_SDK_DIR が必要。
+steam-audio = ["dep:spatial-dsp", "spatial-dsp/steam-audio"]
+
 [dependencies]
 audio-core.workspace = true
 audio-io.workspace = true
+spatial-dsp = { workspace = true, optional = true }
 
 [lints]
 workspace = true

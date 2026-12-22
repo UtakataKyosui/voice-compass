@@ -9,7 +9,7 @@
 - [x] 2.0 AudioBuffer 型: frames×channels、sample_rate、interleaved/planar の所有権を型で表す（#41、01-01。`AudioProcessor` 契約（01-02）は E-00 で実装済み）
 - [x] 2.1 ブロック処理: 1024 frames の分割、padding、flush による tail、preserve/trim の長さ（#44）
 - [x] 2.3 sample peak 制限を `audio-core` に置く（#73）
-- [ ] 2.2 HRTF 処理の統合: 採用エンジンを `AudioProcessor` 越しに使い、ゲインとピーク制限、制限数の集計（#45）
+- [x] 2.2 HRTF 処理の統合: 採用エンジンを `AudioProcessor` 越しに使い、ゲインとピーク制限、制限数の集計（#45）
 
 ## 3. CLI
 

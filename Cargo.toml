@@ -20,6 +20,7 @@ default-members = [
 [workspace.dependencies]
 audio-core = { path = "crates/audio-core" }
 audio-io = { path = "crates/audio-io" }
+spatial-dsp = { path = "crates/spatial-dsp" }
 steam-audio-sys = { path = "crates/steam-audio-sys" }
 
 [workspace.package]
