@@ -1,6 +1,6 @@
 ## 1. 土台（ui-shell、tauri-ipc）
 
-- [ ] 1.1 greet を削除し、4 画面のナビゲーションとキーボード操作と Settings（デバイスと診断）を作る（05-01、#84）
+- [x] 1.1 greet とロゴの画面を削除し、4 画面のナビゲーションとキーボード操作と Settings（デバイスと診断）を作る（05-01、#84。Rust の greet command の削除は 1.2）
 - [ ] 1.2 command/event と DTO、エラー型、送信頻度の制御、共有 fixture の契約テスト、capability の最小化を作る（05-02、#85）
 
 ## 2. ライブ（live-controls）

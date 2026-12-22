@@ -10,6 +10,11 @@ const host = process.env.TAURI_DEV_HOST;
 export default defineConfig(() => ({
   plugins: lazyPlugins(() => [react(), tailwindcss()]),
 
+  // 画面のテストは DOM が要る。
+  test: {
+    environment: "jsdom",
+  },
+
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
   // 1. prevent Vite from obscuring rust errors

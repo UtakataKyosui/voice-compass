@@ -70,11 +70,21 @@ vc-render の変換ループを新しいライブラリ crate `crates/offline-re
 - エラーコードは snake_case（例: render_busy、live_running、invalid_dto）。全一覧は 05-02 の DTO と fixture で確定する
 - 契約 fixture は `src-tauri/tests/fixtures/ipc/` に置き、TS のテストは相対パスで読む
 
+### D14. 画面の切り替えはボタンの並び（実装時の判断（要レビュー））
+ナビゲーションは `aria-current="page"` を付けたボタンの並びにする。画面を移ったら移動先の見出しへフォーカスを移す。画面の一覧は `src/screens.ts` の 1 か所に置き、#114 はこの配列を絞って Live を外す。画面名は Live / File / Presets / Settings の表記のままにし、説明は日本語で書く。
+- 却下: タブ（tablist）にする案。項目間の移動が矢印キーになり、「Tab と Enter/Space で到達できる」というシナリオと合わない
+- 却下: ルーティングのライブラリを足す案。4 画面の切り替えに URL は要らない
+- 却下: 移動後もナビゲーションにフォーカスを残す案。画面が変わったことが読み上げで分からない
+
+### D15. 値を得られない Settings の項目は「未対応」と示す（実装時の判断（要レビュー））
+05-01 の時点ではデバイスの列挙、診断コードの取得、ログのファイル出力がない。項目だけを置き、値の代わりに「未対応」と示す。Live 画面とのデバイスの共有（D11）は、一覧を取得できる 05-03（#86）で作る。
+- 却下: `appLogDir()` の結果をログの場所として出す案。そのディレクトリにログを書く処理がなく、ログがあるように見える
+
 ## Risks / Trade-offs
 
 - [UI の state 更新が音声 callback を詰まらせる] → levels は DSP 側で集計し、desktop_shell が 20Hz に間引いて送る
 - [TS の型と Rust の DTO のずれ] → 共有 fixture の契約テストを CI の Rust と フロントの両方で走らせる
-- [`tauri.conf.json` の beforeDev/BuildCommand が pnpm 前提] → 05-01 で変更が要るかを確かめる
+- [`tauri.conf.json` の beforeDev/BuildCommand が pnpm 前提] → 05-01 で確かめた結果、変更は不要。`pnpm dev` と `pnpm build` は `package.json` の `dev`（`vp dev`）と `build`（`tsc && vp build`）を実行し、pnpm の版は `devEngines` が固定する。Linux x64 で `pnpm dev`、`pnpm build`、`pnpm tauri build --debug --no-bundle` を実行した。macOS と Windows では未確認
 
 ## Open Questions
 
