@@ -100,6 +100,11 @@ error callback は種類ごとの bit と累計回数を atomic に記録し、�
 出力 stream はデバイスの型への変換と `[-1, 1]` への丸めだけをする。±0.891251 の制限、開始時ミュート、Unmute の ramp（D6）は状態機械（#71）で DSP 出力の最終段に入れる。試験信号は振幅の指定を 0.891251 以下に限る。
 - 却下: ここで丸めの上限を 0.891251 にする案。#8 と共有する制限の実装（D6）と別の実装が 2 つになる
 
+### D16. ring は frame 単位で、回数と frames の両方を数える（実装時の判断（要レビュー））
+入力側は mono の frame、出力側は stereo の frame を要素にする。overflow と underflow は callback（書き込みまたは読み出し）の回数と frames の両方を数える。回数は連続異常の判定（#71）に、frames は報告に使う。出力を始める判定（512 frames）は callback の外の制御側で行う。
+- 却下: sample 単位の ring。2ch の片側だけが入る状態が起こりうる
+- 却下: 回数だけを数える案。失った長さが分からない
+
 ## Risks / Trade-offs
 
 - block 256 frames と蓄積 512 frames だけで約 16ms になる。デバイスの callback と変換を足すと 30ms に収まらない可能性がある

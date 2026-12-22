@@ -24,6 +24,7 @@ audio-core = { path = "crates/audio-core" }
 audio-io = { path = "crates/audio-io" }
 cpal = "0.18.2"
 spatial-dsp = { path = "crates/spatial-dsp" }
+ringbuf = "0.6.0"
 steam-audio-sys = { path = "crates/steam-audio-sys" }
 
 [workspace.package]

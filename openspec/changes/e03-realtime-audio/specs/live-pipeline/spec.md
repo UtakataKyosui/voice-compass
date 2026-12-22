@@ -38,3 +38,7 @@
 #### Scenario: underflow の注入
 - **WHEN** 出力 ring を空にする
 - **THEN** 出力 callback は不足分をゼロで出し、underflow のカウンタが増える
+
+#### Scenario: カウンタの単位
+- **WHEN** 1 回の callback で複数の frame が捨てられるか不足する
+- **THEN** 回数は 1 増え、frames は捨てた数か不足した数だけ増える
