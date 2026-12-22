@@ -91,6 +91,7 @@ ael.Component("dsp_core") {
     uses = [ael.Use(ref.component("steam_audio_sys")) {
         purpose = "spatial-dsp の feature steam-audio で、Steam Audio の binaural effect を safe な API に包む。"
     }]
+    preserves = [ref.invariant("sample_peak_ceiling")]
     forbids = [
         ael.Forbid(ref.component("desktop_shell")) {
             reason = "DSP コアは GUI（Tauri）に依存しない。リアルタイム処理とオフライン変換の両方で再利用するため（Issue #8、#10）。"
@@ -135,6 +136,20 @@ impl.Bind(ref.invariant("sdk_integration_uses_pinned_sdk")) {
     verified_by = [impl.file(".github/scripts/fetch-sdk-asset.test.mjs")]
     unverified = [impl.Gap {
         reason = "crates/steam-audio-sys/smoke/run-smoke.sh の hash 照合には自動テストがない"
+    }]
+}
+
+ael.Invariant("sample_peak_ceiling") {
+    category = "safety"
+    title = "出力の sample peak 上限"
+    statement = "audio-core の sample peak 制限を通した出力は finite で、全サンプルの絶対値が 0.891251 以下になる。"
+    description = "CLI（#8）とライブ経路（#10）が同じ limit_sample_peak を共有する（#73）。確保、ロック、IO をしない。true-peak は保証しない。"
+    scope = [ref.component("dsp_core")]
+}
+
+impl.Bind(ref.invariant("sample_peak_ceiling")) {
+    unverified = [impl.Gap {
+        reason = "テスト crates/audio-core/src/peak.rs::values_over_the_ceiling_are_clamped_and_counted と non_finite_values_become_silence_and_are_counted が守る。verified_by は利用者が ael pin を承認した後に足す"
     }]
 }
 
