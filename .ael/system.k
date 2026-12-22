@@ -178,9 +178,17 @@ ael.Component("render_cli") {
     runtime = "rust_binary_crate"
     title = "vc-render CLI"
     statement = "crates/voice-compass-cli（バイナリ vc-render）。render サブコマンド、終了コード 0/2/3/4、stdout の JSON レポートを提供する（e01-offline-wav-render の offline-render、Issue #8）。"
+    uses = [
+        ael.Use(ref.component("dsp_core")) { purpose = "AudioProcessor を block 単位で呼んで空間化し、Params と PlanarBuffer を使う。" }
+        ael.Use(ref.component("audio_io")) { purpose = "WAV を読み、一時ファイル経由で書く。" }
+    ]
     forbids = [ael.Forbid(ref.component("desktop_shell")) {
         reason = "Issue #8: CLI はアプリ本体 voice-compass と分け、Tauri に依存しない。"
     }]
+}
+
+impl.Bind(ref.component("render_cli")) {
+    owns = [impl.glob("crates/voice-compass-cli/**")]
 }
 
 ael.Operation(ref.component("render_cli"), "render") {

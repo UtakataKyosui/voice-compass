@@ -6,6 +6,7 @@ members = [
   "crates/audio-io",
   "crates/spatial-dsp",
   "crates/steam-audio-sys",
+  "crates/voice-compass-cli",
 ]
 # 既定の対象は Tauri に依存しない crates。全体は --workspace で明示する。
 default-members = [
@@ -13,6 +14,7 @@ default-members = [
   "crates/audio-io",
   "crates/spatial-dsp",
   "crates/steam-audio-sys",
+  "crates/voice-compass-cli",
 ]
 
 [workspace.dependencies]
