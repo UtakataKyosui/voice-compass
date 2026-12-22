@@ -148,9 +148,10 @@ ael.Invariant("sample_peak_ceiling") {
 }
 
 impl.Bind(ref.invariant("sample_peak_ceiling")) {
-    unverified = [impl.Gap {
-        reason = "テスト crates/audio-core/src/peak.rs::values_over_the_ceiling_are_clamped_and_counted と non_finite_values_become_silence_and_are_counted が守る。verified_by は利用者が ael pin を承認した後に足す"
-    }]
+    verified_by = [
+        impl.symbol("values_over_the_ceiling_are_clamped_and_counted", "crates/audio-core/src/peak.rs")
+        impl.symbol("non_finite_values_become_silence_and_are_counted", "crates/audio-core/src/peak.rs")
+    ]
 }
 
 # ---- E-01 オフライン WAV のバイノーラル変換（OpenSpec change: e01-offline-wav-render、Issue #8）----
@@ -184,9 +185,10 @@ ael.Invariant("existing_output_preserved") {
 }
 
 impl.Bind(ref.invariant("existing_output_preserved")) {
-    unverified = [impl.Gap {
-        reason = "テスト crates/audio-io/tests/writer.rs::abandoned_write_keeps_the_existing_output_and_removes_the_temporary_file と crates/voice-compass-cli/tests/regression.rs::bad_inputs_leave_no_output_and_keep_the_existing_one が守る。verified_by は利用者が ael pin を承認した後に足す"
-    }]
+    verified_by = [
+        impl.symbol("abandoned_write_keeps_the_existing_output_and_removes_the_temporary_file", "crates/audio-io/tests/writer.rs")
+        impl.symbol("bad_inputs_leave_no_output_and_keep_the_existing_one", "crates/voice-compass-cli/tests/regression.rs")
+    ]
 }
 
 ael.Component("render_cli") {
@@ -220,9 +222,10 @@ ael.Invariant("no_silent_hrtf_substitute") {
 }
 
 impl.Bind(ref.invariant("no_silent_hrtf_substitute")) {
-    unverified = [impl.Gap {
-        reason = "テスト crates/voice-compass-cli/tests/spatial.rs::without_hrtf_the_default_policy_fails と engine_name_tells_hrtf_and_test_engine_apart が守る。verified_by は利用者が ael pin を承認した後に足す"
-    }]
+    verified_by = [
+        impl.symbol("without_hrtf_the_default_policy_fails", "crates/voice-compass-cli/tests/spatial.rs")
+        impl.symbol("engine_name_tells_hrtf_and_test_engine_apart", "crates/voice-compass-cli/tests/spatial.rs")
+    ]
 }
 
 ael.Operation(ref.component("render_cli"), "render") {

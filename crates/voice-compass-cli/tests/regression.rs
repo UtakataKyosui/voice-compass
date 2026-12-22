@@ -383,7 +383,9 @@ fn missing_hrtf_exits_4_and_keeps_the_existing_output() {
 
 /// `seconds` 秒の PCM16 を変換し、子 process の最大常駐メモリ（KiB）を測る。
 ///
-/// `/proc/<pid>/status` の `VmHWM`（それまでの最大値）を、終了まで繰り返し読む。
+/// `/proc/<pid>/status` の `VmHWM`（それまでの最大値）を、終了まで繰り返し読む。起動の途中の
+/// 子はこのテストのメモリを共有していて、入力を作った親の値が見えることがある。`exe` が変換の
+/// バイナリに替わったことを確かめてから読む。
 #[cfg(target_os = "linux")]
 fn peak_rss_kib(seconds: usize) -> u64 {
     let dir = dir_with_input(&encode_wav_pcm16(&vec![1000; seconds * 48_000]).expect("encode"));
@@ -402,11 +404,15 @@ fn peak_rss_kib(seconds: usize) -> u64 {
     .stderr(Stdio::null())
     .spawn()
     .expect("起動できる");
+    let exe = std::fs::canonicalize(env!("CARGO_BIN_EXE_vc-render")).expect("バイナリがある");
+    let exe_path = format!("/proc/{}/exe", child.id());
     let status_path = format!("/proc/{}/status", child.id());
     let mut peak = 0;
     loop {
-        if let Some(kib) = std::fs::read_to_string(&status_path)
-            .ok()
+        let started = std::fs::read_link(&exe_path).is_ok_and(|path| path == exe);
+        if let Some(kib) = started
+            .then(|| std::fs::read_to_string(&status_path).ok())
+            .flatten()
             .and_then(|status| {
                 let line = status.lines().find_map(|l| l.strip_prefix("VmHWM:"))?;
                 line.trim().strip_suffix(" kB")?.parse::<u64>().ok()
