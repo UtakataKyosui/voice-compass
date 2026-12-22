@@ -44,7 +44,7 @@ cargo run -p voice-compass-cli --bin vc-render -- \
 | `--output <path>` | 出力の WAV（必須）。親ディレクトリがなければ作る | |
 | `--azimuth <deg>` | 方位角。正面 0、右 +90、左 -90 | 0 |
 | `--elevation <deg>` | 仰角。-90〜90 | 0 |
-| `--distance <m>` | 距離。0 より大きい値。v0.1 では音は変わらない（減衰は #9） | 1 |
+| `--distance <m>` | 距離（m）。0.1〜10。範囲外は拒否。左右の振幅に `min(1, 1/distance)` を掛ける（近接 HRTF ではない） | 1 |
 | `--gain-db <db>` | 出力ゲイン。-60〜0 | -6 |
 | `--tail preserve\|trim` | `preserve` は残響を足し、`trim` は入力と同じ長さにする | `preserve` |
 | `--overwrite` | 既存の出力を置き換える | 拒否する |

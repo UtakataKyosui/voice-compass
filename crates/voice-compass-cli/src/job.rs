@@ -89,7 +89,7 @@ impl fmt::Display for JobError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Params(_) => f.write_str(
-                "位置の指定が範囲外です。仰角は -90〜90、距離は 0 より大きい値にしてください",
+                "位置の指定が範囲外です。仰角は -90〜90、距離は 0.1〜10 m にしてください",
             ),
             Self::Engine(error) => error.fmt(f),
             Self::Render(error) => error.fmt(f),

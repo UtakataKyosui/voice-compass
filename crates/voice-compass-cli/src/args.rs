@@ -19,7 +19,7 @@ pub(crate) const USAGE: &str = "\
   --output <path>      出力の WAV（必須）
   --azimuth <deg>      方位角。正面 0、右 +90、左 -90（既定 0）
   --elevation <deg>    仰角。-90〜90、上が +（既定 0）
-  --distance <m>       距離。0 より大きい値（既定 1。v0.1 では音は変わらない）
+  --distance <m>       距離。0.1〜10（既定 1）。1 より遠いと振幅が 1/距離になる
   --gain-db <db>       出力ゲイン。-60〜0（既定 -6）
   --tail <mode>        preserve（既定。残響を残す）か trim（入力と同じ長さ）
   --overwrite          既存の出力を置き換える

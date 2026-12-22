@@ -75,6 +75,11 @@ impl fmt::Display for AudioError {
 
 impl std::error::Error for AudioError {}
 
+/// 受け付ける距離の下限（m）。
+pub const MIN_DISTANCE_M: f32 = 0.1;
+/// 受け付ける距離の上限（m）。
+pub const MAX_DISTANCE_M: f32 = 10.0;
+
 /// block 先頭でスナップショットして適用するパラメータ。座標は #9（+X 右、+Y 上、-Z 正面。
 /// 方位は正面 0 deg、右 +90 deg、左 -90 deg）。
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -83,13 +88,13 @@ pub struct Params {
     pub azimuth_deg: f32,
     /// 仰角（deg）。範囲は `[-90, 90]`。+ が上。
     pub elevation_deg: f32,
-    /// 距離（m）。0 より大きい finite な値。
+    /// 距離（m）。範囲は `[MIN_DISTANCE_M, MAX_DISTANCE_M]`。
     pub distance_m: f32,
 }
 
 impl Params {
-    /// 検査する。全 field が finite、`elevation_deg` が `[-90, 90]`、`distance_m > 0` であること。
-    /// 違反は `InvalidParameter`（黙って clamp しない）。
+    /// 検査する。全 field が finite、`elevation_deg` が `[-90, 90]`、`distance_m` が
+    /// `[MIN_DISTANCE_M, MAX_DISTANCE_M]`（`[0.1, 10]` m）であること。違反は `InvalidParameter`（黙って clamp しない）。
     ///
     /// # Errors
     /// 範囲外または非 finite の field があるとき `InvalidParameter`。
@@ -97,8 +102,8 @@ impl Params {
         let ok = self.azimuth_deg.is_finite()
             && self.elevation_deg.is_finite()
             && (-90.0..=90.0).contains(&self.elevation_deg)
-            && self.distance_m.is_finite()
-            && self.distance_m > 0.0;
+            // NaN と Inf は範囲に含まれない。
+            && (MIN_DISTANCE_M..=MAX_DISTANCE_M).contains(&self.distance_m);
         if ok {
             Ok(())
         } else {
@@ -222,6 +227,9 @@ mod tests {
             params(0.0, 0.0, -1.0),
             params(0.0, 0.0, f32::NAN),
             params(0.0, 0.0, f32::INFINITY),
+            params(0.0, 0.0, f32::NEG_INFINITY),
+            params(0.0, 0.0, 0.09),
+            params(0.0, 0.0, 10.01),
         ];
         for p in invalid {
             assert_eq!(

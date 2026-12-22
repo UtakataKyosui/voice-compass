@@ -1,12 +1,13 @@
 //! HRTF の代わりにはならない、開発と CI のための代替 processor。
 //!
 //! SDK がない環境で、入出力、長さ、終了コードを確かめるために使う。左右の音量差と、遠い側の
-//! 耳の 32 frames の遅れだけを作る。仰角は左右の寄りにだけ影響し、前後と距離は区別しない。
+//! 耳の 32 frames の遅れと、距離ゲインだけを作る。仰角は左右の寄りにだけ影響し、前後は区別しない。
 //! 定位の品質の評価に使ってはならない。
 
 use std::f32::consts::FRAC_PI_4;
 
 use audio_core::{AudioError, AudioProcessor, ErrorCode, FlushResult, FlushStatus, Params, Timing};
+use spatial_dsp::distance::distance_gain;
 
 /// 遠い側の耳の遅れと、tail の長さ（frames）。
 const DELAY: usize = 32;
@@ -50,7 +51,12 @@ impl Pan {
         let (right, left) = ((x + 1.0) * FRAC_PI_4).sin_cos();
         // 正面と背面の丸め誤差で片耳が遅れないようにする。
         let side = if x.abs() < 1e-6 { 0.0 } else { x };
-        Self { left, right, side }
+        let gain = distance_gain(params.distance_m);
+        Self {
+            left: left * gain,
+            right: right * gain,
+            side,
+        }
     }
 }
 

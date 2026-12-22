@@ -112,7 +112,8 @@ pub struct AudioError {
 }
 
 /// block 先頭でスナップショット適用されるパラメータ。
-/// 全 field が finite であること。`elevation_deg` は [-90, 90]、`distance_m` は 0 より大きい値。
+/// 全 field が finite であること。`elevation_deg` は [-90, 90]、`distance_m` は [0.1, 10] m。
+/// processor は左右の両チャネルに振幅ゲイン min(1, 1/distance_m) を掛ける（#9）。
 /// `azimuth_deg` は finite なら任意で、内部で正規化する。違反は `InvalidParameter`。
 #[derive(Debug, Clone, Copy)]
 pub struct Params {
@@ -395,7 +396,7 @@ live で非 finite（NaN/Inf/abs > 1）を検出したら、該当 block を無�
 | 13 | 可変長 chunk（例 300 / 1500 / 40） | FIFO で固定 block に整形され、結果が 1024 一括入力と一致 |
 | 14 | prepare 前 / flush 開始後の `process` | `InvalidState` |
 | 15 | `process` 前の `flush`（`Prepared`） | `valid_frames = 0` / `Complete` |
-| 16 | 不正な `Params`（NaN、`distance_m <= 0`） | offline は `InvalidParameter`、live は直前値を維持 |
+| 16 | 不正な `Params`（NaN、`distance_m` が [0.1, 10] の外） | offline は `InvalidParameter`、live は直前値を維持 |
 | 17 | live の出力 ring B が不足 / ring A が満杯 | 無音を出す / 入力を捨てる。どちらも counter++ で、待たない |
 
 ## 11. #8 と #19 への引き継ぎ

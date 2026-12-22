@@ -8,7 +8,7 @@ description = "モノラル WAV を指定方向のバイノーラル WAV に変�
 
 [features]
 # 既定はオフ。オンにすると HRTF（Steam Audio）で変換する。STEAM_AUDIO_SDK_DIR が必要。
-steam-audio = ["dep:spatial-dsp", "spatial-dsp/steam-audio"]
+steam-audio = ["spatial-dsp/steam-audio"]
 
 [[bin]]
 name = "vc-render"
@@ -18,7 +18,7 @@ path = "src/main.rs"
 audio-core.workspace = true
 audio-io.workspace = true
 serde_json = "1"
-spatial-dsp = { workspace = true, optional = true }
+spatial-dsp.workspace = true
 
 [dev-dependencies]
 tempfile = "3.27.0"

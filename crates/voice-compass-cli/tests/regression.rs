@@ -350,6 +350,11 @@ fn invalid_paths_and_arguments_have_the_specified_exit_codes() {
     for bad in [
         ["--gain-db", "3"],
         ["--distance", "0"],
+        ["--distance", "0.09"],
+        ["--distance", "10.01"],
+        ["--distance", "NaN"],
+        ["--distance", "inf"],
+        ["--elevation", "90.5"],
         ["--elevation", "91"],
     ] {
         let args = [&["--input", "in.wav", "--output", "o.wav"][..], &bad].concat();
