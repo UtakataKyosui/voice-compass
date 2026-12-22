@@ -160,6 +160,7 @@ ael.Component("audio_io") {
     runtime = "rust_library_crate"
     title = "WAV 入出力"
     statement = "crates/audio-io。hound で 48kHz/1ch PCM16・float32 WAV をストリーミングで読み、2ch float32 WAV を一時ファイル経由で書く（e01-offline-wav-render の wav-io、Issue #8）。"
+    preserves = [ref.invariant("existing_output_preserved")]
     forbids = [
         ael.Forbid(ref.component("render_cli")) {
             reason = "Issue #8: WAV 入出力は CLI から使われる側で、CLI の引数や終了コードに依存しない。"
@@ -172,6 +173,20 @@ ael.Component("audio_io") {
 
 impl.Bind(ref.component("audio_io")) {
     owns = [impl.glob("crates/audio-io/**")]
+}
+
+ael.Invariant("existing_output_preserved") {
+    category = "safety"
+    title = "失敗しても既存の出力は不変"
+    statement = "WAV の書き出しは、finalize と rename に成功した場合を除いて、既存の出力ファイルを変えない。"
+    description = "同じディレクトリの一時ファイルに書き、成功後に rename する。上書き指定のない既存出力と、入力と同じファイルは拒否する（e01-offline-wav-render の wav-io）。"
+    scope = [ref.component("audio_io")]
+}
+
+impl.Bind(ref.invariant("existing_output_preserved")) {
+    unverified = [impl.Gap {
+        reason = "テスト crates/audio-io/tests/writer.rs::abandoned_write_keeps_the_existing_output_and_removes_the_temporary_file と crates/voice-compass-cli/tests/regression.rs::bad_inputs_leave_no_output_and_keep_the_existing_one が守る。verified_by は利用者が ael pin を承認した後に足す"
+    }]
 }
 
 ael.Component("render_cli") {
