@@ -13,9 +13,9 @@
 
 ## 3. CLI
 
-- [ ] 3.1 `crates/voice-compass-cli`（`vc-render`）: `render` の引数、終了コード 0/2/3/4、stderr のエラー、stdout の JSON（#46）
+- [x] 3.1 `crates/voice-compass-cli`（`vc-render`）: `render` の引数、終了コード 0/2/3/4、stderr のエラー、stdout の JSON（#46）
 
 ## 4. 回帰テストと文書
 
 - [ ] 4.1 回帰テスト: 境界長、不正入力と既存ファイル不変、60 分ストリーミングのメモリ、独立 header 検査、再現性（#47）
-- [ ] 4.2 README/docs に v0.1 の使用手順、音声例、入力 hash・エンジン版・波形指標を記録する（#46）
+- [x] 4.2 README/docs に v0.1 の使用手順、音声例、入力 hash・エンジン版・波形指標を記録する（#46）

@@ -4,7 +4,7 @@
 システムは `vc-render render --input <path> --output <path>` で、モノラル WAV を指定方向にバイノーラル化した WAV を書かなければならない（SHALL）。方向の既定は方位角 0°、仰角 0°、距離 1m とする。
 
 #### Scenario: README の例
-- **WHEN** `cargo run -p voice-compass-cli --bin vc-render -- render --input fixtures/audio/impulse.wav --output out/right.wav --azimuth 90 --elevation 0 --distance 1 --gain-db -6 --tail preserve` を実行する
+- **WHEN** `generate_fixtures` で入力を作り、`--features steam-audio` のビルドで `cargo run -p voice-compass-cli --bin vc-render -- render --input fixtures/audio/impulse_f32.wav --output out/right.wav --azimuth 90 --elevation 0 --distance 1 --gain-db -6 --tail preserve` を実行する
 - **THEN** 終了コード 0 で `out/right.wav` が書かれる
 
 #### Scenario: 方向による左右差
