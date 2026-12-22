@@ -1,0 +1,18 @@
+[package]
+name = "preset"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+description = "ASMR preset schema v1 の読み書きと検証（Issue #11、E-04）。File IO、GUI、CLI には依存しない"
+
+[dependencies]
+audio-core.workspace = true
+effects.workspace = true
+serde = { version = "1", features = ["derive"] }
+# float_roundtrip は、軌跡のキーの時刻（f64）を書いて読み直したときに同じ値にするため。
+serde_json = { version = "1", features = ["float_roundtrip", "raw_value"] }
+trajectory.workspace = true
+
+[lints]
+workspace = true

@@ -6,6 +6,7 @@ members = [
   "crates/audio-io",
   "crates/effects",
   "crates/live-audio",
+  "crates/preset",
   "crates/spatial-dsp",
   "crates/steam-audio-sys",
   "crates/trajectory",
@@ -17,6 +18,7 @@ default-members = [
   "crates/audio-io",
   "crates/effects",
   "crates/live-audio",
+  "crates/preset",
   "crates/spatial-dsp",
   "crates/steam-audio-sys",
   "crates/trajectory",
@@ -27,6 +29,7 @@ default-members = [
 audio-core = { path = "crates/audio-core" }
 audio-io = { path = "crates/audio-io" }
 effects = { path = "crates/effects" }
+preset = { path = "crates/preset" }
 cpal = "0.18.2"
 spatial-dsp = { path = "crates/spatial-dsp" }
 ringbuf = "0.6.0"

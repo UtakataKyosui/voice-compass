@@ -97,6 +97,15 @@ HRTF を除いたエフェクト全体の 1 block の処理時間は、最悪値
 比較用の WAV は `proximity_poc` で作り、左右をまとめた実効値で音量を揃える。E-02 の距離 gain は 0.2m と 1m がどちらも 1 倍で、音量も揃えるので、比較で残る差は EQ だけである。試聴の記録は `docs/spikes/proximity-poc.md`（未実測）。
 - 却下: 0.2m で増幅する距離 gain を足す案。E-02 の確定仕様（増幅しない）を変える
 
+### D15. preset の読み込みの細部（実装時の判断、要レビュー）
+- schema にないフィールドは拒否する（録音パスやデバイス ID が紛れ込まないように）
+- `id` と `name` は空を拒否する
+- `master_gain_db` の範囲は D10 の -60〜0dB
+- `trajectory` は `null`、省略、または軌跡 schema v1 の object。object は元の文字列のまま `trajectory` crate の `Trajectory::parse` に渡し、エラーの位置は `trajectory.keyframes[1].time_s` のように preset の中の位置にする
+- 軌跡がある preset の音源の位置は軌跡に従う。`position` は schema の必須のフィールドとして検査して保つが、再生には使わない
+- 書いて読み直したときにキーの時刻（f64）が変わらないように、`serde_json` の `float_roundtrip` を使う。feature は統合されるので、preset を含むビルドでは軌跡 JSON の読み込みも同じ丸めになる
+- 却下: 軌跡を読み捨てる案。保存した preset の動きが黙って失われる
+
 ## Risks / Trade-offs
 
 - limiter の lookahead 240 frames（5ms）が live の E2E 遅延に加わる。E-03 の目標 p95 30ms に収まらない可能性がある
