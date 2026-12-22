@@ -715,6 +715,7 @@ impl.Bind(ref.component("dsp_core").operation("process_chain")) {
         impl.symbol("Chain::set_input_gain", "crates/effects/src/chain.rs")
         impl.symbol("Chain::set_master_gain", "crates/effects/src/chain.rs")
         impl.symbol("EqSettings::new", "crates/effects/src/eq.rs")
+        impl.symbol("Limiter::process", "crates/effects/src/limiter.rs")
     ]
     verified_by = [
         impl.symbol("stages_run_in_the_fixed_order", "crates/effects/src/chain/tests.rs")
@@ -727,6 +728,10 @@ impl.Bind(ref.component("dsp_core").operation("process_chain")) {
         impl.symbol("eq_switch_crossfades_without_clicks", "crates/effects/src/chain/tests.rs")
         impl.symbol("gain_switch_ramps_without_clicks", "crates/effects/src/chain/tests.rs")
         impl.symbol("a_change_during_the_crossfade_is_applied_after_it", "crates/effects/src/chain/tests.rs")
+        impl.symbol("gain_ramps_down_over_the_lookahead_and_meets_the_ceiling", "crates/effects/src/limiter/tests.rs")
+        impl.symbol("gain_recovers_with_a_50_ms_time_constant", "crates/effects/src/limiter/tests.rs")
+        impl.symbol("both_channels_share_one_gain", "crates/effects/src/limiter/tests.rs")
+        impl.symbol("silence_and_full_scale_impulses_stay_below_the_ceiling", "crates/effects/src/limiter/tests.rs")
         impl.symbol("maximum_eq_stays_finite_and_below_the_ceiling", "crates/effects/src/chain/tests.rs")
         impl.symbol("rejected_eq_keeps_the_previous_setting", "crates/effects/src/chain/tests.rs")
         impl.symbol("non_finite_and_unstable_coefficients_are_rejected", "crates/effects/src/eq/tests.rs")

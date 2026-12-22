@@ -207,6 +207,10 @@
         "crates::effects::src::eq::EqSettings::new": {
           "file": "crates/effects/src/eq.rs",
           "signature_hash": "163a8d4997d97e0c45837e45c32dbe2bf4f4575e6382298eb833faafe03e4e34"
+        },
+        "crates::effects::src::limiter::Limiter::process": {
+          "file": "crates/effects/src/limiter.rs",
+          "signature_hash": "2660c0a8dcaae68adfd3a107d7012cf4c37ec33bbb7449aaea6bdcf88e557ee0"
         }
       },
       "verifier_symbols": {
@@ -248,7 +252,7 @@
         "crates::effects::src::chain::tests::non_finite_stage_output_mutes_and_faults": {
           "file": "crates/effects/src/chain/tests.rs",
           "signature_hash": "573bf26da80e15739adccd8c84c18b6d57c6fa08f162800ff286c168ac8c408a",
-          "body_hash": "62ea954bc01f3ce3c16dfd49db989374c47d9e832b71c290779debe81e5d16c2"
+          "body_hash": "4c35f4cf67341d5151ac0371abc8fb40b2d29ff70d7049e8165e0a2d106af633"
         },
         "crates::effects::src::chain::tests::rejected_eq_keeps_the_previous_setting": {
           "file": "crates/effects/src/chain/tests.rs",
@@ -258,7 +262,7 @@
         "crates::effects::src::chain::tests::stages_run_in_the_fixed_order": {
           "file": "crates/effects/src/chain/tests.rs",
           "signature_hash": "e6b55cd418fa1880d1a38e56cba005bd27dfdb3ed615a79ce985aa6d41cff52d",
-          "body_hash": "8ab6d837d33cf19652c5bd9821a111f836ca7d7653bf37fccb7aa32ff7ca1d7a"
+          "body_hash": "fd5d7007003ad82afc05dbc04eeb8cb8147b770f63767fd896008e918a058323"
         },
         "crates::effects::src::eq::tests::impulse_response_l1_norm_stays_below_4": {
           "file": "crates/effects/src/eq/tests.rs",
@@ -269,6 +273,26 @@
           "file": "crates/effects/src/eq/tests.rs",
           "signature_hash": "1184ed61f382320dc43d2a377ea79871a4367f24d2e1f558095df605a39cd293",
           "body_hash": "ebb533d61cf8f535492e1dc2755ead0edc9c13e1048cc739d8715bba920a5e12"
+        },
+        "crates::effects::src::limiter::tests::both_channels_share_one_gain": {
+          "file": "crates/effects/src/limiter/tests.rs",
+          "signature_hash": "8015b91fcac85fc6fdb611a6192eb8305979772de141c71534e8e847d83dbed1",
+          "body_hash": "04e8ce61faa1f742813d17f568b727567da9190ed53a5ed840bbc87695ed395d"
+        },
+        "crates::effects::src::limiter::tests::gain_ramps_down_over_the_lookahead_and_meets_the_ceiling": {
+          "file": "crates/effects/src/limiter/tests.rs",
+          "signature_hash": "1cb10a273e6dd09b22c1f605c94bf95dc5aae64d9913985e475ea4c972d86a0b",
+          "body_hash": "5ec8848452b6df83dc122c887116538b4268d1e882f8c891f6c498dbc6db6557"
+        },
+        "crates::effects::src::limiter::tests::gain_recovers_with_a_50_ms_time_constant": {
+          "file": "crates/effects/src/limiter/tests.rs",
+          "signature_hash": "ef6b45468cd4229b0bea17f0c551d999a47d032bcfcc928ef8e8d8fd9501b3fe",
+          "body_hash": "923ef45c475d99539608fc342e4eba3e702c56edfb8c2e1eb3fad43f4f5e0858"
+        },
+        "crates::effects::src::limiter::tests::silence_and_full_scale_impulses_stay_below_the_ceiling": {
+          "file": "crates/effects/src/limiter/tests.rs",
+          "signature_hash": "560c62ef1a1e677c21ff9539e16611d652f0a497264017c4d3e175261b780404",
+          "body_hash": "a11884dc961a67ff6bf5613a2b6d59ad4add021c115af2f1ce6ef3922171286b"
         },
         "crates::voice-compass-cli::tests::chain::distance_gain_is_applied_once_through_the_chain": {
           "file": "crates/voice-compass-cli/tests/chain.rs",

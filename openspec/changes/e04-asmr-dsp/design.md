@@ -45,6 +45,8 @@ shelf は Audio EQ Cookbook（RBJ）の biquad で、slope S=1 とする。
 ### D5. limiter は stereo-linked、最後に guard
 左右共通の gain で、ceiling -1dBFS、lookahead 240 frames、release 50ms（#11）。その後に ±0.891251 の guard を掛け、NaN/Inf などの異常値は出力をミュートしてエラーを返す。limiter は true-peak や聴覚保護を保証する機能として扱わない。
 attack は lookahead 240 frames 全体を使い、ピークの 240 frames 前から gain を滑らかに下げ、ピークの時点で ceiling に収める。
+実装時の判断（要レビュー）: 「release 50ms」は指数で戻る時定数とする（下げた量が 2400 frames で 1/e）。attack は、区間 241 frames の必要 gain の最小値を同じ長さで平均して作る。
+- 却下: 50ms で完全に戻る直線の release。直後の小さい音への影響が段階的でなくなる
 - 却下: ピーク直前で gain を一気に下げる brickwall（歪みとクリックが出やすい）
 
 ### D6. 遅延と tail は chain 全体で合算する
