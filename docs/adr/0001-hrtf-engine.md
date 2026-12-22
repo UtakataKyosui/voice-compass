@@ -100,7 +100,7 @@ SDK の既存の方向補間と tail API を再利用し、独自 DSP の保守�
 数値の見積もりは持っていない。分かっている範囲は次のとおり。
 
 - C API の binaural effect を FFI で包む。SDK の `IPLAudioBuffer`（deinterleaved）などの型は FFI adapter の中に閉じる（`docs/AUDIO_PIPELINE.md` の 1 節）。
-- HRTF の補間（`NEAREST` / `BILINEAR`）と tail は SDK が提供する。独自の補間や tail 管理を書かなくてよい。
+- HRTF の補間（`NEAREST` / `BILINEAR`）と tail は SDK が提供する。独自の補間や tail 管理を書かなくてよい。ただし 4.8.1 の `BILINEAR` は arm64 で ITD が失われるので、`NEAREST` を使う（下のリスク）。
 - `Apply` は in-place 不可、入力は 1 または 2ch、出力は 2ch。Voice Compass の入力は mono なので、そのまま使える。
 - `steam-audio-sys` crate は #19 で追加する。この PR（#20）では追加しない。
 - 動的ライブラリの同梱と `@rpath` の設定が、Tauri のパッケージングで必要になる。実機で未確認。
@@ -119,6 +119,10 @@ SDK の既存の方向補間と tail API を再利用し、独自 DSP の保守�
 - 実機で `dlopen` や初期化に失敗する。
 - 処理が失敗する、または tail が期待どおりにならない。
 - 署名や third-party の条件で、配布が成立しない。
+
+追記したリスク（状態は変えない）:
+
+- 4.8.1 の `BILINEAR` は arm64 で耳間時間差（ITD）が失われる（上流 Issue: [ValveSoftware/steam-audio #581](https://github.com/ValveSoftware/steam-audio/issues/581)。GitHub Actions macos-15 での実測でも ITD は 0 frames）。全プラットフォームで `NEAREST` を使って避ける。方向の切替が測定点の単位になり、動く音源の聴感は未評価。上流が直った SDK で `BILINEAR` の ITD が arm64 で確かめられたら、戻すことを検討する（`docs/spikes/steam-audio-arm64.md` の 6.8）。
 
 現時点で棄却はしていない。
 

@@ -24,7 +24,7 @@ Issue #19 は「実 HRTF の合格には macOS arm64 の実行ログが必須」
   - `include/phonon_version.h`（`STEAMAUDIO_VERSION` 4.8.1）の SHA-256: `ed3a14daa8a32c5884400ff12fe9acaee80b324279450f16083519cfc25270b1`
   - SDK はリポジトリに含めない。
 - 実行環境: Linux 6.18 x86_64、Intel Xeon 2.10 GHz（AVX2、AVX-512 あり）、rustc 1.97.0、cargo 1.97.0。実エンジンは `IPL_SIMDLEVEL_AVX2` までに制限して動かした。
-- 設定: 48 kHz、`block_frames = 1024`（offline の PoC 値。64〜16384 が対応範囲）、内蔵 HRTF、100% wet（`spatialBlend = 1.0`）、直接音のみ、補間は bilinear、`peakDelays` は使わない。距離は検査するだけで、ゲインにも遅延にも使わない（距離減衰は #9 の範囲）。
+- 設定: 48 kHz、`block_frames = 1024`（offline の PoC 値。64〜16384 が対応範囲）、内蔵 HRTF、100% wet（`spatialBlend = 1.0`）、直接音のみ、補間は nearest（当初は bilinear。5.6 節）、`peakDelays` は使わない。距離は検査するだけで、ゲインにも遅延にも使わない（距離減衰は #9 の範囲）。
 
 ## 2. 構成
 
@@ -127,6 +127,8 @@ SDK の `iplBinauralEffectGetTail` は、最後に処理した block の末尾 `
 
 `block_frames = 1024`、`N = 4096` の seed 付き雑音（振幅 0.5）の RMS から ILD を、単位インパルスの応答の peak 位置の差から ITD を求めた。符号は「左耳が大きい / 左耳が先に届く」を正にする。
 
+この表は **bilinear** で測った値。現在の nearest の値は 5.6 節。
+
 | 方向 | ILD（左 / 右、dB） | ITD（右 peak - 左 peak、frames） | インパルス応答の peak（L / R） |
 |---|---|---|---|
 | 正面（0 deg） | -2.06 | -1（約 -0.02 ms） | 0.4116 / 0.5553 |
@@ -141,9 +143,32 @@ SDK の `iplBinauralEffectGetTail` は、最後に処理した block の末尾 `
 
 - 出力 peak: 入力の絶対値が 1 以内でも、出力は 1 を超える。直流 1.0 を 1024 frames 入れたとき、正面 1.83、左 2.39、右 2.12。単位インパルスの peak は 1.03 前後。契約が求める最終段の sample-peak guard は、この PoC にはない。#8 で実装し、guard の方式（クリップ、リミッタ、正規化）は聴感で決める必要がある。
 - 方向切替: 1 kHz の正弦波（振幅 0.5）で、4 block 目から左→右に切り替えた。切替の前後を含む全体の最大サンプル間差分は、定常区間と同じ（比 1.00）。この条件では block 境界のクリックは出ていない。広帯域雑音、小さい block、連続的な移動では未測定。このため、履歴を保持した 2 経路の 20 ms crossfade は、この PoC では追加していない。必要かどうかは #22 で測る。
-- 補間: bilinear 固定。nearest との比較はしていない。
+- 補間: この節の値は bilinear で測った。nearest への変更と比較は 5.6 節。
 - valgrind（Memcheck）: `steam_audio::` の単体テスト 10 件と、統合テストの 4 件（再利用、alignment、timing、無音）で、definitely lost 0、indirectly lost 0。SDK の `iplHRTFCreate` の内部で `posix_memalign() invalid size value: 0` が 1 件報告される（HRTF の作成ごと。SDK 側の挙動で、こちらの呼出しの誤りではない）。ほかに、Rust の test harness の thread の 48 byte が possibly lost。
 - CPU 時間と初期化時間は測っていない（#22）。
+
+### 5.6 補間を nearest にした理由と値
+
+4.8.1 は arm64 で bilinear の位相が失われる。`core/src/core/neon_float4.h` の `round` が ±0.5 を足すだけで丸めず、`HRTFDatabase::wrapPhase` が位相を 0 にするため（上流 Issue: [ValveSoftware/steam-audio #581](https://github.com/ValveSoftware/steam-audio/issues/581)）。GitHub Actions macos-15 での実測（2026-12-22、bilinear）では、smoke の初期化、無音、インパルス、tail、解放は通ったが、実エンジンのテストは ITD が 0 frames で失敗した。
+
+| 方向 | macos-15（arm64）bilinear の ILD / ITD | Linux x64 bilinear の ILD / ITD | Linux x64 nearest の ILD / ITD |
+|---|---|---|---|
+| 正面 | -2.08 dB / 0 | -2.06 dB / -1 | -2.06 dB / -1 |
+| 左 | +15.84 dB / 0 | +15.85 dB / +26 | +16.30 dB / +31 |
+| 右 | -17.23 dB / 0 | -17.39 dB / -28 | -16.71 dB / -30 |
+
+このため、全プラットフォームで nearest にした（`ffi.rs` の `HRTF_INTERPOLATION`）。nearest の macOS arm64 の値は未実測。±90 deg には測定点がなく、80 deg か 100 deg の点が使われる（測定点の間隔は `openspec/changes/e00-hrtf-poc/design.md`）。
+
+方位を block ごとに 2 deg ずつ 1 周させた 1 kHz の正弦波（振幅 0.5、Linux x64、nearest）の、隣り合う sample の差の最大:
+
+| block | ear | 方向固定の最大 | 移動中の最大 | 比 | クロスフェードなしの場合 |
+|---|---|---|---|---|---|
+| 256 | L | 0.11825 | 0.13115 | 1.109 | 0.40025 |
+| 256 | R | 0.11868 | 0.11868 | 1.000 | 0.42463 |
+| 1024 | L | 0.11825 | 0.11957 | 1.011 | 0.40025 |
+| 1024 | R | 0.11868 | 0.11868 | 1.000 | 0.42463 |
+
+SDK は IR の切替を長さ `block_frames / 4` の窓でクロスフェードする。テストの判定は「クロスフェードなしの場合より小さい」だけで、比は記録。聴感は未評価。
 
 ## 6. アーキテクチャ差、リンク、CI、配布
 
@@ -157,7 +182,7 @@ SDK の `iplBinauralEffectGetTail` は、最後に処理した block の末尾 `
 2. 主観評価（ヘッドホンでの左右、前後の判別）。
 3. 最終段の peak guard（5.5 節。出力は 1 を超える）。
 4. 距離ゲインと、時間変化するパラメータの block 内補間（`docs/AUDIO_PIPELINE.md` の 6 節）。この PoC は block ごとの方向をそのまま SDK に渡す。
-5. 連続的な移動、広帯域雑音、小さい block でのクリックの測定と、20 ms crossfade の要否（#22）。
+5. 広帯域雑音、64 frames などの小さい block でのクリックの測定と、20 ms crossfade の要否（#22）。連続的な移動は 1 kHz でだけ測った（5.6 節）。
 6. CPU 時間とメモリ（#22）。
 7. `GetTail` の切り捨て（5.3 節）は 4.8.1 の観察。上流への報告はしていない。
 8. live の block 長（256）での動作は契約テストで確認したが、遅延、underrun、実機の入出力は未検証。
@@ -169,6 +194,6 @@ SDK の `iplBinauralEffectGetTail` は、最後に処理した block の末尾 `
 
 | 項目 | macOS arm64 runner（仮想環境） | 基準実機 |
 |---|---|---|
-| 実行日、commit、環境 | 未実測 | 未実測 |
-| `cargo test -p spatial-dsp --features steam-audio` | 未実測 | 未実測 |
+| 実行日、commit、環境 | 2026-12-22、GitHub Actions macos-15（arm64）。bilinear の実行 | 未実測 |
+| `cargo test -p spatial-dsp --features steam-audio` | bilinear では ITD の 1 件が失敗（5.6 節）。nearest では未実測 | 未実測 |
 | 広帯域音の左右の主観評価（ヘッドホン） | 対象外（runner では聴けない） | 未実測 |

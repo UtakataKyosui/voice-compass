@@ -326,6 +326,107 @@ fn engine_direction_change_at_block_boundary_is_measured() {
     );
 }
 
+/// 水平面の `azimuth_deg` の `Params`。
+fn at_azimuth(azimuth_deg: f32) -> Params {
+    Params {
+        azimuth_deg,
+        ..FRONT
+    }
+}
+
+/// 補間は NEAREST なので、同じ測定点に丸まる方向の出力は同じになる。
+/// 内蔵 HRTF の水平面の正面付近は 5 deg 間隔。BILINEAR に戻すと落ちるので、
+/// Linux の CI だけでも補間方式の変更に気づける（戻す条件は `ffi.rs`）。
+#[test]
+fn engine_uses_the_nearest_measured_direction() {
+    let input = noise(2 * B, 31, 0.5);
+    let render_at = |azimuth_deg: f32| {
+        let mut p = prepared(B);
+        render(&mut p, B, &input, &at_azimuth(azimuth_deg), Mode::Preserve).expect("描画")
+    };
+    let front = render_at(0.0);
+    let same_point = render_at(2.0);
+    assert!(
+        max_abs_diff(&front.left, &same_point.left) <= 1e-6
+            && max_abs_diff(&front.right, &same_point.right) <= 1e-6,
+        "0 deg と 2 deg は同じ測定点の HRTF を使う"
+    );
+    let next_point = render_at(5.0);
+    assert!(
+        max_abs_diff(&front.left, &next_point.left) > 1e-3,
+        "5 deg は隣の測定点の HRTF を使う"
+    );
+}
+
+/// 隣り合う sample の差の最大。
+fn max_step(x: &[f32]) -> f32 {
+    x.windows(2)
+        .fold(0.0_f32, |m, w| m.max((w[1] - w[0]).abs()))
+}
+
+/// 方位を block ごとに 2 deg ずつ 1 周させ、HRTF の切替で段差が出ないかを測る。
+///
+/// SDK は block ごとの入力を長さ L = block / 4 の窓で重ね合わせるので、IR が変わると
+/// 旧 IR から新 IR へクロスフェードする（4.8.1 の `overlap_add_convolution_effect.cpp`）。
+/// 判定は「クロスフェードせずに切り替えた場合の段差より小さい」だけにする。
+/// その段差は、方向を固定した 2 つの出力を block の境目でつなぎ替えて、同じ入力から求める。
+/// 定常時の段差との比は、合格の上限を入力から導けないので記録だけする
+/// （窓は HRIR との畳み込みの内側にあり、出力どうしの重み付き和にはならない）。
+#[test]
+fn engine_moving_azimuth_has_no_step_at_block_boundaries() {
+    // 180 block で -180 deg から 2 deg ずつ 1 周する。
+    let azimuths: Vec<f32> = (0..180_u16).map(|i| f32::from(i) * 2.0 - 180.0).collect();
+    for block in [256, B] {
+        let input = sine(azimuths.len() * block, 1000.0, 0.5);
+        // 各方位に固定して全区間を描画した出力（左右の順）。
+        let fixed: Vec<[Vec<f32>; 2]> = azimuths
+            .iter()
+            .map(|&azimuth_deg| {
+                let mut p = prepared(block);
+                let params = at_azimuth(azimuth_deg);
+                let (l, r) = render_by_zero_extension(&mut p, block, &input, &params, 0)
+                    .expect("固定方向の描画");
+                [l, r]
+            })
+            .collect();
+
+        let mut p = prepared(block);
+        let (mut left, mut right) = (vec![0.0; block], vec![0.0; block]);
+        let mut moving = [Vec::new(), Vec::new()];
+        for (chunk, &azimuth_deg) in input.chunks(block).zip(&azimuths) {
+            p.process(chunk, &mut left, &mut right, &at_azimuth(azimuth_deg))
+                .expect("process");
+            moving[0].extend_from_slice(&left);
+            moving[1].extend_from_slice(&right);
+        }
+
+        for (ear, name) in [(0, "L"), (1, "R")] {
+            // 最初の block は無音からの立ち上がりなので除く。
+            let steady = fixed
+                .iter()
+                .fold(0.0_f32, |m, f| m.max(max_step(&f[ear][block..])));
+            // 切替は block の先頭から現れる。直前の sample を含めて block の前半を測る。
+            let boundary = (1..azimuths.len()).fold(0.0_f32, |m, i| {
+                m.max(max_step(
+                    &moving[ear][i * block - 1..=i * block + block / 2],
+                ))
+            });
+            let overall = max_step(&moving[ear][block..]);
+            let hard_switch = (1..azimuths.len()).fold(0.0_f32, |m, i| {
+                m.max((fixed[i][ear][i * block] - fixed[i - 1][ear][i * block - 1]).abs())
+            });
+            println!(
+                "METRIC moving azimuth block {block} {name}: steady max step {steady:.5}, boundary max step {boundary:.5}, overall max step {overall:.5}, ratio overall/steady {:.3}, hard switch step {hard_switch:.5}",
+                overall / steady
+            );
+            assert!(
+                overall < hard_switch,
+                "block {block} {name}: 移動中の段差 {overall} が、クロスフェードなしの段差 {hard_switch} より小さくない"
+            );
+        }
+    }
+}
+
 /// 呼出し側の slice が 16 byte に揃っていなくても処理できる（staging buffer 経由）。
 #[test]
 fn engine_accepts_unaligned_caller_slices() {

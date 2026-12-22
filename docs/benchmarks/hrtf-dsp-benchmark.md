@@ -29,6 +29,8 @@ live を Go としない理由は 3 つある。(1) 測定は共有コンテナ�
 
 **共有コンテナであり、基準実機ではない。** 絶対値は参考値で、特に最大値と p99 の揺れは他のテナントの影響を受けうる。**macOS arm64 は未測定**で、Apple Silicon の値はここから推定しない。
 
+注: この文書の実測値は、補間が **bilinear** のときに測ったもの。その後、arm64 の不具合（`docs/spikes/steam-audio-arm64.md` の 6.8）を避けるためアプリは nearest に変えた。nearest の処理時間は、この文書では未測定。
+
 ## 3. 計測方法
 
 実装は `crates/spatial-dsp/examples/dsp_bench.rs`（feature `steam-audio` が必須。ない環境ではビルド対象から外れる）と、SDK に依存しない `spatial_dsp::bench`（統計、JSON、計測ループ）。

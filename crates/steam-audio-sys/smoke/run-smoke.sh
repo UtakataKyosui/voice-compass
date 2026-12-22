@@ -75,7 +75,7 @@ case "$os/$arch" in
     rpath='$ORIGIN'
     ;;
   *)
-    fail "対応していない OS/arch です: $os/$arch（Rosetta の shell の結果は使わない）"
+    fail "対応していない OS/arch です: ${os}/${arch}（Rosetta の shell の結果は使わない）"
     ;;
 esac
 [[ -f "$lib" ]] || fail "SDK のライブラリがありません: $lib"
@@ -166,4 +166,4 @@ cat "$out_dir/smoke.stderr" >&2
 if [[ "$os" == Darwin ]]; then
   grep -q '^binary_arch: arm64$' "$out_dir/smoke.stdout" || fail "arm64 のプロセスではありません"
 fi
-verdict PASS "初期化、無音、インパルス、tail、解放が通った（$os/$arch）"
+verdict PASS "初期化、無音、インパルス、tail、解放が通った（${os}/${arch}）"

@@ -3,6 +3,12 @@
  *
  * 48 kHz / 1024 frames で、初期化、無音、インパルス、tail、解放を順に実行し、
  * 各 API の戻り値と出力の peak を標準出力に書く。1 つでも失敗すれば終了コード 1。
+ *
+ * 判定に使う HRTF 補間はアプリと同じ NEAREST。音源は右に置き、右耳の peak が
+ * 左耳より先にあること（耳間時間差の符号）も確かめる。
+ * BILINEAR の peak 位置は info 行に記録するだけで判定に使わない。4.8.1 は arm64 で
+ * BILINEAR の ITD が 0 になる（ValveSoftware/steam-audio #581）。SDK を上げたときに
+ * この行で修正に気づける。
  * Embree device の作成は判定に使わない参考情報（本アプリは Embree を使わない）。
  */
 #include <math.h>
@@ -22,6 +28,9 @@ typedef struct {
     float left;
     float right;
     int finite;
+    /* 絶対値が最大の frame。 */
+    int left_at;
+    int right_at;
 } Peak;
 
 static int check(const char *name, IPLerror status)
@@ -33,14 +42,20 @@ static int check(const char *name, IPLerror status)
 
 static Peak measure(const float *left, const float *right)
 {
-    Peak peak = {0.0f, 0.0f, 1};
+    Peak peak = {0.0f, 0.0f, 1, 0, 0};
     for (int i = 0; i < SMOKE_FRAMES; i++) {
         if (!isfinite(left[i]) || !isfinite(right[i])) {
             peak.finite = 0;
             continue;
         }
-        peak.left = fmaxf(peak.left, fabsf(left[i]));
-        peak.right = fmaxf(peak.right, fabsf(right[i]));
+        if (fabsf(left[i]) > peak.left) {
+            peak.left = fabsf(left[i]);
+            peak.left_at = i;
+        }
+        if (fabsf(right[i]) > peak.right) {
+            peak.right = fabsf(right[i]);
+            peak.right_at = i;
+        }
     }
     return peak;
 }
@@ -65,7 +80,7 @@ static int run_effect(IPLHRTF hrtf, IPLBinauralEffect effect)
     IPLBinauralEffectParams params;
     memset(&params, 0, sizeof params);
     params.direction.x = 1.0f; /* 右 */
-    params.interpolation = IPL_HRTFINTERPOLATION_BILINEAR;
+    params.interpolation = IPL_HRTFINTERPOLATION_NEAREST;
     params.spatialBlend = 1.0f;
     params.hrtf = hrtf;
 
@@ -81,6 +96,10 @@ static int run_effect(IPLHRTF hrtf, IPLBinauralEffect effect)
     printf("impulse: peak_l=%.9g peak_r=%.9g\n", impulse.left, impulse.right);
     ok &= expect("インパルス入力の出力が有限で左右とも非ゼロ",
                  impulse.finite && impulse.left > SMOKE_SILENCE && impulse.right > SMOKE_SILENCE);
+    printf("itd nearest: peak_at_l=%d peak_at_r=%d frames=%d\n", impulse.left_at,
+           impulse.right_at, impulse.left_at - impulse.right_at);
+    ok &= expect("右の音源は右耳の peak が先（NEAREST の ITD の符号）",
+                 impulse.right_at < impulse.left_at);
 
     int tail_size = (int)iplBinauralEffectGetTailSize(effect);
     printf("GetTailSize: %d\n", tail_size);
@@ -97,6 +116,16 @@ static int run_effect(IPLHRTF hrtf, IPLBinauralEffect effect)
     printf("GetTail: calls=%d\n", calls);
     ok &= expect("GetTail が TAILCOMPLETE に達し出力が有限",
                  state == IPL_AUDIOEFFECTSTATE_TAILCOMPLETE && finite);
+
+    /* 記録だけ。同じインパルスを BILINEAR で処理して peak 位置を残す。 */
+    iplBinauralEffectReset(effect);
+    params.interpolation = IPL_HRTFINTERPOLATION_BILINEAR;
+    iplBinauralEffectApply(effect, &params, &in, &out);
+    Peak bilinear = measure(left, right);
+    printf("info itd bilinear: peak_at_l=%d peak_at_r=%d frames=%d peak_l=%.9g peak_r=%.9g"
+           "（判定に使わない）\n",
+           bilinear.left_at, bilinear.right_at, bilinear.left_at - bilinear.right_at,
+           bilinear.left, bilinear.right);
     return ok;
 }
 

@@ -64,6 +64,10 @@ audio-core SHALL 正面・左・右の 3 方向を指定でき、方向に応じ
 - **WHEN** 正面を指定してインパルスを処理する
 - **THEN** 左右のエネルギー差は左方向のときより小さい
 
+#### Scenario: 耳間時間差が失われない
+- **WHEN** 対応するどの OS/arch でも、左または右を指定してインパルスを処理する
+- **THEN** 左右の応答の peak は別の frame にあり、音源に近い耳の peak が先にある
+
 ### Requirement: 再現可能な fixtures
 fixtures は生成手順と manifest から再生成でき、同じ manifest からは同じ内容（SHA-256 が一致）が得られなければならない (MUST)。
 

@@ -33,7 +33,7 @@ use spatial_dsp::steam_audio::{MAX_BLOCK_FRAMES, MIN_BLOCK_FRAMES, SteamAudioPro
 
 const SAMPLE_RATE_HZ: u32 = 48_000;
 const HRTF_DATASET: &str =
-    "Steam Audio 4.8.1 内蔵の既定 HRTF（IPL_HRTFTYPE_DEFAULT、補間 bilinear、100% wet）";
+    "Steam Audio 4.8.1 内蔵の既定 HRTF（IPL_HRTFTYPE_DEFAULT、補間 nearest、100% wet）";
 const NOISE_GENERATOR: &str = "xorshift32（13/17/5）、一様、[-0.5, 0.5]";
 const SCHEMA_VERSION: u64 = 1;
 

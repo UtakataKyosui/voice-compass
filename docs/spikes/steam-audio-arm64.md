@@ -299,7 +299,7 @@ codesign -dv --verbose=4 "$LIB"                             # 署名の種別を
 2. `iplHRTFCreate` で内蔵 HRTF を作る。サンプルレート 48000、frameSize 1024。
 3. `iplBinauralEffectCreate`。
 4. 無音の mono 1024 frames を `iplBinauralEffectApply` し、2ch の出力が無音であることを確認する。
-5. インパルス（先頭 1 sample が 1.0）の mono 1024 frames を `Apply` し、2ch の出力に非ゼロの値があることを確認する。方向は固定でよい（例: 右。座標は #9 に従う）。
+5. インパルス（先頭 1 sample が 1.0）の mono 1024 frames を `Apply` し、2ch の出力に非ゼロの値があることを確認する。方向は右（座標は #9 に従う）。補間はアプリと同じ NEAREST で、右耳の peak が左耳より先にあること（ITD の符号）も判定する。BILINEAR の peak 位置は `info itd bilinear` の行に記録するだけで、判定に使わない（6.8）。
 6. 入力を止めて `iplBinauralEffectGetTailSize` を呼び、0 より大きいことを確認する。`iplBinauralEffectGetTail` を、`IPL_AUDIOEFFECTSTATE_TAILCOMPLETE` が返るまで繰り返す。
 7. 逆順に `iplBinauralEffectRelease`、`iplHRTFRelease`、`iplContextRelease`。
 
@@ -345,15 +345,23 @@ file smoke              # 期待: Mach-O 64-bit executable arm64
 
 runner は仮想環境で、基準実機ではない。runner で通っても、基準実機のベンチ（`docs/benchmarks/hrtf-dsp-benchmark.md`）と、ヘッドホンでの主観評価（`docs/spikes/hrtf-poc.md`）は残る。
 
+次は GitHub Actions macos-15 での実測（2026-12-22、image `macos-15-arm64` 20261215.0602）。補間は BILINEAR のときの実行で、NEAREST の結果と ITD の判定は未実測。
+
 | 項目 | 値（macOS arm64 runner） |
 |---|---|
-| 実行日、run の URL、commit | 未実測 |
-| OS、CPU | 未実測 |
-| zip と dylib の SHA-256 の照合 | 未実測 |
-| smoke（初期化、無音、インパルス、tail、解放） | 未実測 |
-| `cargo test -p spatial-dsp --features steam-audio` | 未実測 |
+| 実行日、run の URL、commit | 2026-12-22、PR #121 の head `509a15a`。run の URL は転記していない |
+| OS、CPU | runner image は上記。CPU は転記していない |
+| zip と dylib の SHA-256 の照合 | 一致（`run-smoke.sh` は不一致なら smoke を実行せずに失敗する） |
+| smoke（初期化、無音、インパルス、tail、解放） | 通った（`smoke: PASS`。script はその後、bash 3.2 の変数展開の不具合で失敗。修正済み） |
+| `cargo test -p spatial-dsp --features steam-audio` | ITD の 1 件が 0 frames で失敗（6.8） |
 | `lipo -info`、`otool -L`、`codesign -dv`、`spctl --assess` | 未実測 |
-| IPP と Embree の symbol 数、`iplEmbreeDeviceCreate` | 未実測 |
+| IPP と Embree の symbol 数、`iplEmbreeDeviceCreate` | symbol 数は未実測。`iplEmbreeDeviceCreate` は status=1（失敗。本アプリは Embree を使わない） |
+
+### 6.8 arm64 で BILINEAR の ITD が失われる
+
+4.8.1 の `core/src/core/neon_float4.h` の `round` は ±0.5 を足すだけで丸めない。`HRTFDatabase::wrapPhase` がこれを使うので、arm64 では BILINEAR で補間した位相が 0 になり、両耳のインパルス応答の peak が同じ frame になる（上流 Issue: [ValveSoftware/steam-audio #581](https://github.com/ValveSoftware/steam-audio/issues/581)）。GitHub Actions macos-15 での実測でも、ITD は正面・左・右とも 0 frames だった。smoke は当時 ITD を見ていなかったので PASS した。
+
+アプリは全プラットフォームで NEAREST を使う。NEAREST は `spatialBlend = 1.0` ならこの経路を通らない。SDK を上げたときは、smoke の `info itd bilinear` の行と、BILINEAR にした実エンジンのテストで修正を確かめる。
 
 ## 7. Issue のチェックリストとの対応
 
