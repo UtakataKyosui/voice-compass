@@ -7,11 +7,13 @@ pub mod backend;
 pub mod convert;
 pub mod cpal_backend;
 pub mod device;
+pub mod drift;
 pub mod error;
 pub mod fake;
 pub mod input;
 pub mod output;
 pub mod ring;
+pub mod stage;
 
 pub use backend::{
     AudioBackend, InputSamples, OutputSamples, StreamErrorKind, StreamErrors, StreamHandle,
@@ -28,6 +30,7 @@ pub use ring::{
     FrameConsumer, FrameProducer, PREFILL_FRAMES, RING_CAPACITY_FRAMES, RingMonitor, RingStats,
     frame_ring,
 };
+pub use stage::{BlockSize, InputStage};
 
 /// 内部と入出力デバイスのサンプルレート（Hz）。他のレートへの変換はしない。
 pub const SAMPLE_RATE_HZ: u32 = 48_000;

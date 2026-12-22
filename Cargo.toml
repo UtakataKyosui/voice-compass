@@ -25,6 +25,7 @@ audio-io = { path = "crates/audio-io" }
 cpal = "0.18.2"
 spatial-dsp = { path = "crates/spatial-dsp" }
 ringbuf = "0.6.0"
+rubato = { version = "5.1.1", default-features = false }
 steam-audio-sys = { path = "crates/steam-audio-sys" }
 
 [workspace.package]
@@ -73,3 +74,11 @@ module_name_repetitions = "allow"
 must_use_candidate = "allow"
 module_inception = "allow"
 enum_glob_use = "allow"
+
+# 仮想時間の長時間試験（crates/live-audio/tests/drift.rs）が resampler を実行するので、
+# dev と test でも最適化する。debug-assertions と overflow 検査は有効のまま。
+[profile.dev.package.live-audio]
+opt-level = 3
+
+[profile.dev.package.rubato]
+opt-level = 3
