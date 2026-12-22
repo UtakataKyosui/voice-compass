@@ -1,0 +1,24 @@
+//! cpal を使うリアルタイム音声経路（Issue #10、e03-realtime-audio）。
+//!
+//! デバイスは [`AudioBackend`] で抽象化する。実機は [`CpalBackend`]、実機のない環境の試験は
+//! [`fake::FakeBackend`] を使う。Tauri には依存しない。
+
+pub mod backend;
+pub mod cpal_backend;
+pub mod device;
+pub mod error;
+pub mod fake;
+
+pub use backend::AudioBackend;
+pub use cpal_backend::CpalBackend;
+pub use device::{
+    ConfigRange, DeviceInfo, Direction, DirectionInfo, InputChannel, SampleKind, SampleType,
+    StreamSpec,
+};
+pub use error::LiveError;
+
+/// 内部と入出力デバイスのサンプルレート（Hz）。他のレートへの変換はしない。
+pub const SAMPLE_RATE_HZ: u32 = 48_000;
+
+/// 出力のチャネル数（L、R）。
+pub const OUTPUT_CHANNELS: u16 = 2;
