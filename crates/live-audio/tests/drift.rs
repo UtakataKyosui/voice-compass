@@ -35,7 +35,7 @@ struct Window {
 struct Report {
     windows: Vec<Window>,
     max_abs_correction_ppm: f64,
-    /// 補正量の変化を、変化の間に出力した時間で割った値の最大（ppm/秒）。
+    /// block ごとの適用した補正量の変化を、その block の長さで割った値の最大（ppm/秒）。
     max_slew: f64,
     input_overflows: u64,
     output_overflows: u64,
@@ -72,7 +72,6 @@ fn simulate(drift_ppm: f64, inputs: &[usize], output: usize, minutes: u32) -> Re
     };
     let (mut depth_sum, mut ppm_sum, mut samples) = (0.0, 0.0, 0.0);
     let mut window_end = WINDOW_SECONDS;
-    let (mut produced, mut last_change_at) = (0_usize, 0_usize);
     let mut last_ppm = 0.0;
 
     while now < end {
@@ -97,17 +96,13 @@ fn simulate(drift_ppm: f64, inputs: &[usize], output: usize, minutes: u32) -> Re
             .expect("resampler は失敗しない")
         {
             let length = block.len();
-            produced += length;
             output_tx.push(block.iter().copied());
             let ppm = stage.correction_ppm();
             report.max_abs_correction_ppm = report.max_abs_correction_ppm.max(ppm.abs());
-            if (ppm - last_ppm).abs() > 0.0 {
-                // 今の block より前に出力した時間の間の変化。
-                let elapsed = frames_f64(produced - length - last_change_at) / RATE;
-                report.max_slew = report.max_slew.max((ppm - last_ppm).abs() / elapsed);
-                last_change_at = produced - length;
-                last_ppm = ppm;
-            }
+            // 比率は 1 block の中で変わり切るので、変化はその block の長さで割る。
+            let seconds = frames_f64(length) / RATE;
+            report.max_slew = report.max_slew.max((ppm - last_ppm).abs() / seconds);
+            last_ppm = ppm;
         }
         if next_output.is_infinite() && output_ring.depth() >= PREFILL_FRAMES {
             next_output = now + frames_f64(output) / RATE;

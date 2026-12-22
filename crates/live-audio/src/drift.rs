@@ -63,10 +63,16 @@ impl DriftController {
         // 深さが目標より多ければ出力を減らす（負の補正）。
         let wanted = -(PROPORTIONAL_PPM_PER_FRAME * self.smoothed_error + self.integral_ppm);
         let wanted = wanted.clamp(-MAX_CORRECTION_PPM, MAX_CORRECTION_PPM);
-        let step = MAX_SLEW_PPM_PER_SECOND * elapsed_seconds;
-        self.correction_ppm += (wanted - self.correction_ppm).clamp(-step, step);
+        self.correction_ppm = slew_toward(self.correction_ppm, wanted, elapsed_seconds);
         self.correction_ppm
     }
+}
+
+/// `current` から `wanted` へ、`elapsed_seconds` の間に [`MAX_SLEW_PPM_PER_SECOND`] で
+/// 変えられる分だけ近づけた補正量（ppm）。
+pub(crate) fn slew_toward(current: f64, wanted: f64, elapsed_seconds: f64) -> f64 {
+    let step = MAX_SLEW_PPM_PER_SECOND * elapsed_seconds;
+    current + (wanted - current).clamp(-step, step)
 }
 
 #[cfg(test)]

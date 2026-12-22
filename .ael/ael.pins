@@ -14,6 +14,52 @@
         }
       }
     },
+    "invariant.live_audio_bounded_correction": {
+      "verifier_files": {
+        "crates/live-audio/tests/drift.rs": {
+          "content_hash": "2ac5fcfcdfd401a3015ff1eab9e3aebcdb65a37ec0f3083b672c7a4a72ee8ac9"
+        }
+      },
+      "verifier_symbols": {
+        "crates::live-audio::src::drift::tests::correction_is_clamped_and_changes_slowly": {
+          "file": "crates/live-audio/src/drift.rs",
+          "signature_hash": "4129f0b238e14513df49713b89ebe5dec96b3abd8c032be75cd47b96ed3fe5b5",
+          "body_hash": "6fbb25442e1898443749468dcaf6ed14e707a233091c5254e324f1c28d33b3b2"
+        }
+      }
+    },
+    "invariant.live_audio_rejects_before_open": {
+      "verifier_symbols": {
+        "crates::live-audio::tests::devices::output_without_48khz_is_rejected_with_reason": {
+          "file": "crates/live-audio/tests/devices.rs",
+          "signature_hash": "a7ef7132b5b02ef062734368288d8919a0585bb3c68d7ce745d3d4c02ec58945",
+          "body_hash": "68f81f52fc550ab2831cdb1c2da1de98ba00a44e0a7b4528370db3859c649d98"
+        }
+      }
+    },
+    "invariant.live_audio_ring_never_blocks": {
+      "verifier_symbols": {
+        "crates::live-audio::tests::ring::empty_ring_is_filled_with_silence_and_counted": {
+          "file": "crates/live-audio/tests/ring.rs",
+          "signature_hash": "595acba19adc52c6aadec62fa80990311d6436a5d4c9ec4ee805dcdb19feb4e1",
+          "body_hash": "7ba694cd03a9951236e48f8a769ac1064cc7b355018568c5e232537380ac8567"
+        },
+        "crates::live-audio::tests::ring::full_ring_keeps_old_frames_and_counts_dropped_new_ones": {
+          "file": "crates/live-audio/tests/ring.rs",
+          "signature_hash": "750518342bdd7a02818048b9be2133f686d23631818bcc11c813809c230af216",
+          "body_hash": "7cfb5f2f712698d8a3d9b475d56cbc0d9c9c3a407749f2b86c718324d2b1f22b"
+        }
+      }
+    },
+    "invariant.live_audio_selected_channel_only": {
+      "verifier_symbols": {
+        "crates::live-audio::tests::input::stereo_input_defaults_to_the_first_channel_without_averaging": {
+          "file": "crates/live-audio/tests/input.rs",
+          "signature_hash": "6cb1aeea0eef6408038be751e87fdc219929c7002f2fb2e0586767bfcb990d82",
+          "body_hash": "8fb53b6cb268843c6cd8b715dedc94aca37e7a0e6d6581be160501de78c64337"
+        }
+      }
+    },
     "invariant.no_silent_hrtf_substitute": {
       "verifier_symbols": {
         "crates::voice-compass-cli::tests::spatial::engine_name_tells_hrtf_and_test_engine_apart": {
