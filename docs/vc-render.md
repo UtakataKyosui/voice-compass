@@ -79,6 +79,8 @@ cargo run -p voice-compass-cli --features steam-audio --bin vc-render -- \
     `azimuth_deg`、`elevation_deg`、`distance_m`、`gain`（距離ゲイン。`--gain-db` は含まない）
   - 軌跡の写し（`out/pass.trajectory.json`）: 読み込んだ内容そのまま。同じ入力と引数で再現できます。
 
+定位の強みと限界は [spatial-localization.md](spatial-localization.md) を参照してください。
+
 ## 入力と出力
 
 - 入力: RIFF/WAVE、48,000Hz、1ch、PCM 16bit か IEEE float32。24bit、44.1kHz、2ch、RF64 は拒否します。

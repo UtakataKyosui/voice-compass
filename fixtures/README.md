@@ -72,6 +72,12 @@ cargo run --locked -p audio-core --example generate_fixtures -- fixtures/audio
 
 周波数は 1 kHz 正弦波とノイズ、方向は左右判定用のノイズ、定位は変換後の聞こえ方で見る。結果は PR または ADR に記録し、自動テストの期待値にしない。
 
+## E-02 の聴感テストの固定出力
+
+移動と 6 方向の聴感テスト（Issue #59）は、`fixtures/listening/` の軌跡と `generate.sh` で出力を作る。入力は
+上の `noise` と同じ seed の雑音と無音を、4 秒と 8 秒に長くしたもの（`generate_listening_inputs`）。
+記録先は [`docs/listening/e02-evaluation.md`](../docs/listening/e02-evaluation.md)。
+
 ## 出自とライセンス
 
 すべて自作の生成信号で、外部音源は含めない。出自は manifest の `source`、ライセンスはプロジェクトの `LICENSE` に従う（`license` 欄）。
