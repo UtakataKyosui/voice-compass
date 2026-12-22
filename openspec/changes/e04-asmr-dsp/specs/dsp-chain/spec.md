@@ -19,7 +19,7 @@
 - **THEN** 設定は拒否され、範囲外の理由が返る
 
 ### Requirement: chain の遅延と tail
-システムは chain の `latency_frames` を各段の遅延の和として報告しなければならない（SHALL）。limiter の lookahead 240 frames を含めなければならない（SHALL）。オフライン変換では出力の時間軸から latency を補償しなければならない（SHALL）。
+システムは chain の `latency_frames` を各段の遅延の和として報告しなければならない（SHALL）。limiter の lookahead 240 frames を含めなければならない（SHALL）。オフライン変換では出力の時間軸から latency を補償しなければならない（SHALL）。EQ が平坦でない場合、`tail_frames` に EQ の tail（1,044 frames）を含め、flush は EQ の残りの応答を HRTF に通して出力しなければならない（SHALL）。EQ が平坦な場合は足してはならない（MUST NOT）。
 
 #### Scenario: limiter の遅延の報告
 - **WHEN** chain を prepare する
@@ -28,3 +28,7 @@
 #### Scenario: オフラインの補償
 - **WHEN** インパルスをオフライン変換する
 - **THEN** 出力のインパルス位置は、chain（limiter を持つ）を通さない変換と変わらない
+
+#### Scenario: EQ の応答を捨てない
+- **WHEN** EQ が平坦でない chain で、入力の最後の frame まで音がある状態から flush する
+- **THEN** flush の出力は、無音を続けて処理した場合との差が 1e-6 以内で、長さは `latency_frames` と `tail_frames` の報告に一致する

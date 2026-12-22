@@ -4,7 +4,7 @@
 
 ## 2. エフェクト（asmr-effects、output-limiter）
 
-- [ ] 2.1 shelf EQ（200Hz/4kHz、±6dB、係数の検査）を実装する（04-02、#75）
+- [x] 2.1 shelf EQ（200Hz/4kHz、±6dB、係数の検査）を実装する（04-02、#75）
 - [ ] 2.2 ゲインの 20ms ramp と EQ の 20ms crossfade を実装する（04-04、#77）
 - [ ] 2.3 stereo-linked limiter と最終 guard、異常値のミュートを実装する（04-05、#78）
 - [ ] 2.4 軽量 reverb（初期反射 1 種、tail 2 秒上限、200ms fade）を実装し、OFF/ON の tail 長と費用を #10 の条件と比べて記録する（04-06、#79）

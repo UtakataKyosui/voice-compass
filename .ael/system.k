@@ -711,6 +711,8 @@ impl.Bind(ref.component("dsp_core").operation("process_chain")) {
     code = [
         impl.symbol("Chain::process", "crates/effects/src/chain.rs")
         impl.symbol("Chain::flush", "crates/effects/src/chain.rs")
+        impl.symbol("Chain::set_eq", "crates/effects/src/chain.rs")
+        impl.symbol("EqSettings::new", "crates/effects/src/eq.rs")
     ]
     verified_by = [
         impl.symbol("stages_run_in_the_fixed_order", "crates/effects/src/chain/tests.rs")
@@ -720,6 +722,10 @@ impl.Bind(ref.component("dsp_core").operation("process_chain")) {
         impl.symbol("block_size_does_not_change_the_output", "crates/effects/src/chain/tests.rs")
         impl.symbol("non_finite_stage_output_mutes_and_faults", "crates/effects/src/chain/tests.rs")
         impl.symbol("lookahead_is_compensated_in_offline_rendering", "crates/voice-compass-cli/tests/chain.rs")
+        impl.symbol("maximum_eq_stays_finite_and_below_the_ceiling", "crates/effects/src/chain/tests.rs")
+        impl.symbol("rejected_eq_keeps_the_previous_setting", "crates/effects/src/chain/tests.rs")
+        impl.symbol("non_finite_and_unstable_coefficients_are_rejected", "crates/effects/src/eq/tests.rs")
+        impl.symbol("impulse_response_l1_norm_stays_below_4", "crates/effects/src/eq/tests.rs")
     ]
 }
 
