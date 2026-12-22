@@ -4293,6 +4293,7 @@ dependencies = [
  "audio-core",
  "audio-io",
  "effects",
+ "preset",
  "serde_json",
  "spatial-dsp",
  "tempfile",

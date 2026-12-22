@@ -23,5 +23,8 @@ spatial-dsp.workspace = true
 tempfile.workspace = true
 trajectory.workspace = true
 
+[dev-dependencies]
+preset.workspace = true
+
 [lints]
 workspace = true

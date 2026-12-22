@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "id": "builtin.orbit.v1",
+  "name": "Orbit",
+  "position": {
+    "azimuth_deg": 0.0,
+    "elevation_deg": 0.0,
+    "distance_m": 1.0
+  },
+  "trajectory": {
+    "schema_version": 1,
+    "keyframes": [
+      {"time_s": 0.0, "azimuth_deg": 0.0, "elevation_deg": 0.0, "distance_m": 1.0},
+      {"time_s": 2.0, "azimuth_deg": 90.0, "elevation_deg": 0.0, "distance_m": 1.0},
+      {"time_s": 4.0, "azimuth_deg": 180.0, "elevation_deg": 0.0, "distance_m": 1.0},
+      {"time_s": 6.0, "azimuth_deg": 270.0, "elevation_deg": 0.0, "distance_m": 1.0},
+      {"time_s": 8.0, "azimuth_deg": 360.0, "elevation_deg": 0.0, "distance_m": 1.0}
+    ]
+  },
+  "eq": {
+    "low_db": 0.0,
+    "high_db": 0.0
+  },
+  "reverb": {
+    "wet": 0.0
+  },
+  "master_gain_db": -12.0
+}

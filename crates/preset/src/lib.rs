@@ -20,6 +20,23 @@ pub use error::{PresetError, Reason};
 /// 読み書きする `schema_version`。
 pub const SCHEMA_VERSION: u64 = 1;
 
+/// 同梱 preset の JSON。
+const BUNDLED: [&str; 4] = [
+    include_str!("../presets/whisper.json"),
+    include_str!("../presets/tapping.json"),
+    include_str!("../presets/brushing.json"),
+    include_str!("../presets/orbit.json"),
+];
+
+/// 同梱 preset（Whisper、Tapping、Brushing、Orbit の順）。すべて master -12dB で、chain の limiter は
+/// 常に有効。Orbit は 8 秒で 1 周する軌跡を持つので、8 秒以上の入力が要る。
+///
+/// # Errors
+/// 同梱の JSON が検査を通らない場合（テストで確かめている）。
+pub fn bundled() -> Result<Vec<Preset>, PresetError> {
+    BUNDLED.iter().map(|json| Preset::parse(json)).collect()
+}
+
 /// 検査を通った preset。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Preset {
