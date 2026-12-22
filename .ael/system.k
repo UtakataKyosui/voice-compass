@@ -32,6 +32,7 @@ ael.Component("web_ui") {
     title = "Web UI"
     statement = "Vite+ でビルドし Tauri の WebView で動く React の画面。Rust 側の機能には Tauri コマンド経由でだけ触れる。"
     consumes = [ref.interface("tauri_commands")]
+    satisfies = [ref.requirement("web_ui_keyboard_navigation")]
     forbids = [ael.Forbid(ref.component("desktop_shell")) {
         reason = "UI から Rust 実装や DSP/SDK を直接参照しない（Epic #7 のレビュー観点）。境界は tauri_commands の IPC だけにする。"
     }]
@@ -71,7 +72,16 @@ impl.Bind(ref.interface("tauri_commands")) {
 
 impl.Bind(ref.component("web_ui")) {
     owns = [impl.glob("src/**")]
-    code = [impl.symbol("App")]
+    code = [impl.symbol("App"), impl.symbol("SCREENS", file = "src/screens.ts")]
+}
+
+ael.Requirement("web_ui_keyboard_navigation") {
+    title = "キーボードでの画面移動"
+    statement = "web_ui は起動時に File 画面を表示し、キーボードだけで 4 画面を移動して移動先の見出しにフォーカスを移す。"
+}
+
+impl.Bind(ref.requirement("web_ui_keyboard_navigation")) {
+    verified_by = [impl.file("src/App.test.tsx")]
 }
 
 impl.Bind(ref.component("repo_automation")) {

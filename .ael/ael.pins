@@ -1,5 +1,12 @@
 {
   "entities": {
+    "requirement.web_ui_keyboard_navigation": {
+      "verifier_files": {
+        "src/App.test.tsx": {
+          "content_hash": "3a7d659cc8e6cb3d2b961ea21aeb78afdbf4b4cf6c3b015029deb485c13139f4"
+        }
+      }
+    },
     "invariant.existing_output_preserved": {
       "verifier_symbols": {
         "crates::audio-io::tests::writer::abandoned_write_keeps_the_existing_output_and_removes_the_temporary_file": {
@@ -108,6 +115,10 @@
         "src::App::App": {
           "file": "src/App.tsx",
           "signature_hash": "89a0d7ea3cb0e2476a5cd70ddd748c32c3578d2c6c49060ccfb3015783fdf189"
+        },
+        "src::screens::SCREENS": {
+          "file": "src/screens.ts",
+          "signature_hash": "3b794b85b2de9c92f3474839abb8e681c535046af135be41b26ab675d55d2bae"
         }
       }
     },
