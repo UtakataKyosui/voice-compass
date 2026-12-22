@@ -22,9 +22,9 @@
 システムは chain の `latency_frames` を各段の遅延の和として報告しなければならない（SHALL）。limiter の lookahead 240 frames を含めなければならない（SHALL）。オフライン変換では出力の時間軸から latency を補償しなければならない（SHALL）。
 
 #### Scenario: limiter の遅延の報告
-- **WHEN** limiter を有効にして chain を prepare する
-- **THEN** `latency_frames` は limiter を除いたときより 240 大きい
+- **WHEN** chain を prepare する
+- **THEN** `latency_frames` は、中の HRTF の processor の `latency_frames` より 240（limiter の lookahead）大きい
 
 #### Scenario: オフラインの補償
 - **WHEN** インパルスをオフライン変換する
-- **THEN** 出力のインパルス位置は limiter の有無で変わらない
+- **THEN** 出力のインパルス位置は、chain（limiter を持つ）を通さない変換と変わらない

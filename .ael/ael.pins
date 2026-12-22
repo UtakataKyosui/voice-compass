@@ -182,6 +182,55 @@
         }
       }
     },
+    "operation.dsp_core::process_chain": {
+      "signatures": {
+        "crates::effects::src::chain::Chain::flush": {
+          "file": "crates/effects/src/chain.rs",
+          "signature_hash": "e3cc09e43ae2ab8ddeb19f66d969cd5585923252d4edd774ccb4c8222a68e802"
+        },
+        "crates::effects::src::chain::Chain::process": {
+          "file": "crates/effects/src/chain.rs",
+          "signature_hash": "8dfd07bad52cd9e6b4822f12a8a3c4324231d0f8638b366d80129710737693f3"
+        }
+      },
+      "verifier_symbols": {
+        "crates::effects::src::chain::tests::block_size_does_not_change_the_output": {
+          "file": "crates/effects/src/chain/tests.rs",
+          "signature_hash": "6e375308d8a4234f74c624613788acf9a2b5df98c15d1a273345b6caa272ad21",
+          "body_hash": "c285e5b303c211afaf78c98936090b67d477945215a71d6b2fde82c77baf6dac"
+        },
+        "crates::effects::src::chain::tests::hrtf_output_is_fully_wet": {
+          "file": "crates/effects/src/chain/tests.rs",
+          "signature_hash": "b1c7bb97dcef89e65b77fa64eb24c705c782957d3f544f201de2fe5850499c99",
+          "body_hash": "508f6ebede662d3dee21977d17c8d7c433ecbb64df93a903e7121c872be44348"
+        },
+        "crates::effects::src::chain::tests::latency_is_the_sum_of_hrtf_and_lookahead": {
+          "file": "crates/effects/src/chain/tests.rs",
+          "signature_hash": "81ef34aa7b0cee543d9f5035f1232ed0e3d083a938c7306b17149472387e1fd2",
+          "body_hash": "db3db6336e45e07a39e7bf9abf0cdc4c884eedbeb600e38162f8c3ae5dcda2d2"
+        },
+        "crates::effects::src::chain::tests::non_finite_stage_output_mutes_and_faults": {
+          "file": "crates/effects/src/chain/tests.rs",
+          "signature_hash": "573bf26da80e15739adccd8c84c18b6d57c6fa08f162800ff286c168ac8c408a",
+          "body_hash": "62ea954bc01f3ce3c16dfd49db989374c47d9e832b71c290779debe81e5d16c2"
+        },
+        "crates::effects::src::chain::tests::stages_run_in_the_fixed_order": {
+          "file": "crates/effects/src/chain/tests.rs",
+          "signature_hash": "e6b55cd418fa1880d1a38e56cba005bd27dfdb3ed615a79ce985aa6d41cff52d",
+          "body_hash": "182c088194d401377f5dd3b2ac18ab5c16ef33b08d0928cb5887a96b309d9a9b"
+        },
+        "crates::voice-compass-cli::tests::chain::distance_gain_is_applied_once_through_the_chain": {
+          "file": "crates/voice-compass-cli/tests/chain.rs",
+          "signature_hash": "e1d0d86fa9476439ca16d844f8f20b94c0d1499b424a387ed1be2a9c853d4442",
+          "body_hash": "65db245378cb563b2b16068903399db9c1845bd707a93619c934a0c4a8187b16"
+        },
+        "crates::voice-compass-cli::tests::chain::lookahead_is_compensated_in_offline_rendering": {
+          "file": "crates/voice-compass-cli/tests/chain.rs",
+          "signature_hash": "f7a0425aa080533ae792e9be0c2bf6b1ef596daedd751bb8e96df567c70311f2",
+          "body_hash": "afc36dc09fbec8626752752be1c97d4404107c36f05de5a09979b0361b3c7f77"
+        }
+      }
+    },
     "operation.dsp_core::ramp_position": {
       "signatures": {
         "crates::spatial-dsp::src::ramp::PositionRamp::next_block": {

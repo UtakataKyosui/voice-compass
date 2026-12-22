@@ -5,38 +5,8 @@ use audio_io::SAMPLE_RATE_HZ;
 
 use crate::convert::{BLOCK_FRAMES, FrameSink, RenderError};
 
-/// 出力ゲインの下限（dB）。
-const MIN_GAIN_DB: f32 = -60.0;
-/// 出力ゲインの上限（dB）。
-const MAX_GAIN_DB: f32 = 0.0;
-
-/// 範囲を検査した出力ゲイン。
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct GainDb(f32);
-
-impl GainDb {
-    /// `-60..=0` dB の値を受け付ける。
-    ///
-    /// # Errors
-    /// 範囲外と非有限値は `InvalidParameter`。
-    pub fn new(db: f32) -> Result<Self, AudioError> {
-        if (MIN_GAIN_DB..=MAX_GAIN_DB).contains(&db) {
-            Ok(Self(db))
-        } else {
-            Err(AudioError::new(ErrorCode::InvalidParameter))
-        }
-    }
-
-    fn linear(self) -> f32 {
-        10.0_f32.powf(self.0 / 20.0)
-    }
-}
-
-impl Default for GainDb {
-    fn default() -> Self {
-        Self(-6.0)
-    }
-}
+/// 範囲を検査した出力ゲイン。共通 DSP chain のゲインと同じ型である。
+pub use effects::GainDb;
 
 /// ゲインと sample peak 制限を掛けて、次の sink に渡す。
 #[derive(Debug)]
@@ -109,7 +79,7 @@ impl<S: FrameSink> FrameSink for OutputStage<'_, S> {
 
 #[cfg(test)]
 mod tests {
-    use audio_core::{ErrorCode, SAMPLE_PEAK_CEILING};
+    use audio_core::SAMPLE_PEAK_CEILING;
 
     use super::{GainDb, OutputStage};
     use crate::convert::{BLOCK_FRAMES, FrameSink, RenderError};
@@ -123,22 +93,6 @@ mod tests {
             self.1.extend_from_slice(right);
             Ok(())
         }
-    }
-
-    #[test]
-    fn gain_range_is_minus_60_to_0_db() {
-        for db in [-60.0, -6.0, 0.0] {
-            assert!(GainDb::new(db).is_ok(), "{db} は範囲内");
-        }
-        for db in [3.0, 0.001, -60.001, f32::NAN, f32::NEG_INFINITY] {
-            let error = GainDb::new(db).expect_err("範囲外");
-            assert_eq!(error.code, ErrorCode::InvalidParameter, "{db}");
-        }
-        assert_eq!(
-            GainDb::default(),
-            GainDb::new(-6.0).expect("範囲内"),
-            "既定"
-        );
     }
 
     #[test]

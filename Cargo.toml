@@ -4,6 +4,7 @@ members = [
   "src-tauri",
   "crates/audio-core",
   "crates/audio-io",
+  "crates/effects",
   "crates/live-audio",
   "crates/spatial-dsp",
   "crates/steam-audio-sys",
@@ -14,6 +15,7 @@ members = [
 default-members = [
   "crates/audio-core",
   "crates/audio-io",
+  "crates/effects",
   "crates/live-audio",
   "crates/spatial-dsp",
   "crates/steam-audio-sys",
@@ -24,6 +26,7 @@ default-members = [
 [workspace.dependencies]
 audio-core = { path = "crates/audio-core" }
 audio-io = { path = "crates/audio-io" }
+effects = { path = "crates/effects" }
 cpal = "0.18.2"
 spatial-dsp = { path = "crates/spatial-dsp" }
 ringbuf = "0.6.0"

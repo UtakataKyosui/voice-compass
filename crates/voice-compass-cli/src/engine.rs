@@ -69,11 +69,16 @@ impl fmt::Display for EngineError {
 
 impl std::error::Error for EngineError {}
 
+/// HRTF（か代替）の processor を包んでから `prepare` する関数。
+type Wrap<'a> = &'a dyn Fn(Box<dyn AudioProcessor>) -> Box<dyn AudioProcessor>;
+
 fn prepared(
-    mut processor: Box<dyn AudioProcessor>,
+    processor: Box<dyn AudioProcessor>,
+    wrap: Wrap<'_>,
     name: &'static str,
     kind: EngineKind,
 ) -> Result<Engine, EngineError> {
+    let mut processor = wrap(processor);
     processor
         .prepare(audio_io::SAMPLE_RATE_HZ, crate::convert::BLOCK_FRAMES)
         .map_err(EngineError::Prepare)?;
@@ -88,27 +93,37 @@ fn prepared(
 ///
 /// # Errors
 /// HRTF がなく `policy` が `Deny` の場合と、初期化に失敗した場合。
-#[cfg(feature = "steam-audio")]
 pub fn create(policy: TestEnginePolicy) -> Result<Engine, EngineError> {
+    create_with(policy, &|processor| processor)
+}
+
+/// [`create`] と同じ。`wrap` が返した processor を `prepare` して使う。
+///
+/// # Errors
+/// [`create`] と同じ。
+#[cfg(feature = "steam-audio")]
+pub fn create_with(policy: TestEnginePolicy, wrap: Wrap<'_>) -> Result<Engine, EngineError> {
     // HRTF があるので、代替の指定は結果に影響しない。
     let _ = policy;
     prepared(
         Box::new(spatial_dsp::steam_audio::SteamAudioProcessor::new()),
+        wrap,
         "steam-audio-4.8.1",
         EngineKind::Hrtf,
     )
 }
 
-/// このビルドで使える processor を作って `prepare` する。
+/// [`create`] と同じ。`wrap` が返した processor を `prepare` して使う。
 ///
 /// # Errors
-/// HRTF がなく `policy` が `Deny` の場合と、初期化に失敗した場合。
+/// [`create`] と同じ。
 #[cfg(not(feature = "steam-audio"))]
-pub fn create(policy: TestEnginePolicy) -> Result<Engine, EngineError> {
+pub fn create_with(policy: TestEnginePolicy, wrap: Wrap<'_>) -> Result<Engine, EngineError> {
     match policy {
         TestEnginePolicy::Deny => Err(EngineError::HrtfUnavailable),
         TestEnginePolicy::Allow => prepared(
             Box::new(crate::test_pan::TestPanProcessor::new()),
+            wrap,
             "test-pan-not-hrtf",
             EngineKind::Test,
         ),
