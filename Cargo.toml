@@ -32,6 +32,7 @@ steam-audio-sys = { path = "crates/steam-audio-sys" }
 trajectory = { path = "crates/trajectory" }
 serde = "1"
 serde_json = "1"
+tempfile = "3.27.0"
 
 [workspace.package]
 edition = "2024"

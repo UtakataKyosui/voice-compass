@@ -35,7 +35,7 @@ voice-compass/
 | `spatial-dsp` | 空間化 DSP | `audio-core`、`steam-audio-sys`（feature） |
 | `steam-audio-sys` | SDK のバインディング | なし |
 | `trajectory` | 軌跡 JSON schema v1 の読み込み、検証、補間 | `audio-core`、serde、serde_json |
-| `voice-compass-cli` | `vc-render` の引数、レポート、変換ループ | `audio-core`、`audio-io`、`spatial-dsp` |
+| `voice-compass-cli` | `vc-render` の引数、レポート、変換ループ、位置ログ | `audio-core`、`audio-io`、`spatial-dsp`、`trajectory` |
 | `voice-compass`（`src-tauri`） | Tauri アプリ、UI との橋渡し | 上記すべて |
 
 依存は `src-tauri` / `voice-compass-cli` → `audio-io` / `spatial-dsp` → `audio-core` の一方向とする。

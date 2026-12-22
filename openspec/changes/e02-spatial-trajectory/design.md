@@ -70,6 +70,15 @@ block `k` の先頭フレーム `k * block_frames` を 48000 で割った時刻�
 ### D7. 位置ログは JSON Lines
 block ごとに `block_index`、`start_frame`、`time_s`、`azimuth_deg`、`elevation_deg`、`distance_m`、`gain` を 1 行の JSON で書く。`--position-log <path>` で出力先を指定する。再現のため、入力の軌跡 JSON をそのまま残す（コピーするか、レポートに SHA-256 を書くかは Open Questions）。
 
+実装時の判断（要レビュー）:
+
+- `--trajectory` と `--azimuth/--elevation/--distance` の同時指定は終了コード 2。却下: 軌跡を優先して固定方向を無視する案。指定した値が黙って効かない
+- 位置ログは `--trajectory` のとき常に書く。省略時の出力先は、出力の拡張子を `positions.jsonl` にしたパス。`--position-log` だけの指定は終了コード 2。却下: 指定したときだけ書く案。#9 はログを「残す」と定める。固定方向でも書く案は、この change の範囲外
+- 再現用の軌跡は、読み込んだ内容そのままを、出力の拡張子を `trajectory.json` にしたパスに書く。却下: SHA-256 だけを残す案。元のファイルが変わると再現できない。stdout の JSON の 7 キーは変えない
+- 位置ログと写しは一時ファイルに書き、変換が成功してから置く。WAV の確定に失敗したら元に戻す。既存のファイルは `--overwrite` がなければ拒否する。入力、軌跡、出力、ログ、写しが同じファイルを指す指定は拒否する
+- ログの `gain` は距離ゲインだけで、`--gain-db` を含まない
+- 変換の途中で process が強制終了された場合は、一時ファイルが残ることがある（出力の WAV と同じ）。3 つのファイルの置き換えは 1 つの不可分な操作ではない
+
 ### D8. エラーはフィールドと理由で返す
 軌跡の検証エラーは `keyframes[2].time_s` のような JSON パスと理由（`not_strictly_increasing`、`out_of_range`、`not_finite` など）を持つ。並べ替えや clamp はしない。CLI は E-01 の分類に合わせて終了コード 2 を返す。
 
@@ -91,8 +100,5 @@ block ごとに `block_index`、`start_frame`、`time_s`、`azimuth_deg`、`elev
 
 ## Open Questions
 
-- `--trajectory` と `--azimuth/--elevation/--distance` を同時に指定したときの扱い（エラーにするか、軌跡を優先するか）。#9 に記述がない
-- 位置ログの既定の出力先と、`--position-log` を省いたときにログを書くか。#9 は「残す」とだけ定める
-- 再現用の軌跡をログと一緒にコピーするか、実行レポートに SHA-256 を書くだけにするか
 - 軌跡 JSON のファイルサイズやキー数の上限
 - 聴感テストの評価票の形式（Markdown の表か CSV か）と、結果を置く場所

@@ -19,9 +19,8 @@ audio-core.workspace = true
 audio-io.workspace = true
 serde_json.workspace = true
 spatial-dsp.workspace = true
-
-[dev-dependencies]
-tempfile = "3.27.0"
+tempfile.workspace = true
+trajectory.workspace = true
 
 [lints]
 workspace = true

@@ -45,10 +45,39 @@ cargo run -p voice-compass-cli --bin vc-render -- \
 | `--azimuth <deg>` | 方位角。正面 0、右 +90、左 -90 | 0 |
 | `--elevation <deg>` | 仰角。-90〜90 | 0 |
 | `--distance <m>` | 距離（m）。0.1〜10。範囲外は拒否。左右の振幅に `min(1, 1/distance)` を掛ける（近接 HRTF ではない） | 1 |
+| `--trajectory <json>` | 軌跡に従って位置を変える（下の節）。`--azimuth`、`--elevation`、`--distance` と同時に指定するとエラー | 使わない |
+| `--position-log <path>` | block ごとの位置ログの出力先。`--trajectory` のときだけ指定できる | 出力の拡張子を `positions.jsonl` にしたパス |
 | `--gain-db <db>` | 出力ゲイン。-60〜0 | -6 |
 | `--tail preserve\|trim` | `preserve` は残響を足し、`trim` は入力と同じ長さにする | `preserve` |
 | `--overwrite` | 既存の出力を置き換える | 拒否する |
 | `--allow-test-engine` | HRTF のないビルドで代替を使う | 使わない |
+
+## 軌跡付きの変換
+
+```sh
+cargo run -p voice-compass-cli --features steam-audio --bin vc-render -- \
+  render --input in.wav --output out/pass.wav --trajectory pass.json
+```
+
+`pass.json` は schema v1 の JSON です。`time_s` は入力の先頭からの秒で、0 から厳密昇順にします。
+最後のキーの `time_s` は入力の長さ以下でなければなりません。
+
+```json
+{"schema_version":1,"keyframes":[
+  {"time_s":0,"azimuth_deg":-90,"elevation_deg":0,"distance_m":1},
+  {"time_s":4,"azimuth_deg":90,"elevation_deg":0,"distance_m":1}
+]}
+```
+
+- 方位は最短の向きで補間します（差が 180° のときは正方向）。仰角と距離は線形です。最後のキー以降は保持します。
+  1 周させるには 0、90、180、270、360° のように 180° 未満の区間に分けます。
+- 位置は block（1024 frames、約 21ms）の先頭の入力フレーム番号 / 48000 秒で評価し、block 全体に使います。
+- 未知の field、順不同、重複、範囲外は、JSON の中の位置と理由を stderr に書いて終了コード 2 にします。
+- 出力の WAV のほかに、次の 2 つを書きます。どちらも、あれば `--overwrite` がない限り拒否します。
+  失敗した場合は作らず、置き換える前の内容も残します。
+  - 位置ログ（`out/pass.positions.jsonl`）: block ごとに 1 行。`block_index`、`start_frame`、`time_s`、
+    `azimuth_deg`、`elevation_deg`、`distance_m`、`gain`（距離ゲイン。`--gain-db` は含まない）
+  - 軌跡の写し（`out/pass.trajectory.json`）: 読み込んだ内容そのまま。同じ入力と引数で再現できます。
 
 ## 入力と出力
 

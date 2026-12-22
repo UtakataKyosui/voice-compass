@@ -211,6 +211,7 @@ ael.Component("render_cli") {
     uses = [
         ael.Use(ref.component("dsp_core")) { purpose = "AudioProcessor を block 単位で呼んで空間化し、Params と PlanarBuffer を使う。" }
         ael.Use(ref.component("audio_io")) { purpose = "WAV を読み、一時ファイル経由で書く。" }
+        ael.Use(ref.component("trajectory")) { purpose = "軌跡 JSON を読み、block 先頭の位置を評価する。" }
     ]
     preserves = [ref.invariant("no_silent_hrtf_substitute")]
     forbids = [ael.Forbid(ref.component("desktop_shell")) {
@@ -224,6 +225,17 @@ impl.Bind(ref.component("render_cli")) {
 
 impl.Bind(ref.component("render_cli").operation("render")) {
     code = [impl.file("crates/voice-compass-cli/src/job.rs")]
+    verified_by = [
+        impl.symbol("a_four_second_pass_moves_from_left_to_right", "crates/voice-compass-cli/tests/trajectory.rs")
+        impl.symbol("the_log_has_one_line_per_block_with_the_applied_values", "crates/voice-compass-cli/tests/trajectory.rs")
+        impl.symbol("a_full_scale_signal_stays_finite_and_below_the_ceiling", "crates/voice-compass-cli/tests/trajectory.rs")
+        impl.symbol("silence_stays_exactly_silent_while_moving", "crates/voice-compass-cli/tests/trajectory.rs")
+        impl.symbol("the_same_input_and_trajectory_give_the_same_output_and_log", "crates/voice-compass-cli/tests/trajectory.rs")
+        impl.symbol("invalid_trajectories_exit_2_without_creating_files", "crates/voice-compass-cli/tests/trajectory.rs")
+        impl.symbol("argument_conflicts_and_missing_files_have_the_specified_exit_codes", "crates/voice-compass-cli/tests/trajectory.rs")
+        impl.symbol("existing_files_are_not_replaced_without_overwrite", "crates/voice-compass-cli/tests/trajectory.rs")
+        impl.symbol("a_failure_during_conversion_leaves_every_file_as_it_was", "crates/voice-compass-cli/tests/trajectory.rs")
+    ]
 }
 
 ael.Invariant("no_silent_hrtf_substitute") {
@@ -249,13 +261,15 @@ ael.Operation(ref.component("render_cli"), "render") {
         "入力と出力は別のパス。出力が既にあるときは --overwrite が指定されている。"
         "--gain-db は -60〜0。"
         "--trajectory を指定するときは、軌跡 JSON が schema v1 の検証を通り、全キーの time_s が入力長以下（e02-spatial-trajectory、Issue #9）。"
+        "--trajectory は --azimuth/--elevation/--distance と同時に指定しない。--position-log は --trajectory のときだけ指定する。"
     ]
     post = [
         "出力は 48,000Hz、2ch、L/R interleaved、IEEE float32。"
         "全サンプルの絶対値は 0.891251 以下で、制限した数を limited_samples に報告する。"
         "preserve では output_frames = input_frames + tail_frames、trim では output_frames = input_frames。"
         "stdout に input_frames/output_frames/tail_frames/peak/limited_samples/engine/version の JSON を書き、終了コード 0。"
-        "--trajectory のとき、各 block の位置は block 先頭の入力フレーム番号 / 48000 秒で評価した値で、block ごとの位置を JSON Lines のログに残す（Issue #9）。"
+        "--trajectory のとき、各 block の位置は block 先頭の入力フレーム番号 / 48000 秒で評価した値で、block ごとの位置を JSON Lines のログに残し、読み込んだ軌跡の写しも書く（Issue #9）。"
+        "位置ログと軌跡の写しは、--overwrite がなければ既存のファイルを置き換えない。失敗した場合は作らず、変えない。"
     ]
     errors = {
         "exit_2_invalid_input" = "引数と入力仕様の誤り（対応外形式、破損 header、NaN/Inf/範囲外、空入力、既存出力、同一パス、不正な軌跡と終端を越えるキー）。終了コード 2 で、既存の出力ファイルは変わらない。"
