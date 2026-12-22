@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+// 画面のテストだけ DOM を使う。.github/scripts のテストは Node のまま動かす。
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vite-plus/test";
