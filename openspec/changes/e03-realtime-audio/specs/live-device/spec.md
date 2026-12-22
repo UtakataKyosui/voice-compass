@@ -33,12 +33,30 @@
 - **WHEN** 1ch のデバイスで ch2 を指定する
 - **THEN** 開始前に理由付きのエラーを返す
 
+### Requirement: 入力レベルの観測と空の入力
+システムは選んだチャネルの入力レベル（sample peak、実効値、受け取った frames）を callback の外から観測できるようにしなければならない（SHALL）。空の callback や、チャネル数に満たないバッファで失敗してはならない（MUST NOT）。
+
+#### Scenario: 空の入力
+- **WHEN** 長さ 0 のバッファが届く
+- **THEN** 処理は続き、受け取った frames は増えない
+
+### Requirement: stream の異常の通知
+システムは実行中の stream の異常（切断、構成の変更、権限拒否、xrun など）を、種類を区別して呼び出し側に伝えなければならない（SHALL）。
+
+#### Scenario: 切断の通知
+- **WHEN** 実行中の stream の backend が切断を報告する
+- **THEN** 呼び出し側は切断の種類を読み取れる
+
 ### Requirement: sample 型の変換
 システムは f32、i16、u16 のデバイス sample を `[-1, 1]` の f32 に変換しなければならない（SHALL）。それ以外の sample 型のデバイスは開始前に拒否しなければならない（SHALL）。出力は 2ch でなければならない（SHALL）。
 
 #### Scenario: i16 の入力
 - **WHEN** i16 の入力デバイスで i16 の最大値を受け取る
 - **THEN** DSP に渡る値は 1 以下の有限値になる
+
+#### Scenario: 範囲外や非有限の f32 入力
+- **WHEN** f32 の入力デバイスが 1 を超える値や NaN を返す
+- **THEN** 超過は `[-1, 1]` に丸め、NaN は 0 にして DSP に渡す
 
 #### Scenario: 対応外の型
 - **WHEN** i32 だけに対応する入力デバイスで開始する

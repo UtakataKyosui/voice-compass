@@ -4,18 +4,21 @@
 //! [`fake::FakeBackend`] を使う。Tauri には依存しない。
 
 pub mod backend;
+pub mod convert;
 pub mod cpal_backend;
 pub mod device;
 pub mod error;
 pub mod fake;
+pub mod input;
 
-pub use backend::AudioBackend;
+pub use backend::{AudioBackend, InputSamples, StreamErrorKind, StreamErrors, StreamHandle};
 pub use cpal_backend::CpalBackend;
 pub use device::{
     ConfigRange, DeviceInfo, Direction, DirectionInfo, InputChannel, SampleKind, SampleType,
     StreamSpec,
 };
 pub use error::LiveError;
+pub use input::{DiscardSink, InputLevel, InputStream, LevelMeter, MonoSink, open_input};
 
 /// 内部と入出力デバイスのサンプルレート（Hz）。他のレートへの変換はしない。
 pub const SAMPLE_RATE_HZ: u32 = 48_000;
