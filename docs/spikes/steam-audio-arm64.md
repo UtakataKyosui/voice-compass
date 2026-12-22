@@ -186,17 +186,40 @@ SDK 本体:
 
 | 項目 | 状態 |
 |---|---|
-| v4.6.0 のリリースノート（Apple Silicon 関連の記述） | 未確認。GitHub のリリースページが 403 で取得できなかった。Issue は、v4.6.0 の release に Wwise 統合の Apple Silicon 記載があると述べているが、本調査では確認していない |
-| v4.8.1 のリリースノート | 未確認（同上） |
+| v4.6.0 のリリースノート（Apple Silicon 関連の記述） | 確認済み（4.1） |
+| v4.8.1 のリリースノート | 確認済み（4.1） |
 | asset の全一覧 | 未確認 |
 | 公式 checksum の有無 | 未確認。2.1 の SHA-256 は自分で計算した値 |
 | dylib のコード署名の中身（ad-hoc か Developer ID か）と notarization | 未確認。Linux 上では判定できない |
-| arm64 slice での Embree と IPP の有無と動作 | 未確認。`strings` はファイル全体を見るだけで slice を区別できない |
+| arm64 slice での Embree と IPP の有無と動作 | 有無は symbol 名で確認（4.2）。実機での動作は未確認 |
 | `dlopen` の成否（Gatekeeper、`@rpath`、Accelerate のリンクを含む） | 未検証 |
 | `iplContextCreate`、`iplHRTFCreate`、`iplBinauralEffectCreate` の成功 | 未検証 |
 | 無音入力、インパルス入力、tail、解放の挙動 | 未検証 |
 | `TRADEMARK_RIGHTS.md` の中身 | 未確認 |
 | source build（arm64）の成否 | 未検証。公式 dylib が arm64 を含むため、現時点では必要としていない |
+
+### 4.1 公式ページの記述（2026-12-22 取得）
+
+取得にはページの内容を要約して返す取得ツールを使った。下の引用は短い抜粋で、ページ全文は保存していない。判定に使う前にページ本体を確認する。
+
+| ページ | 記述 |
+|---|---|
+| [v4.6.0 のリリースノート](https://github.com/ValveSoftware/steam-audio/releases/tag/v4.6.0) | Wwise plugin の対応 platform に「macOS (Intel, Apple Silicon)」がある。SDK に「Fix build with IPP disabled on macOS.」がある |
+| [v4.8.1 のリリースノート](https://github.com/ValveSoftware/steam-audio/releases/tag/v4.8.1) | macOS、Apple Silicon、arm64 への言及はない |
+| [C API の Getting Started](https://valvesoftware.github.io/steam-audio/doc/capi/getting-started.html)（公開中の版） | macOS は「macOS 10.7 or later (64-bit Intel)」で、Apple Silicon の記載はない |
+
+v4.6.0 の Apple Silicon の記述は Wwise plugin についてのもので、C API の配布物の保証としては扱わない。C API の文書が挙げる macOS は Intel だけなので、公式の保証は確認できていない。
+
+### 4.2 arm64 slice の IPP と Embree（Linux での静的検査）
+
+`llvm-nm --arch=<slice> lib/osx/libphonon.dylib` で symbol 名を数えた。
+
+| slice | ` _ipps` で始まる symbol | ` _rtc` + 大文字で始まる symbol（Embree の API） |
+|---|---|---|
+| arm64 | 0 | 0 |
+| x86_64 | 26 | 148 |
+
+arm64 slice には、IPP と Embree の実体が名前の上では見当たらない（`iplEmbreeDeviceCreate` などの C API の wrapper はある）。symbol 名だけの確認で、動作は確かめていない。本アプリが使う binaural effect は Embree を使わない。
 
 ## 5. 現時点の評価
 
@@ -207,7 +230,26 @@ SDK 本体:
 
 ## 6. 実機 smoke の手順（macOS arm64 実機で実行する）
 
-Rust コードの PoC は #19 の範囲であり、この PR には含めない。ここでは、判定に必要な実測の手順だけを示す。smoke 用の C プログラムは、実機側で用意して結果を記録する（既存の Tauri 実装に SDK 依存を入れない）。
+6.1〜6.4 の手順は、`crates/steam-audio-sys/smoke/run-smoke.sh`（C の smoke は同じ場所の `smoke.c`）でそのまま実行できる。
+
+```sh
+# SDK の取得と zip の hash の照合
+.github/scripts/fetch-sdk-asset.sh \
+  https://github.com/ValveSoftware/steam-audio/releases/download/v4.8.1/steamaudio_4.8.1.zip \
+  4a0aa5ec1176f38f0b0993a37c2259d9e86f27e22d5e24f83ec4c3cb9a1d5449 /path/to/steamaudio.zip
+unzip -q /path/to/steamaudio.zip -d /path/to/sdk
+# smoke だけ（出力先は空か未作成のディレクトリ）
+crates/steam-audio-sys/smoke/run-smoke.sh /path/to/sdk/steamaudio /path/to/logs /path/to/steamaudio.zip
+# smoke、`cargo test -p spatial-dsp --features steam-audio`、dsp_bench をまとめて実行
+.github/scripts/sdk-integration.sh /path/to/sdk/steamaudio /path/to/logs /path/to/steamaudio.zip
+```
+
+- 対応は macOS arm64 と Linux x86_64。それ以外（Rosetta の `x86_64` を含む macOS）は失敗にする。
+- ログは `environment.txt`（OS、CPU、commit、SDK の版と hash、toolchain）、`slices.txt`（macOS は `lipo -info`、`otool -L`、`codesign -dv`、`spctl --assess`、quarantine 属性、IPP と Embree の symbol 数）、`smoke.stdout`、`smoke.stderr`、`verdict.txt` に分かれる。
+- `verdict.txt` は機械検査の合否だけで、Go / No-Go ではない。
+- Linux x86_64（仮想環境、4.8.1）では、この script が PASS することを確かめた。これは macOS arm64 の結果ではない。
+
+以下は、script が実行する内容の説明。
 
 ### 6.1 環境の記録
 
@@ -251,7 +293,7 @@ codesign -dv --verbose=4 "$LIB"                             # 署名の種別を
 
 ### 6.4 smoke の内容
 
-arm64 でビルドした C プログラムで、次を順に実行する。
+`smoke.c` を arm64 でビルドし、次を順に実行する。`iplEmbreeDeviceCreate` の戻り値も参考情報として記録する（本アプリは Embree を使わないので判定に使わない）。
 
 1. `iplContextCreate`（`STEAMAUDIO_VERSION` を渡す）。
 2. `iplHRTFCreate` で内蔵 HRTF を作る。サンプルレート 48000、frameSize 1024。
@@ -296,6 +338,22 @@ file smoke              # 期待: Mach-O 64-bit executable arm64
 | No-Go | native の生成ができない、処理が失敗する、配布が成立しない |
 
 2 開発日で Go に達しなければ、#20 の代替 PoC に進める。公式 dylib が使えない場合は、同 tag の source build を 1 ルート検証する（2.5）。
+
+### 6.7 CI の結果を書き込む場所
+
+`.github/workflows/ci.yml` の `sdk-integration` job が、GitHub Actions の `macos-15`（arm64）と `ubuntu-latest`（x86_64）で `sdk-integration.sh` を実行する。ログは artifact `sdk-integration-<OS>-<arch>`（保持 30 日）と step summary に残る。artifact は消えるので、判定に使う値は下の表に転記する。
+
+runner は仮想環境で、基準実機ではない。runner で通っても、基準実機のベンチ（`docs/benchmarks/hrtf-dsp-benchmark.md`）と、ヘッドホンでの主観評価（`docs/spikes/hrtf-poc.md`）は残る。
+
+| 項目 | 値（macOS arm64 runner） |
+|---|---|
+| 実行日、run の URL、commit | 未実測 |
+| OS、CPU | 未実測 |
+| zip と dylib の SHA-256 の照合 | 未実測 |
+| smoke（初期化、無音、インパルス、tail、解放） | 未実測 |
+| `cargo test -p spatial-dsp --features steam-audio` | 未実測 |
+| `lipo -info`、`otool -L`、`codesign -dv`、`spctl --assess` | 未実測 |
+| IPP と Embree の symbol 数、`iplEmbreeDeviceCreate` | 未実測 |
 
 ## 7. Issue のチェックリストとの対応
 

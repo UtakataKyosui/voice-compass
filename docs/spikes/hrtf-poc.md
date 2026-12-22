@@ -148,7 +148,7 @@ SDK の `iplBinauralEffectGetTail` は、最後に処理した block の末尾 `
 ## 6. アーキテクチャ差、リンク、CI、配布
 
 - SDK の配布物（`steamaudio_4.8.1.zip`）に Linux arm64 はない。macOS の `libphonon.dylib` は x86_64 と arm64 の universal binary（`lib/osx`）。この文書の実行は Linux x64 のみ。macOS arm64 は未検証。
-- CI（`.github/workflows/ci.yml`）の `rust` ジョブは SDK を持たず、feature `steam-audio` はオフ。したがって CI は、SDK なしの契約テスト（mock と `coords`）と、`steam-audio-sys` の宣言（構造体のサイズ）だけを検査する。**mock だけが通った CI は HRTF の合格ではない。** macOS arm64 の SDK 統合ジョブは、この PR では追加していない（`.github/workflows/` を変えると、全ジョブの実行範囲が変わるため、別に切り出す）。追加する場合は、固定版の SDK の取得、SHA-256 の検証、`NATIVE_SDK_VERSION` の更新、`DYLD_LIBRARY_PATH` の設定が要る。
+- CI（`.github/workflows/ci.yml`）の `rust` ジョブは SDK を持たず、feature `steam-audio` はオフで、SDK なしの契約テスト（mock と `coords`）と `steam-audio-sys` の宣言だけを検査する。**mock だけが通った CI は HRTF の合格ではない。** 本物の SDK は `sdk-integration` ジョブが扱う（macOS arm64 と Linux x64、手順は `docs/spikes/steam-audio-arm64.md` の 6 章）。runner は仮想環境で基準実機ではない。
 - ライセンスと配布条件（SDK は Apache License 2.0、IPP と Embree などの third-party の条件、コード署名、notarization、Tauri への同梱）は、#20 と #18 の記録の範囲で、この PR では確認していない。
 
 ## 7. 未検証と未解決のリスク
@@ -161,4 +161,14 @@ SDK の `iplBinauralEffectGetTail` は、最後に処理した block の末尾 `
 6. CPU 時間とメモリ（#22）。
 7. `GetTail` の切り捨て（5.3 節）は 4.8.1 の観察。上流への報告はしていない。
 8. live の block 長（256）での動作は契約テストで確認したが、遅延、underrun、実機の入出力は未検証。
-9. 実エンジンの CI ジョブ（6 節）。
+9. 実エンジンの CI ジョブは追加した（6 節）。macOS arm64 の結果は未実測（8 節）。
+
+## 8. macOS arm64 の結果（未実測）
+
+`sdk-integration` ジョブ、または基準実機で `.github/scripts/sdk-integration.sh` を実行した結果を、実行した環境を分けて追記する。`test.stdout` の `test result` 行と `METRIC` 行を写す。
+
+| 項目 | macOS arm64 runner（仮想環境） | 基準実機 |
+|---|---|---|
+| 実行日、commit、環境 | 未実測 | 未実測 |
+| `cargo test -p spatial-dsp --features steam-audio` | 未実測 | 未実測 |
+| 広帯域音の左右の主観評価（ヘッドホン） | 対象外（runner では聴けない） | 未実測 |
