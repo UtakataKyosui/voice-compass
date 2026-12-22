@@ -301,22 +301,53 @@ ael.Component("trajectory") {
 ael.Operation(ref.component("trajectory"), "parse") {
     title = "軌跡 JSON の読み込み"
     statement = "軌跡 JSON schema v1 を読み、検証を通ったキーフレーム列を返す（e02-spatial-trajectory の trajectory、Issue #9）。"
-    pre = ["入力は UTF-8 の JSON。入力ファイルの長さ（入力フレーム数）が分かっている。"]
+    pre = ["入力は UTF-8 の JSON。"]
     post = [
         "キーは 1 つ以上、先頭の time_s は 0、時刻は有限かつ厳密昇順。"
         "各キーの方位角・仰角・距離は Params::validate を通る（仰角 [-90, 90]、距離 [0.1, 10] m）。"
-        "全キーの time_s は入力フレーム数 / 48000 以下。"
         "キーの順序は入力のまま。並べ替えも clamp もしない。"
+        "schema v1 にない field と重複 field は受け付けない。"
     ]
     errors = {
+        "invalid_json" = "JSON として読めない。位置 $ と行・列を返す。"
+        "schema_violation" = "型の違い、必須 field の欠落、未知の field、重複 field。JSON の中の位置と理由を返す。"
         "unsupported_schema_version" = "schema_version が 1 でない。フィールド schema_version と理由を返す。"
         "empty_keyframes" = "keyframes が空。"
         "first_time_not_zero" = "先頭キーの time_s が 0 でない。keyframes[0].time_s と理由を返す。"
         "not_strictly_increasing" = "負の時刻、重複、順不同。最初に崩れたキーの JSON パスと理由を返す。"
         "not_finite" = "時刻または位置に NaN/Inf がある。"
         "out_of_range" = "仰角または距離が範囲外。"
-        "beyond_end_of_input" = "入力の終端より後の time_s を持つキーがある。"
     }
+}
+
+ael.Operation(ref.component("trajectory"), "ensure_within") {
+    title = "入力の終端の検査"
+    statement = "軌跡の全キーの時刻が入力の終端以下であることを検査する（e02-spatial-trajectory の trajectory、Issue #9）。"
+    pre = ["軌跡は parse を通っている。入力ファイルの長さ（入力フレーム数）が分かっている。"]
+    post = ["成功したとき、全キーの time_s は入力フレーム数 / 48000 以下。"]
+    errors = {
+        "beyond_end_of_input" = "入力の終端より後の time_s を持つキーがある。最初のそのキーの time_s を返す。"
+    }
+}
+
+impl.Bind(ref.component("trajectory")) {
+    owns = [impl.glob("crates/trajectory/**")]
+}
+
+impl.Bind(ref.component("trajectory").operation("parse")) {
+    code = [impl.symbol("Trajectory::parse", "crates/trajectory/src/lib.rs")]
+    verified_by = [
+        impl.symbol("the_example_of_the_epic_is_read", "crates/trajectory/tests/parse.rs")
+        impl.symbol("invalid_times_are_rejected_with_the_field", "crates/trajectory/tests/parse.rs")
+        impl.symbol("invalid_positions_are_rejected_with_the_field", "crates/trajectory/tests/parse.rs")
+        impl.symbol("schema_violations_are_rejected_with_the_field", "crates/trajectory/tests/parse.rs")
+        impl.symbol("the_order_of_keys_is_never_changed", "crates/trajectory/tests/parse.rs")
+    ]
+}
+
+impl.Bind(ref.component("trajectory").operation("ensure_within")) {
+    code = [impl.symbol("Trajectory::ensure_within", "crates/trajectory/src/lib.rs")]
+    verified_by = [impl.symbol("keys_after_the_end_of_the_input_are_rejected", "crates/trajectory/tests/parse.rs")]
 }
 
 ael.Operation(ref.component("trajectory"), "position_at") {

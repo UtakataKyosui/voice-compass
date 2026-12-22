@@ -14,6 +14,7 @@ voice-compass/
 │   ├── live-audio/     # cpal を使うリアルタイム音声経路（Linux では libasound2-dev が要る）
 │   ├── spatial-dsp/    # 空間化 DSP
 │   ├── steam-audio-sys/ # Steam Audio の FFI
+│   ├── trajectory/     # 音源の軌跡 JSON の検証と補間
 │   └── voice-compass-cli/ # vc-render（オフライン変換の CLI）
 ├── src-tauri/          # Tauri アプリ（package: voice-compass、lib: voice_compass_lib）
 ├── src/                # React フロントエンド
@@ -33,6 +34,7 @@ voice-compass/
 | `audio-io` | hound による WAV の読み書き | 音声処理の crate には依存しない |
 | `spatial-dsp` | 空間化 DSP | `audio-core`、`steam-audio-sys`（feature） |
 | `steam-audio-sys` | SDK のバインディング | なし |
+| `trajectory` | 軌跡 JSON schema v1 の読み込み、検証、補間 | `audio-core`、serde、serde_json |
 | `voice-compass-cli` | `vc-render` の引数、レポート、変換ループ | `audio-core`、`audio-io`、`spatial-dsp` |
 | `voice-compass`（`src-tauri`） | Tauri アプリ、UI との橋渡し | 上記すべて |
 
