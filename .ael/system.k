@@ -712,6 +712,8 @@ impl.Bind(ref.component("dsp_core").operation("process_chain")) {
         impl.symbol("Chain::process", "crates/effects/src/chain.rs")
         impl.symbol("Chain::flush", "crates/effects/src/chain.rs")
         impl.symbol("Chain::set_eq", "crates/effects/src/chain.rs")
+        impl.symbol("Chain::set_input_gain", "crates/effects/src/chain.rs")
+        impl.symbol("Chain::set_master_gain", "crates/effects/src/chain.rs")
         impl.symbol("EqSettings::new", "crates/effects/src/eq.rs")
     ]
     verified_by = [
@@ -722,6 +724,9 @@ impl.Bind(ref.component("dsp_core").operation("process_chain")) {
         impl.symbol("block_size_does_not_change_the_output", "crates/effects/src/chain/tests.rs")
         impl.symbol("non_finite_stage_output_mutes_and_faults", "crates/effects/src/chain/tests.rs")
         impl.symbol("lookahead_is_compensated_in_offline_rendering", "crates/voice-compass-cli/tests/chain.rs")
+        impl.symbol("eq_switch_crossfades_without_clicks", "crates/effects/src/chain/tests.rs")
+        impl.symbol("gain_switch_ramps_without_clicks", "crates/effects/src/chain/tests.rs")
+        impl.symbol("a_change_during_the_crossfade_is_applied_after_it", "crates/effects/src/chain/tests.rs")
         impl.symbol("maximum_eq_stays_finite_and_below_the_ceiling", "crates/effects/src/chain/tests.rs")
         impl.symbol("rejected_eq_keeps_the_previous_setting", "crates/effects/src/chain/tests.rs")
         impl.symbol("non_finite_and_unstable_coefficients_are_rejected", "crates/effects/src/eq/tests.rs")

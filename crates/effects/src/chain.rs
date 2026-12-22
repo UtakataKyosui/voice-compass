@@ -18,8 +18,8 @@ use audio_core::{
     limit_sample_peak,
 };
 
-use crate::eq::{EQ_TAIL_FRAMES, EqSettings, Shelves};
-use crate::gain::GainDb;
+use crate::eq::{EQ_TAIL_FRAMES, EqSettings, EqStage};
+use crate::gain::{GainDb, Ramp};
 use crate::limiter::{LOOKAHEAD_FRAMES, Limiter};
 
 /// 内部のサンプルレート（Hz）。
@@ -67,7 +67,9 @@ pub struct Chain {
     /// HRTF に渡す mono。`prepare` で確保する。
     mono: Vec<f32>,
     /// `prepare` で作る。
-    eq: Option<Shelves>,
+    eq: Option<EqStage>,
+    input_gain: Ramp,
+    master_gain: Ramp,
     limiter: Limiter,
     /// `reset` の後に `process` が成功したか。状態は flush で `Flushed` に変わるので別に持つ。
     has_input: bool,
@@ -103,6 +105,8 @@ impl Chain {
             block_frames: 0,
             mono: Vec::new(),
             eq: None,
+            input_gain: Ramp::steady(settings.input_gain.linear()),
+            master_gain: Ramp::steady(settings.master_gain.linear()),
             limiter: Limiter::new(),
             has_input: false,
             eq_tail_frames: 0,
@@ -118,13 +122,16 @@ impl Chain {
         }
     }
 
-    /// EQ を替える。`process` の呼び出しの間（block 境界）で呼ぶ。確保しない。
+    /// EQ を替える。旧/新フィルタを 20ms で混ぜ替える。移行中の変更は、移行が終わってから
+    /// 最後のものへ移る。
+    ///
+    /// 設定の変更（`set_*`）は `process` の呼び出しの間（block 境界）で呼ぶ。確保しない。
     ///
     /// # Errors
     /// 係数が非有限か不安定になる場合は `InvalidParameter`。そのとき旧設定を保つ。
     pub fn set_eq(&mut self, eq: EqSettings) -> Result<(), AudioError> {
-        if let Some(current) = self.eq {
-            self.eq = Some(current.retuned(eq)?);
+        if let Some(stage) = self.eq.as_mut() {
+            stage.set(eq)?;
         }
         self.settings.eq = eq;
         // flush を始めた後は、出力の長さを変えない。
@@ -134,11 +141,32 @@ impl Chain {
         Ok(())
     }
 
+    /// input gain を 20ms の ramp で替える。`prepare` 前は直ちに替える。
+    pub fn set_input_gain(&mut self, gain: GainDb) {
+        self.settings.input_gain = gain;
+        if self.state == State::Created {
+            self.input_gain = Ramp::steady(gain.linear());
+        } else {
+            self.input_gain.set_target(gain.linear());
+        }
+    }
+
+    /// master gain を 20ms の ramp で替える。`prepare` 前は直ちに替える。
+    pub fn set_master_gain(&mut self, gain: GainDb) {
+        self.settings.master_gain = gain;
+        if self.state == State::Created {
+            self.master_gain = Ramp::steady(gain.linear());
+        } else {
+            self.master_gain.set_target(gain.linear());
+        }
+    }
+
     /// HRTF より後の段。master gain、limiter、guard の順。
     fn post(&mut self, left: &mut [f32], right: &mut [f32]) -> Result<(), AudioError> {
-        let gain = self.settings.master_gain.linear() * HRTF_HEADROOM;
-        for sample in left.iter_mut().chain(right.iter_mut()) {
-            *sample *= gain;
+        for (l, r) in left.iter_mut().zip(right.iter_mut()) {
+            let gain = self.master_gain.step() * HRTF_HEADROOM;
+            *l *= gain;
+            *r *= gain;
         }
         // limiter の状態に非有限値を入れないよう、先に検査する。
         if let Some(index) = left
@@ -164,12 +192,11 @@ impl Chain {
         right: &mut [f32],
         params: &Params,
     ) -> Result<(), AudioError> {
-        let gain = self.settings.input_gain.linear();
         let Some(eq) = self.eq.as_mut() else {
             return Err(AudioError::new(ErrorCode::InvalidState));
         };
         for (out, &x) in self.mono.iter_mut().zip(mono) {
-            *out = eq.step(x * gain) / HRTF_HEADROOM;
+            *out = eq.step(x * self.input_gain.step()) / HRTF_HEADROOM;
         }
         self.hrtf.process(&self.mono, left, right, params)?;
         self.last_params = *params;
@@ -260,7 +287,7 @@ impl AudioProcessor for Chain {
         if block_frames == 0 {
             return Err(AudioError::new(ErrorCode::InvalidParameter));
         }
-        let eq = Shelves::new(self.settings.eq)?;
+        let eq = EqStage::new(self.settings.eq)?;
         self.hrtf.prepare(sample_rate, block_frames)?;
         self.eq = Some(eq);
         self.eq_tail_frames = eq_tail_frames(self.settings.eq);
@@ -342,8 +369,10 @@ impl AudioProcessor for Chain {
         }
         self.hrtf.reset()?;
         if let Some(eq) = self.eq.as_mut() {
-            eq.clear();
+            eq.reset();
         }
+        self.input_gain = Ramp::steady(self.settings.input_gain.linear());
+        self.master_gain = Ramp::steady(self.settings.master_gain.linear());
         self.limiter.reset();
         self.has_input = false;
         self.eq_tail_frames = eq_tail_frames(self.settings.eq);

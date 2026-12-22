@@ -47,11 +47,83 @@ impl Default for GainDb {
     }
 }
 
+/// パラメータ変更を移す長さ（frames）。48kHz で 20ms。
+pub const SMOOTHING_FRAMES: u16 = 960;
+
+/// 線形の倍率を [`SMOOTHING_FRAMES`] かけて目標まで直線で変える。確保しない。
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Ramp {
+    from: f32,
+    target: f32,
+    /// 目標までに出力した frames。[`SMOOTHING_FRAMES`] なら到達済み。
+    position: u16,
+}
+
+impl Ramp {
+    /// `value` で静止した状態。
+    pub(crate) const fn steady(value: f32) -> Self {
+        Self {
+            from: value,
+            target: value,
+            position: SMOOTHING_FRAMES,
+        }
+    }
+
+    fn current(&self) -> f32 {
+        if self.position >= SMOOTHING_FRAMES {
+            self.target
+        } else {
+            let t = f32::from(self.position) / f32::from(SMOOTHING_FRAMES);
+            self.from + (self.target - self.from) * t
+        }
+    }
+
+    /// 今の値から `target` へ移り始める。同じ目標なら何もしない。
+    pub(crate) fn set_target(&mut self, target: f32) {
+        if target.to_bits() != self.target.to_bits() {
+            self.from = self.current();
+            self.target = target;
+            self.position = 0;
+        }
+    }
+
+    /// 次の 1 frame の値。
+    pub(crate) fn step(&mut self) -> f32 {
+        if self.position < SMOOTHING_FRAMES {
+            self.position += 1;
+        }
+        self.current()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use audio_core::ErrorCode;
 
-    use super::GainDb;
+    use super::{GainDb, Ramp, SMOOTHING_FRAMES};
+
+    #[test]
+    fn ramp_reaches_the_target_after_960_frames_and_restarts_from_the_current_value() {
+        let mut ramp = Ramp::steady(0.0);
+        ramp.set_target(1.0);
+        let values: Vec<f32> = (0..SMOOTHING_FRAMES).map(|_| ramp.step()).collect();
+        assert!((values[479] - 0.5).abs() < 1e-6, "中間");
+        assert!(values[958] < 1.0, "959 frame 目はまだ届かない");
+        assert_eq!(
+            values[959].to_bits(),
+            1.0_f32.to_bits(),
+            "960 frame 目で到達"
+        );
+
+        ramp.set_target(0.0);
+        let half = (0..480).map(|_| ramp.step()).last().expect("480 個");
+        ramp.set_target(1.0);
+        let next = ramp.step();
+        assert!(
+            (next - half).abs() < 0.002,
+            "途中の変更で跳ばない: {half} {next}"
+        );
+    }
 
     #[test]
     fn gain_range_is_minus_60_to_0_db() {
