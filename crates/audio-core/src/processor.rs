@@ -111,13 +111,42 @@ impl Params {
         }
     }
 
+    /// `self` から `to` へ割合 `t`（0 で `self`、1 で `to`）だけ進んだ位置。
+    ///
+    /// 方位は最短の向きで、差がちょうど 180 deg のときは正方向（方位が増える向き）。結果の方位は
+    /// `[-180, 180)`。仰角と距離は線形で、両端の値の範囲から出ない。
+    /// 検査はしない（呼出し側が両端の `validate` を済ませ、`t` を `[0, 1]` にする）。
+    #[must_use]
+    pub fn interpolate(&self, to: &Self, t: f32) -> Self {
+        let from_azimuth = self.normalized_azimuth_deg();
+        let mut delta = wrap_deg(to.normalized_azimuth_deg() - from_azimuth);
+        // f32 の丸めで 180 deg の差が -180 の側に落ちても、正方向にする。
+        if delta <= -180.0 + HALF_TURN_TOLERANCE_DEG {
+            delta += 360.0;
+        }
+        let lerp = |a: f32, b: f32| (a + (b - a) * t).clamp(a.min(b), a.max(b));
+        Self {
+            azimuth_deg: wrap_deg(from_azimuth + delta * t),
+            elevation_deg: lerp(self.elevation_deg, to.elevation_deg),
+            distance_m: lerp(self.distance_m, to.distance_m),
+        }
+    }
+
     /// 方位角を `[-180, 180)` deg に正規化した値。finite でない入力は NaN を返す。
     #[must_use]
     pub fn normalized_azimuth_deg(&self) -> f32 {
-        // 先に剰余を取る。大きな値に 180 を足すと f32 の丸めで消えるため。
-        let r = self.azimuth_deg.rem_euclid(360.0);
-        if r >= 180.0 { r - 360.0 } else { r }
+        wrap_deg(self.azimuth_deg)
     }
+}
+
+/// 180 deg の差とみなす幅（deg）。360 付近の f32 の刻み（約 3e-5）より大きくする。
+const HALF_TURN_TOLERANCE_DEG: f32 = 1e-4;
+
+/// 角度（deg）を `[-180, 180)` にする。
+fn wrap_deg(deg: f32) -> f32 {
+    // 先に剰余を取る。大きな値に 180 を足すと f32 の丸めで消えるため。
+    let r = deg.rem_euclid(360.0);
+    if r >= 180.0 { r - 360.0 } else { r }
 }
 
 /// `flush` の完了状態。
@@ -237,6 +266,39 @@ mod tests {
                 Err(AudioError::new(ErrorCode::InvalidParameter)),
                 "{p:?} は拒否する"
             );
+        }
+    }
+
+    #[test]
+    fn interpolation_takes_the_shortest_way_and_the_positive_half_turn() {
+        // (始点, 終点, 中間の方位)
+        let cases = [
+            (170.0, -170.0, -180.0),
+            (-170.0, 170.0, -180.0),
+            (0.0, 180.0, 90.0),
+            (-90.0, 90.0, 0.0),
+            (90.0, -90.0, -180.0),
+            (0.1, 180.1, 90.1),
+            (0.0, 360.0, 0.0),
+            (10.0, 350.0, 0.0),
+        ];
+        for (from, to, middle) in cases {
+            let got = params(from, 0.0, 1.0)
+                .interpolate(&params(to, 0.0, 1.0), 0.5)
+                .azimuth_deg;
+            assert!(
+                (got - middle).abs() < 1e-3,
+                "{from} -> {to}: {got}（期待 {middle}）"
+            );
+        }
+    }
+
+    #[test]
+    fn interpolation_stays_valid_between_the_range_limits() {
+        let (from, to) = (params(0.0, -90.0, 0.1), params(0.0, 90.0, 10.0));
+        for step in 0..=1000_u16 {
+            let got = from.interpolate(&to, f32::from(step) / 1000.0);
+            assert!(got.validate().is_ok(), "{step}: {got:?}");
         }
     }
 

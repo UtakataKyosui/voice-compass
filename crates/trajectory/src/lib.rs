@@ -68,6 +68,28 @@ impl Trajectory {
         &self.keyframes
     }
 
+    /// 時刻 `time_s`（秒）の位置。方位は `[-180, 180)` deg。
+    ///
+    /// 隣り合うキーの間は `Params::interpolate` で補間し、最終キー以降は最後の位置を保持する。
+    /// 0 より前と NaN は先頭の位置にする。確保しない。
+    #[must_use]
+    pub fn position_at(&self, time_s: f64) -> Params {
+        // `new` がキー 1 つ以上を保証する。
+        let after = self.keyframes.partition_point(|key| key.time_s <= time_s);
+        let from = &self.keyframes[after.saturating_sub(1)];
+        let Some(to) = self.keyframes.get(after).filter(|_| after > 0) else {
+            return from.position.interpolate(&from.position, 0.0);
+        };
+        let t = (time_s - from.time_s) / (to.time_s - from.time_s);
+        from.position.interpolate(&to.position, narrow(t))
+    }
+
+    /// 先頭の入力 frame が `start_frame` の block の位置。時刻 `start_frame / 48000` で評価する。
+    #[must_use]
+    pub fn position_at_frame(&self, start_frame: u64) -> Params {
+        self.position_at(seconds_of_frame(start_frame))
+    }
+
     /// すべてのキーの時刻が、長さ `input_frames` の入力の終端以下かを検査する。
     /// 終端ちょうど（`input_frames / 48000` 秒）は受け付ける。
     ///
@@ -84,6 +106,17 @@ impl Trajectory {
             )),
         }
     }
+}
+
+/// `[0, 1]` の割合を f32 にする。
+fn narrow(t: f64) -> f32 {
+    #[expect(
+        clippy::as_conversions,
+        clippy::cast_possible_truncation,
+        reason = "f64 から f32 への TryFrom はない。[0, 1] の値で、丸めるだけである"
+    )]
+    let narrowed = t as f32;
+    narrowed
 }
 
 /// `previous` は直前のキーの時刻。先頭のキーでは `None`。
