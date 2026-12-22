@@ -10,8 +10,11 @@ pub mod device;
 pub mod error;
 pub mod fake;
 pub mod input;
+pub mod output;
 
-pub use backend::{AudioBackend, InputSamples, StreamErrorKind, StreamErrors, StreamHandle};
+pub use backend::{
+    AudioBackend, InputSamples, OutputSamples, StreamErrorKind, StreamErrors, StreamHandle,
+};
 pub use cpal_backend::CpalBackend;
 pub use device::{
     ConfigRange, DeviceInfo, Direction, DirectionInfo, InputChannel, SampleKind, SampleType,
@@ -19,6 +22,7 @@ pub use device::{
 };
 pub use error::LiveError;
 pub use input::{DiscardSink, InputLevel, InputStream, LevelMeter, MonoSink, open_input};
+pub use output::{OutputStream, StereoSource, TestSignal, open_output};
 
 /// 内部と入出力デバイスのサンプルレート（Hz）。他のレートへの変換はしない。
 pub const SAMPLE_RATE_HZ: u32 = 48_000;

@@ -33,9 +33,53 @@ impl DeviceSample for u16 {
     }
 }
 
+/// `[-1, 1]` の f32 から作れるデバイスの sample。
+pub trait SinkSample: Copy {
+    /// 無音の値。
+    const SILENCE: Self;
+
+    /// 範囲外は丸め、NaN は無音にする。
+    fn from_internal(value: f32) -> Self;
+}
+
+impl SinkSample for f32 {
+    const SILENCE: Self = 0.0;
+
+    fn from_internal(value: f32) -> Self {
+        value.to_internal()
+    }
+}
+
+/// `[-32767, 32767]` の整数値へ丸める。
+fn to_int16(value: f32) -> i16 {
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::as_conversions,
+        reason = "[-32767, 32767] に丸めた値なので切り捨ても符号の欠落も起きない"
+    )]
+    let scaled = (value.to_internal() * f32::from(i16::MAX)).round() as i16;
+    scaled
+}
+
+impl SinkSample for i16 {
+    const SILENCE: Self = 0;
+
+    fn from_internal(value: f32) -> Self {
+        to_int16(value)
+    }
+}
+
+impl SinkSample for u16 {
+    const SILENCE: Self = 32_768;
+
+    fn from_internal(value: f32) -> Self {
+        Self::SILENCE.wrapping_add_signed(to_int16(value))
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::DeviceSample;
+    use super::{DeviceSample, SinkSample};
 
     #[test]
     fn integer_extremes_stay_within_unit_range() {
@@ -54,5 +98,16 @@ mod tests {
         assert_eq!(f32::NEG_INFINITY.to_internal(), -1.0, "-Inf は下限");
         assert_eq!(1.5_f32.to_internal(), 1.0, "超過は丸める");
         assert_eq!(0.25_f32.to_internal(), 0.25, "範囲内はそのまま");
+    }
+
+    #[test]
+    fn output_conversion_rounds_and_saturates() {
+        assert_eq!(i16::from_internal(1.0), 32_767, "上限");
+        assert_eq!(i16::from_internal(2.0), 32_767, "超過は丸める");
+        assert_eq!(i16::from_internal(-2.0), -32_767, "下限側も丸める");
+        assert_eq!(i16::from_internal(f32::NAN), 0, "NaN は無音");
+        assert_eq!(u16::from_internal(0.0), 32_768, "u16 の無音");
+        assert_eq!(u16::from_internal(1.0), 65_535, "u16 の上限");
+        assert_eq!(u16::from_internal(-1.0), 1, "u16 の下限");
     }
 }

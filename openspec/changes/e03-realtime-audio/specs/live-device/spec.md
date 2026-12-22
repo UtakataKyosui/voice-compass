@@ -65,3 +65,18 @@
 #### Scenario: 2ch にできない出力
 - **WHEN** 48kHz の構成が 1ch と 8ch だけの出力デバイスで開始する
 - **THEN** stream を開かずに対応外チャネル数のエラーを返す
+
+### Requirement: 出力 stream の制御と試験信号
+システムは 2ch の出力 stream の開始と停止を呼び出し側から制御できるようにし、無音と試験信号を再生できるようにしなければならない（SHALL）。開いただけの stream は再生してはならない（MUST NOT）。試験信号の sample peak は ±0.891251 を超えてはならない（MUST NOT）。
+
+#### Scenario: 開始と停止
+- **WHEN** 出力 stream を開いて開始し、その後に停止する
+- **THEN** 開始の前と停止の後は出力の callback が呼ばれず、開始している間だけ信号が出る
+
+#### Scenario: 試験信号
+- **WHEN** 正弦波の試験信号を複数の callback にわたって再生する
+- **THEN** 左右に同じ値が出て、callback の境界で位相が途切れない
+
+#### Scenario: 出力 stream の異常
+- **WHEN** 再生中の stream の backend が異常を報告する
+- **THEN** 呼び出し側は異常の種類を読み取れる

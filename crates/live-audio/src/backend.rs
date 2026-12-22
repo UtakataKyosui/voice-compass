@@ -1,6 +1,7 @@
 //! 音声デバイスの抽象。実機は cpal、試験は fake を使う。
 //!
-//! callback には device の型のままの interleaved なバッファを渡し、変換は [`crate::input`] で行う。
+//! callback には device の型のままの interleaved なバッファを渡し、変換は [`crate::input`] と
+//! [`crate::output`] で行う。
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
@@ -17,6 +18,17 @@ pub enum InputSamples<'a> {
     I16(&'a [i16]),
     /// u16 のデバイス。
     U16(&'a [u16]),
+}
+
+/// 出力 callback が埋める interleaved なサンプル。
+#[derive(Debug)]
+pub enum OutputSamples<'a> {
+    /// f32 のデバイス。
+    F32(&'a mut [f32]),
+    /// i16 のデバイス。
+    I16(&'a mut [i16]),
+    /// u16 のデバイス。
+    U16(&'a mut [u16]),
 }
 
 /// stream の実行中に backend が報告する異常の種類。
@@ -102,6 +114,9 @@ pub(crate) fn error_callback(errors: &Arc<StreamErrors>) -> ErrorCallback {
 /// 入力の data callback。
 pub type InputCallback = Box<dyn FnMut(InputSamples<'_>) + Send>;
 
+/// 出力の data callback。
+pub type OutputCallback = Box<dyn FnMut(OutputSamples<'_>) + Send>;
+
 /// error callback。
 pub type ErrorCallback = Box<dyn FnMut(StreamErrorKind) + Send>;
 
@@ -142,6 +157,19 @@ pub trait AudioBackend {
         device_id: &str,
         spec: StreamSpec,
         data: InputCallback,
+        error: ErrorCallback,
+    ) -> Result<Box<dyn StreamHandle>, LiveError>;
+
+    /// 出力 stream を [`crate::SAMPLE_RATE_HZ`] で開く。
+    ///
+    /// # Errors
+    ///
+    /// デバイスがない、権限がない、構成が使えないとき。
+    fn open_output(
+        &self,
+        device_id: &str,
+        spec: StreamSpec,
+        data: OutputCallback,
         error: ErrorCallback,
     ) -> Result<Box<dyn StreamHandle>, LiveError>;
 }
