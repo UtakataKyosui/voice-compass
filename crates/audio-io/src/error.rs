@@ -10,6 +10,8 @@ pub enum WavErrorKind {
     Input,
     /// ファイルの読み書きの失敗と、出力の大きさの上限。
     Io,
+    /// 呼び出し側の誤り。変換処理の不具合を示す。
+    Internal,
 }
 
 /// WAV 入出力のエラー。
@@ -49,6 +51,19 @@ pub enum WavError {
         /// frame 番号（0 始まり）。
         frame: u64,
     },
+    /// 出力が入力と同じファイルを指している。
+    SamePath,
+    /// 出力先が既にあり、置き換えの指定がない。
+    OutputExists,
+    /// 出力が RIFF の大きさの上限を超える。
+    TooLarge {
+        /// 書こうとした frames。
+        frames: u64,
+        /// 書ける上限の frames。
+        max_frames: u64,
+    },
+    /// 左右のチャンネルの長さが違う。
+    LengthMismatch,
     /// OS の読み書きの失敗。
     Io(io::Error),
 }
@@ -67,8 +82,11 @@ impl WavError {
             | Self::Empty
             | Self::Truncated { .. }
             | Self::NonFiniteSample { .. }
-            | Self::SampleOutOfRange { .. } => WavErrorKind::Input,
-            Self::Io(_) => WavErrorKind::Io,
+            | Self::SampleOutOfRange { .. }
+            | Self::SamePath
+            | Self::OutputExists => WavErrorKind::Input,
+            Self::TooLarge { .. } | Self::Io(_) => WavErrorKind::Io,
+            Self::LengthMismatch => WavErrorKind::Internal,
         }
     }
 }
@@ -109,6 +127,15 @@ impl fmt::Display for WavError {
             Self::SampleOutOfRange { frame } => {
                 write!(f, "frame {frame} の sample の絶対値が 1 を超えています")
             }
+            Self::SamePath => f.write_str("入力と出力に同じファイルは指定できません"),
+            Self::OutputExists => {
+                f.write_str("出力先が既にあります。置き換える場合は上書きを指定してください")
+            }
+            Self::TooLarge { frames, max_frames } => write!(
+                f,
+                "出力（{frames} frames）が WAV の 4GiB の上限（{max_frames} frames）を超えます"
+            ),
+            Self::LengthMismatch => f.write_str("左右のチャンネルの長さが違います"),
             Self::Io(error) => write!(f, "ファイルの読み書きに失敗しました: {error}"),
         }
     }

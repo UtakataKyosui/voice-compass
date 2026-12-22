@@ -2,7 +2,7 @@
 
 - [x] 1.1 `crates/audio-io` を作り workspace に追加する（hound 依存）
 - [x] 1.2 WAV デコーダ: 48kHz/1ch/PCM16/float32 のストリーミング読み出しと、対応外形式・破損 header・NaN/Inf/範囲外・空入力のエラー（#42）
-- [ ] 1.3 WAV エンコーダ: 2ch float32 interleaved、一時ファイル → rename、`--overwrite`、同一パス拒否、RIFF 上限での中止（#43）
+- [x] 1.3 WAV エンコーダ: 2ch float32 interleaved、一時ファイル → rename、`--overwrite`、同一パス拒否、RIFF 上限での中止（#43）
 
 ## 2. レンダリング
 

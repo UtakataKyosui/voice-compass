@@ -78,7 +78,7 @@ float32 の入力に NaN、Inf、または絶対値が 1 を超える値が含�
 
 #### Scenario: 独立 reader での再読込
 - **WHEN** 変換した出力を hound 以外の独立した header 検査で読む
-- **THEN** sample rate 48000、2ch、format tag が IEEE float、frames が JSON の `output_frames` と一致する
+- **THEN** sample rate 48000、2ch、fmt の形式が IEEE float（`WAVE_FORMAT_EXTENSIBLE` の SubFormat が IEEE float）、frames が JSON の `output_frames` と一致する
 
 ### Requirement: RIFF 上限の扱い
 システムは出力が RIFF の 4GiB 上限に達する前に、理由を説明して中止しなければならない（SHALL）。
@@ -99,5 +99,13 @@ float32 の入力に NaN、Inf、または絶対値が 1 を超える値が含�
 - **THEN** 既存の出力ファイルは変わらず、一時ファイルは削除される
 
 #### Scenario: 同一パス
-- **WHEN** 入力と出力に同じパスを指定する
-- **THEN** 終了コード 2 を返し、入力ファイルは変わらない
+- **WHEN** 入力と出力に同じパス、または同じファイルを指す別のパス（`..` を含むパス、symlink、hard link）を指定する
+- **THEN** `--overwrite` があっても終了コード 2 を返し、入力ファイルは変わらない
+
+#### Scenario: 親ディレクトリがない
+- **WHEN** 出力先の親ディレクトリが存在しない
+- **THEN** 親ディレクトリを作って書き出す
+
+#### Scenario: 変換中に出力先が作られる
+- **WHEN** `--overwrite` を付けずに変換している間に、出力先にファイルが作られる
+- **THEN** そのファイルを置き換えず、終了コード 2 を返す

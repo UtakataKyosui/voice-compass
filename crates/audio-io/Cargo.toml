@@ -8,10 +8,10 @@ description = "48 kHz の WAV をストリーミングで読み書きする"
 
 [dependencies]
 hound = "3.5.1"
+tempfile = "3.27.0"
 
 [dev-dependencies]
 audio-core.workspace = true
-tempfile = "3.27.0"
 
 [lints]
 workspace = true
