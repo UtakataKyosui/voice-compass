@@ -33,6 +33,16 @@ DSP worker → bounded SPSC（2 秒 = 96,000 stereo frames）→ writer thread�
 ### D5. 60 分分割
 RIFF の容量制約のため 60 分（172,800,000 frames）ごとに分割する。1 本目は指定名のまま、2 本目から `name_002.wav` … とする（利用者の回答「name_001.wav 形式」：分割がなければ指定名だけ）。書込前に header の容量上限を確かめる。48kHz float32 stereo で約 1.38GB/時。
 
+#### D3〜D5 の実装時の判断（要レビュー）
+- `push` は block 全体を積むか、何も積まない。入りきらない分だけを捨てる案は、保存した末尾がどこで切れたか分からないので採らない。overrun の後は queue が空いても再開しない。
+- producer は writer を起こさず、writer が 5ms ごとに queue を読む。起こす案は RT 側で system call になるので採らない。
+- 書込中の WAV は audio_io の `StreamingWavWriter` で、書けた frame だけを数え、確定のときに切り詰めて header を書く。一時ファイルを失敗時に消す `WavWriter` を使う案は、`.partial.wav` を残せないので採らない。
+- 開始時に、出力先、`.part.wav`、`.partial.wav`、`<name>_NNN` の 3 種のどれかがあれば拒否する。分割先を分割の時点で調べる案は、録音の 1 時間後に失敗するので採らない。前の録音が残した `.part.wav` や `.partial.wav` を上書きや別名で避ける案は、利用者の録音を失う恐れがあるので採らない。
+- 録音中に出力先ができた場合は置き換えず、`.partial.wav` にして `output_exists` を返す。
+- 拡張子が `.wav` でない出力先は拒否する。拡張子を足す案は、指定と違う名前のファイルができるので採らない。
+- header を確定できないファイルは `.part.wav` のまま残し、保存済み frames に数えない。
+- 上書きの指定（D6）は Issue #96 で足す。#95 は常に拒否する。
+
 ### D6. 保存形式と上書き
 保存形式は float32 固定（利用者の回答）。Export options は出力先と上書きの指定だけ。既存ファイルは既定で拒否し、上書き指定時も finalize 成功まで元ファイルを変えない（#13）。
 

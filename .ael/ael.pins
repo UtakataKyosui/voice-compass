@@ -228,6 +228,43 @@
         }
       }
     },
+    "invariant.record_push_never_waits": {
+      "verifier_symbols": {
+        "crates::live-record::tests::realtime::push_does_not_allocate_even_when_it_overruns": {
+          "file": "crates/live-record/tests/realtime.rs",
+          "signature_hash": "a41e6dfe83ef1c4ef22569ec4106eadd3845769aeebc87f53aa706102ac6c2ca",
+          "body_hash": "819b940bb4232c3d9c5dbabd6fc94ef9d7e3ed49ead4ce33278a6e6efd9e05a9"
+        }
+      }
+    },
+    "invariant.recording_has_no_hidden_gap": {
+      "verifier_symbols": {
+        "crates::live-record::tests::failures::a_full_disk_leaves_a_partial_file_that_matches_the_report": {
+          "file": "crates/live-record/tests/failures.rs",
+          "signature_hash": "3cf03755144e75e6015cd2c978f3704af29543fc995357fdac73fdec9e1416ea",
+          "body_hash": "b3f89fb16c202ecbfa8793609dfcc91088a6baab3f6cd675d14aacb95aadfbdf"
+        },
+        "crates::live-record::tests::failures::a_queue_overrun_stops_the_recording_and_keeps_what_was_queued": {
+          "file": "crates/live-record/tests/failures.rs",
+          "signature_hash": "9625e6ec40f100200ba9d655dfd431ea30b0907d5654a2367d43221dc8f5d1b2",
+          "body_hash": "6bd5dce106878404206e46c8f36c4de042bfb50d70682be0fc305cb366479fe9"
+        }
+      }
+    },
+    "invariant.recording_never_replaces_a_file": {
+      "verifier_symbols": {
+        "crates::live-record::tests::record::a_target_created_during_the_recording_is_not_clobbered": {
+          "file": "crates/live-record/tests/record.rs",
+          "signature_hash": "eb7611660c31991b6ef56c29c7caab391fa66a9663a898b38a80b19fd5f6f52b",
+          "body_hash": "a48fd6c0f59a67c50cc147c563909df5eaadf5bc1a5f8dd8a93673bee6773113"
+        },
+        "crates::live-record::tests::record::existing_files_are_never_replaced": {
+          "file": "crates/live-record/tests/record.rs",
+          "signature_hash": "a074fbc12be69b9636e5e1426bab985298f1f0ad689a37f2738eb2db149997f9",
+          "body_hash": "ae81f49fde7e29e277349487e866436c5611330754c197490cd87fe53f626e91"
+        }
+      }
+    },
     "invariant.sample_peak_ceiling": {
       "verifier_symbols": {
         "crates::audio-core::src::peak::tests::non_finite_values_become_silence_and_are_counted": {
@@ -516,6 +553,46 @@
           "file": "crates/trajectory/tests/interpolation.rs",
           "signature_hash": "630316c45e5ecb5905f5fa00dbcaa9179f7323c7aa381a452b2c1c164d929cc9",
           "body_hash": "c0a0de3f01a56bc95a47dd3d85db9554634564436a3bbfc44ff3dec5f6c0de7a"
+        }
+      }
+    },
+    "operation.live_record::record": {
+      "signatures": {
+        "crates::live-record::src::lib::start_with": {
+          "file": "crates/live-record/src/lib.rs",
+          "signature_hash": "0b0dd543f304eb797afeaa4e8764148e9699b9ef033fe7e953edffc587e30c67"
+        }
+      },
+      "verifier_symbols": {
+        "crates::live-record::src::writer::tests::the_sixty_minute_boundary_splits_a_block_without_losing_frames": {
+          "file": "crates/live-record/src/writer.rs",
+          "signature_hash": "ee42a46ff7565f08a7a2742d7b766d1b65b04a82c0d8e6fc42592cd7e009adad",
+          "body_hash": "83f896c39a13a86ee866bb2d5d131a44d49883fdf1653863f26af6e4c071b689"
+        },
+        "crates::live-record::tests::failures::a_denied_start_creates_no_file": {
+          "file": "crates/live-record/tests/failures.rs",
+          "signature_hash": "76240255d43a2d3c80abe7e46a35c754c697881efec78fcded10fbf4ef26cb3b",
+          "body_hash": "e8ff4b0eed3f0b2144efd5b9290d9ff96ce011735f47773019ff0a487cb600e0"
+        },
+        "crates::live-record::tests::failures::a_full_disk_leaves_a_partial_file_that_matches_the_report": {
+          "file": "crates/live-record/tests/failures.rs",
+          "signature_hash": "3cf03755144e75e6015cd2c978f3704af29543fc995357fdac73fdec9e1416ea",
+          "body_hash": "b3f89fb16c202ecbfa8793609dfcc91088a6baab3f6cd675d14aacb95aadfbdf"
+        },
+        "crates::live-record::tests::record::a_one_second_recording_keeps_every_frame_in_order": {
+          "file": "crates/live-record/tests/record.rs",
+          "signature_hash": "17b28fdbc93ec47a8c9e635ba7df2e57aafd66c88ca3155e4743cce73180ce16",
+          "body_hash": "a3147f1a093f31fe12a0e35833b15d9abbb884724607a468f199d9d0b9e07614"
+        },
+        "crates::live-record::tests::record::crossing_the_split_length_gives_two_files_without_a_gap": {
+          "file": "crates/live-record/tests/record.rs",
+          "signature_hash": "5958503f8e2c8ec4b81be5a2cbb5b79ef0c3606cb4740fc79eee29088caaf385",
+          "body_hash": "00b72ca86033b9e0f53c92b2e3fc14f1291ca981da1d6572fd52523bc15274be"
+        },
+        "crates::live-record::tests::record::twenty_start_stop_cycles_leave_twenty_readable_files": {
+          "file": "crates/live-record/tests/record.rs",
+          "signature_hash": "40140b4f21f67a025e4074c607f9fb38bb1c2c52297bf308a43d0fe19b16aca0",
+          "body_hash": "d52fbd6705b77f508565302b81fa107dc3f6569867c289475ec301ebfdb5f883"
         }
       }
     },

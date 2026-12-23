@@ -13,9 +13,9 @@ use tempfile::{Builder, NamedTempFile};
 use crate::{SAMPLE_RATE_HZ, WavError};
 
 /// 出力の 1 frame の大きさ（stereo float32）。
-const BYTES_PER_FRAME: u64 = 8;
+pub(crate) const BYTES_PER_FRAME: u64 = 8;
 /// data chunk の大きさの上限。RIFF の 32bit の大きさから、header の 60 バイトを引いた値。
-const MAX_DATA_BYTES: u64 = 0xFFFF_FFFF - 60;
+pub(crate) const MAX_DATA_BYTES: u64 = 0xFFFF_FFFF - 60;
 
 /// 出力先にファイルがあるときの扱い。
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -48,6 +48,16 @@ impl Default for WriteOptions<'_> {
     }
 }
 
+/// 出力の形式。
+pub(crate) const fn stereo_float_spec() -> hound::WavSpec {
+    hound::WavSpec {
+        channels: 2,
+        sample_rate: SAMPLE_RATE_HZ,
+        bits_per_sample: 32,
+        sample_format: hound::SampleFormat::Float,
+    }
+}
+
 /// 出力 WAV の writer。
 pub struct WavWriter {
     // 先に drop して、hound の後始末を一時ファイルの削除より前に済ませる。
@@ -68,7 +78,7 @@ impl std::fmt::Debug for WavWriter {
     }
 }
 
-fn map_error(error: hound::Error) -> WavError {
+pub(crate) fn map_error(error: hound::Error) -> WavError {
     match error {
         hound::Error::IoError(error) => WavError::Io(error),
         other => WavError::Io(io::Error::other(other)),
@@ -142,12 +152,7 @@ impl WavWriter {
             }
         }
         let temp = create_temp(directory)?;
-        let spec = hound::WavSpec {
-            channels: 2,
-            sample_rate: SAMPLE_RATE_HZ,
-            bits_per_sample: 32,
-            sample_format: hound::SampleFormat::Float,
-        };
+        let spec = stereo_float_spec();
         let file = temp.as_file().try_clone()?;
         let inner = hound::WavWriter::new(BufWriter::new(file), spec).map_err(map_error)?;
         Ok(Self {
