@@ -31,6 +31,8 @@ pub enum LiveError {
     DeviceBusy,
     /// 非同期リサンプラーの初期化か処理に失敗した。
     Resampler,
+    /// DSP の準備か処理に失敗した。
+    Dsp(audio_core::AudioError),
     /// その他の backend のエラー。
     Backend { message: String },
 }
@@ -86,9 +88,16 @@ impl fmt::Display for LiveError {
             Self::DeviceLost => f.write_str("音声デバイスが切断されたか、使えなくなりました"),
             Self::DeviceBusy => f.write_str("音声デバイスが使用中です"),
             Self::Resampler => f.write_str("リサンプラーの処理に失敗しました"),
+            Self::Dsp(error) => write!(f, "DSP の処理に失敗しました: {error}"),
             Self::Backend { message } => write!(f, "音声 backend のエラー: {message}"),
         }
     }
 }
 
 impl std::error::Error for LiveError {}
+
+impl From<audio_core::AudioError> for LiveError {
+    fn from(error: audio_core::AudioError) -> Self {
+        Self::Dsp(error)
+    }
+}

@@ -119,6 +119,15 @@ rubato の `Async` を sinc 長 64、oversampling 256、線形補間、BlackmanH
 
 長時間の仮想時間試験が resampler を実行するので、`live-audio` と `rubato` は dev profile でも最適化する（debug-assertions は有効のまま）。
 
+### D19. DSP worker の起動と待ち方（実装時の判断（要レビュー））
+processor は SDK のハンドルを持ち `Send` でないので、worker の thread の上で作って prepare する。準備ができてから入力を始め、出力側に 512 frames たまってから出力を始める。入力が足りない worker は `park_timeout`（1ms）で待つ。停止は終了の通知を待ち、戻らない worker は切り離して制御側を止めない。thread の優先度は変えない（OS ごとの API が要る。dropout は #68 の実測で確かめる）。
+- 却下: 入力 callback から `unpark` する案。callback が worker の thread を知る必要があり、1ms の待ちは block（5.3ms）より短い
+- 却下: 制御側で processor を作って worker へ渡す案。`Send` でない processor を渡せない
+
+### D20. リサンプリング後の値も丸める（実装時の判断（要レビュー））
+sinc 補間は full scale の入力で 1 をわずかに超える。`AudioProcessor` は範囲外をエラーにするので、worker で `[-1, 1]` に丸めてから渡す（D13 と同じ扱い）。
+- 却下: 超過を DSP の失敗にする案。大きな声の一瞬で経路が止まる
+
 ## Risks / Trade-offs
 
 - block 256 frames と蓄積 512 frames だけで約 16ms になる。デバイスの callback と変換を足すと 30ms に収まらない可能性がある

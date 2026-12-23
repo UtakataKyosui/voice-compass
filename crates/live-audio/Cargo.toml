@@ -6,15 +6,17 @@ rust-version.workspace = true
 publish = false
 description = "cpal を使うリアルタイム音声経路（Issue #10、E-03）。Tauri には依存しない"
 
+[features]
+# 既定はオフ。オンにすると HRTF（Steam Audio）の processor を作る関数が入る。STEAM_AUDIO_SDK_DIR が必要。
+steam-audio = ["spatial-dsp/steam-audio"]
+
 [dependencies]
+audio-core.workspace = true
 # Linux のビルドには ALSA の開発ファイル（libasound2-dev）が要る。
 cpal.workspace = true
 ringbuf.workspace = true
 rubato.workspace = true
-
-[dev-dependencies]
-# example でレベルを dBFS にする。
-audio-core.workspace = true
+spatial-dsp.workspace = true
 
 [lints]
 workspace = true
