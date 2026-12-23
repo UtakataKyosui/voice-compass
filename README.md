@@ -106,6 +106,7 @@ JavaScript の本番依存関係も `vp pm audit -- --prod` で監査します�
 ## vc-render（オフライン変換）
 
 48kHz mono の WAV を、指定方向のバイノーラル WAV にします。実際の HRTF には Steam Audio SDK 4.8.1 が必要です。
+デスクトップアプリのファイル変換も同じで、feature `steam-audio` を付けずにビルドしたアプリ（Linux と Windows の experimental の配布物を含む）の変換は `hrtf_unavailable` で失敗します。
 
 ```sh
 cargo run -p audio-core --example generate_fixtures -- fixtures/audio

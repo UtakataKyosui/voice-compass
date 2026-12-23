@@ -17,16 +17,19 @@ artifact `voice-compass-macos-arm64-unsigned`（署名した run では `…-sig
 
 組み立ては `.github/scripts/package-macos.sh` が行います。arm64 以外の binary が混ざっていると失敗します。
 Linux と Windows の artifact（名前に `experimental`）は、ビルドが通ることの確認用です。対応を意味しません。
+**Linux と Windows のアプリには HRTF がありません。** ファイルの変換は必ず `hrtf_unavailable`（「このビルドには HRTF エンジンがないため、変換できません」）で失敗し、出力は作りません。これらの artifact には `vc-render` も入りません。
 
 ## 2. libphonon.dylib（Steam Audio）
 
 | binary | libphonon との関係 | dylib の置き場所と rpath |
 | --- | --- | --- |
 | `vc-render`（CLI archive） | link する（`--features steam-audio`） | 同じディレクトリ。`@executable_path` |
-| `voice-compass`（アプリ本体） | **link しない**（アプリにはまだ HRTF の機能がない） | `Contents/Frameworks`。`@executable_path/../Frameworks` を用意しただけ |
+| `voice-compass`（アプリ本体） | link する（`tauri build --features steam-audio`） | `Contents/Frameworks`。`@executable_path/../Frameworks` |
 
+- どちらかの binary が link していないか、参照が `@rpath` でないか、rpath がないと、配布物を作りません。
 - dylib は SDK の zip（版と SHA-256 を固定）の `lib/osx/libphonon.dylib` で、x86_64 と arm64 の universal binary です。削らずに入れます。
 - workflow は SDK を消し、環境変数を空にして、展開した archive の `vc-render` で変換します。別の Mac での確認の代わりにはなりません。
+- アプリ本体には画面なしで変換する入口がないので、workflow では `otool` による参照と rpath の検査だけをします。`.app` の中の dylib を読み込んで起動し、変換できることは未実測です。
 - 利用条件には未確認の項目があります（`docs/licenses/ledger.json`）。`check --require-confirmed` は失敗します。
 
 ## 3. 未署名の配布物
@@ -87,4 +90,4 @@ Apple Developer Program への登録が必要です。リポジトリの Setting
 - 資格情報を使う署名、notarization、staple、`spctl`、`codesign` の実行すべて（Linux では代役のコマンドで分岐と失敗の扱いだけを確かめています）
 - 未署名（ad-hoc 署名）の `.app` と `vc-render` が、Apple Silicon で起動できるか
 - macOS の `otool -L` と rpath、別の Mac へコピーした `.app` と CLI archive での読み込みと変換
-- `.app` からの変換（アプリに変換の機能がないので、現状は確かめられません）
+- `.app` の起動と、File 画面からの変換（`.app` の中の `libphonon.dylib` の読み込みを含む）

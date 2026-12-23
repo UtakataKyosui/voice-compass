@@ -15,7 +15,7 @@ ael.Component("desktop_shell") {
     statement = "Tauri 2 アプリを起動し、プラグインの登録と IPC コマンドの提供を受け持つ Rust crate（voice-compass / voice_compass_lib）。"
     implements = [ref.interface("tauri_commands")]
     satisfies = [ref.requirement("ipc_contract_is_checked_on_both_sides")]
-    preserves = [ref.invariant("preset_files_are_never_silently_overwritten"), ref.invariant("one_render_job_and_no_partial_output"), ref.invariant("only_completed_outputs_are_revealed")]
+    preserves = [ref.invariant("preset_files_are_never_silently_overwritten"), ref.invariant("one_render_job_and_no_partial_output"), ref.invariant("only_completed_outputs_are_revealed"), ref.invariant("bundled_libphonon_resolves_by_rpath")]
     uses = [
         ael.Use(ref.component("live_audio")) {
             purpose = "Live の開始・停止と状態の event を UI に中継する（e05-desktop-ui、Issue #12）。"
@@ -97,8 +97,8 @@ impl.Bind(ref.invariant("unsigned_package_is_labelled")) {
 
 ael.Invariant("bundled_libphonon_resolves_by_rpath") {
     title = "同梱した libphonon は @rpath で読む"
-    statement = "macOS の配布物で libphonon に link する binary は @rpath で参照し、配布物の中の dylib を指す rpath を持つ。違えば配布物を作らない（e07-release-quality の macos-package、Issue #116）。"
-    scope = [ref.component("repo_automation"), ref.component("render_cli")]
+    statement = "macOS の配布物のアプリと vc-render は HRTF を有効にして libphonon に link し、@rpath で参照して、配布物の中の dylib を指す rpath を持つ。違えば配布物を作らない（e07-release-quality の macos-package、Issue #105、#116）。"
+    scope = [ref.component("repo_automation"), ref.component("render_cli"), ref.component("desktop_shell")]
 }
 
 ael.Invariant("signing_secrets_stay_private") {
@@ -119,9 +119,12 @@ impl.Bind(ref.invariant("signing_secrets_stay_private")) {
 }
 
 impl.Bind(ref.invariant("bundled_libphonon_resolves_by_rpath")) {
-    verified_by = [impl.file(".github/scripts/package-macos.test.mjs")]
+    verified_by = [
+        impl.file(".github/scripts/package-macos.test.mjs")
+        impl.file(".github/scripts/package-workflow.test.mjs")
+    ]
     unverified = [impl.Gap {
-        reason = "テストは otool の代役を使う。macOS で link した binary の参照と dyld の読み込みは、package.yml の実行と実機でだけ確かめられる"
+        reason = "テストは otool の代役を使う。macOS で link した binary の参照と dyld の読み込み、配布した .app からの変換は、package.yml の実行と実機でだけ確かめられる"
     }]
 }
 
@@ -206,6 +209,7 @@ impl.Bind(ref.invariant("one_render_job_and_no_partial_output")) {
         impl.symbol("no_job_starts_while_live_is_running", "src-tauri/tests/render.rs")
         impl.symbol("failures_carry_their_code_and_create_no_output", "src-tauri/tests/render.rs")
         impl.symbol("an_app_without_hrtf_fails_instead_of_pretending", "src-tauri/tests/render.rs")
+        impl.symbol("an_app_with_hrtf_renders_with_the_deny_policy", "src-tauri/tests/render.rs")
     ]
 }
 

@@ -16,6 +16,7 @@ name: CI
 # 任意のジョブ失敗（skip は除く）で auto-merge-plugin は動かない。
 # SDK なしの core 検査（rust ジョブ）と、本物の SDK を使う統合検査（sdk-integration ジョブ。
 # macOS arm64 と Linux x64）は分離する。mock だけが通った CI を HRTF の合格にしない。
+# sdk-integration は src-tauri の feature steam-audio のビルドと、本物の HRTF を使う変換のテストも実行する。
 # sdk-integration は Rust の差分があるときだけ動く。runner の結果は基準実機の合格や主観評価の代わりにしない。
 on:
   pull_request:
@@ -204,10 +205,10 @@ jobs:
           # cache から復元した zip も、展開する前に照合する。
           echo "$NATIVE_SDK_SHA256  $RUNNER_TEMP/steamaudio.zip" | shasum -a 256 -c -
           unzip -q "$RUNNER_TEMP/steamaudio.zip" -d "$RUNNER_TEMP/sdk"
-      # live-audio（cpal）の Linux のビルドに ALSA の開発ファイルが要る。
-      - name: Install ALSA headers
+      # src-tauri の Linux のビルドに Tauri 用のライブラリ、live-audio（cpal）に ALSA の開発ファイルが要る。
+      - name: Install Linux dependencies
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev librsvg2-dev patchelf libasound2-dev
       - name: Run SDK integration
         run: >-
           .github/scripts/sdk-integration.sh

@@ -3,7 +3,8 @@
 #
 # 使い方: sdk-integration.sh <展開済み SDK のルート> <ログの出力先> <SDK の zip>
 #
-# smoke、`cargo test -p spatial-dsp --features steam-audio`、ライブ経路の HRTF の試験、音響回帰、`dsp_bench` を順に実行し、
+# smoke、`cargo test -p spatial-dsp --features steam-audio`、ライブ経路の HRTF の試験、音響回帰、デスクトップアプリ
+# （src-tauri）の試験、`dsp_bench` を順に実行し、
 # 途中で失敗しても残りを実行してから、1 つでも失敗すれば終了コード 1 にする。
 # 出力先の summary.md に判定と環境をまとめる（GITHUB_STEP_SUMMARY があれば追記する）。
 # runner や手元の機械の結果は、基準実機の合格や主観評価の代わりにならない。
@@ -61,6 +62,10 @@ step live cargo test --locked -p live-audio --features steam-audio --test hrtf -
 # 音響回帰（tests/fixtures/regression/）。HRTF の baseline は置いていないので波形は比べず、stdout にそう出る。
 # 出力の WAV は内蔵 HRTF を含み、公開の条件が未確認なので、artifact に残さない。
 step regression cargo test --locked -p voice-compass-cli --features steam-audio --test audio_regression -- --nocapture
+# 配布アプリと同じ feature steam-audio で src-tauri を作り、変換ジョブが代替でなく HRTF で成功することを
+# 確かめる。Linux では Tauri 用のシステムライブラリ（ci.yml の sdk-integration job を参照）が要る。
+# frontendDist（dist/）は要らない。
+step app cargo test --locked -p voice-compass --features steam-audio -- --nocapture
 step bench cargo run --locked --release -p spatial-dsp --features steam-audio --example dsp_bench -- \
   --blocks 128,256,512,1024 --runs 5 --output "$out_dir/benchmark.json" \
   --sdk-zip-sha256 4a0aa5ec1176f38f0b0993a37c2259d9e86f27e22d5e24f83ec4c3cb9a1d5449 \
