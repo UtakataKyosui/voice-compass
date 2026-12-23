@@ -304,6 +304,15 @@ fn a_disconnect_stops_releases_the_gate_and_needs_an_explicit_start() {
 }
 
 #[test]
+fn a_denied_permission_at_start_is_reported_with_its_code() {
+    let mut rig = Rig::new();
+    rig.backend().fail_open(LiveError::PermissionDenied);
+    let error = rig.controller.start(&request()).expect_err("拒否");
+    assert_eq!(error.code, ErrorCode::PermissionDenied, "{error}");
+    assert!(rig.render_is_allowed(), "排他を解く");
+}
+
+#[test]
 fn stop_after_a_fault_returns_to_stopped() {
     let mut rig = Rig::new();
     rig.controller.start(&request()).expect("開始");

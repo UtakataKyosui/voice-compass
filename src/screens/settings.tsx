@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { DeviceFields } from "@/components/device-fields";
+import { SdkDiagnostics } from "@/components/sdk-diagnostics";
 import { UnsupportedNotice } from "@/components/unsupported-notice";
 import { useSound } from "@/state/sound";
 
@@ -28,7 +29,7 @@ export function SettingsScreen() {
           <div className="flex flex-col gap-2">
             <dt className="font-medium">SDK の診断コード</dt>
             <dd>
-              <UnsupportedNotice>診断コードはまだ取得できません。</UnsupportedNotice>
+              <SdkDiagnostics />
             </dd>
           </div>
           <div className="flex flex-col gap-2">

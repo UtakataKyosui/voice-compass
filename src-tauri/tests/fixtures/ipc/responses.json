@@ -24,6 +24,15 @@
       }
     ]
   },
+  "get_diagnostics": {
+    "schema_version": 1,
+    "hrtf": {
+      "code": "hrtf_unavailable",
+      "message": "このビルドには HRTF エンジン（Steam Audio）が入っていません。変換はできません",
+      "retryable": false,
+      "details": null
+    }
+  },
   "list_presets": {
     "schema_version": 1,
     "presets": [

@@ -58,11 +58,16 @@ function LevelMeter({
 export function LevelMeters({ running }: { running: boolean }) {
   const [levels, setLevels] = useState<Events["levels"] | null>(null);
   const [clipped, setClipped] = useState({ input: false, output: false });
+  // この開始から、入力に 0 でない値が届いたか。
+  const [heard, setHeard] = useState(false);
 
   useEffect(
     () =>
       subscribe("levels", (event) => {
         setLevels(event);
+        if (event.input.peak_dbfs !== null) {
+          setHeard(true);
+        }
         setClipped((current) => ({
           input: current.input || event.input.clipped,
           output: current.output || event.output.clipped,
@@ -73,6 +78,7 @@ export function LevelMeters({ running }: { running: boolean }) {
   useEffect(() => {
     if (running) {
       setClipped({ input: false, output: false });
+      setHeard(false);
     } else {
       setLevels(null);
     }
@@ -81,6 +87,12 @@ export function LevelMeters({ running }: { running: boolean }) {
   return (
     <div className="flex flex-col gap-2">
       <LevelMeter label="入力レベル" meter={levels?.input} clipped={clipped.input} />
+      {running && levels && !heard && (
+        <p className="text-sm">
+          開始してから入力が無音です。マイクの音が届かないときは、OS
+          の設定でマイクの使用が許可されているか確かめてください。許可がないと、エラーが出ずに無音になる可能性があります。
+        </p>
+      )}
       <LevelMeter label="出力レベル" meter={levels?.output} clipped={clipped.output} />
       {(clipped.input || clipped.output) && (
         <div>

@@ -43,7 +43,7 @@ ael.Component("web_ui") {
     title = "Web UI"
     statement = "Vite+ でビルドし Tauri の WebView で動く React の画面。Rust 側の機能には Tauri コマンド経由でだけ触れる。"
     consumes = [ref.interface("tauri_commands")]
-    satisfies = [ref.requirement("web_ui_keyboard_navigation"), ref.requirement("web_ui_position_control"), ref.requirement("web_ui_elevation_distance"), ref.requirement("web_ui_preset_manager"), ref.requirement("web_ui_file_render"), ref.requirement("web_ui_movement_templates"), ref.requirement("web_ui_live_control"), ref.requirement("web_ui_level_meters")]
+    satisfies = [ref.requirement("web_ui_keyboard_navigation"), ref.requirement("web_ui_position_control"), ref.requirement("web_ui_elevation_distance"), ref.requirement("web_ui_preset_manager"), ref.requirement("web_ui_file_render"), ref.requirement("web_ui_movement_templates"), ref.requirement("web_ui_live_control"), ref.requirement("web_ui_level_meters"), ref.requirement("web_ui_error_guidance")]
     forbids = [ael.Forbid(ref.component("desktop_shell")) {
         reason = "UI から Rust 実装や DSP/SDK を直接参照しない（Epic #7 のレビュー観点）。境界は tauri_commands の IPC だけにする。"
     }]
@@ -164,6 +164,7 @@ impl.Bind(ref.interface("tauri_commands")) {
         impl.symbol("stop_live", file = "src-tauri/src/commands.rs")
         impl.symbol("set_parameters", file = "src-tauri/src/commands.rs")
         impl.symbol("set_live_muted", file = "src-tauri/src/commands.rs")
+        impl.symbol("get_diagnostics", file = "src-tauri/src/commands.rs")
         impl.symbol("start_render", file = "src-tauri/src/commands.rs")
         impl.symbol("cancel_render", file = "src-tauri/src/commands.rs")
         impl.symbol("list_presets", file = "src-tauri/src/commands.rs")
@@ -299,6 +300,20 @@ impl.Bind(ref.requirement("web_ui_level_meters")) {
     verified_by = [impl.file("src/screens/live.test.tsx")]
 }
 
+ael.Requirement("web_ui_error_guidance") {
+    title = "失敗の原因ごとの案内"
+    statement = "web_ui はマイク拒否に OS の設定、切断に再選択と明示の開始を案内し、SDK を使えなければ Settings に診断コードを表示する。"
+}
+
+impl.Bind(ref.requirement("web_ui_error_guidance")) {
+    verified_by = [
+        impl.file("src/screens/live.test.tsx")
+        impl.file("src/screens/settings.test.tsx")
+        impl.symbol("a_denied_permission_at_start_is_reported_with_its_code", "src-tauri/tests/live.rs")
+        impl.symbol("a_failed_prepare_keeps_the_sdk_code", "src-tauri/src/diagnostics.rs")
+    ]
+}
+
 impl.Bind(ref.component("web_ui")) {
     owns = [impl.glob("src/**")]
     code = [
@@ -308,6 +323,8 @@ impl.Bind(ref.component("web_ui")) {
         impl.symbol("LiveProvider", file = "src/state/live.tsx")
         impl.symbol("DeviceFields", file = "src/components/device-fields.tsx")
         impl.symbol("LevelMeters", file = "src/components/level-meters.tsx")
+        impl.symbol("ErrorNotice", file = "src/components/error-notice.tsx")
+        impl.symbol("SdkDiagnostics", file = "src/components/sdk-diagnostics.tsx")
     ]
 }
 

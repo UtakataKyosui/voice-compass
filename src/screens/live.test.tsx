@@ -173,6 +173,51 @@ describe("Live 画面", () => {
     expect(document.body.textContent).not.toContain("NaN");
   });
 
+  it("マイクの拒否は OS の設定を案内する", async () => {
+    startError = {
+      code: "permission_denied",
+      message: "音声デバイスを使う権限がありません",
+      retryable: false,
+      details: null,
+    };
+    const user = await openLive();
+    await user.click(button("開始"));
+
+    const alert = screen.getByRole("alert").textContent;
+    expect(alert).toContain("プライバシーとセキュリティ");
+    expect(alert).toContain("permission_denied");
+  });
+
+  it("入力がずっと無音なら、権限の確認を促し、音が届けば消す", async () => {
+    const user = await openLive();
+    const silent: Meter = { rms_dbfs: null, peak_dbfs: null, clipped: false };
+    const hint = () => screen.queryByText(/開始してから入力が無音です/);
+    const input = (meter: Meter) =>
+      act(() => emit("levels", { schema_version: 1, input: meter, output: silent }));
+    await user.click(button("開始"));
+    await engine("running");
+    expect(hint(), "値が届く前は出さない").toBeNull();
+
+    await input(silent);
+    expect(hint()).toBeTruthy();
+    await input({ rms_dbfs: -50, peak_dbfs: -40, clipped: false });
+    expect(hint()).toBeNull();
+    await input(silent);
+    expect(hint(), "一度届いた後の無音では出さない").toBeNull();
+  });
+
+  it("切断の案内は再選択と開始を促す", async () => {
+    await openLive();
+    await act(() =>
+      emit("engine_error", {
+        schema_version: 1,
+        error: { code: "device_lost", message: "切断", retryable: false, details: null },
+      }),
+    );
+
+    expect(screen.getByRole("alert").textContent).toContain("デバイスを選び直して「開始」");
+  });
+
   it("切断の後は一覧を取り直し、消えたデバイスは選び直すまで開始できない", async () => {
     const user = await openLive();
     await user.click(button("開始"));

@@ -221,6 +221,15 @@ impl Request for SetLiveMutedRequest {
     }
 }
 
+/// `get_diagnostics` の結果。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Diagnostics {
+    /// DTO の版。
+    pub schema_version: u32,
+    /// HRTF エンジンを使えない理由。使えれば `null`。
+    pub hrtf: Option<IpcError>,
+}
+
 /// 変換する音源の位置の指定。
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
