@@ -41,7 +41,7 @@ Steam Audio はリポジトリに入れず、固定した release asset を取�
 WAV はコミットせず、Rust の generator と JSON manifest（種類・長さ・seed）から生成する。テストとベンチは manifest の SHA-256 と照合する。
 
 ### 実 SDK の統合検査（実装時の判断（要レビュー））
-`sdk-integration` job を `macos-15`（arm64）と `ubuntu-latest`（x86_64）で動かし、Rust の差分があるときだけ実行する。smoke は `crates/steam-audio-sys/smoke/`、まとめて実行するのは `.github/scripts/sdk-integration.sh` とする。job の失敗は他の Rust の検査と同じく失敗として扱い、性能の値は合否に使わない。機械判定は smoke とテストの合否だけで、Go / No-Go は人が判断する。
+`sdk-integration` job を `macos-15`（arm64）と `ubuntu-latest`（x86_64）で動かし、Rust の差分があるときだけ実行する。smoke は `crates/steam-audio-sys/smoke/`、まとめて実行するのは `.github/scripts/sdk-integration.sh` とする。最初に SDK の SHA-256 を照合し、失敗したら SDK を読み込む検査（smoke、テスト、ベンチ）は実行しない。照合に通った後は、途中で失敗しても残りを実行する。job の失敗は他の Rust の検査と同じく失敗として扱い、性能の値は合否に使わない。機械判定は smoke とテストの合否だけで、Go / No-Go は人が判断する。
 - 代替: runner の成功を Go とする案。仮想環境は基準実機ではなく、署名と主観評価も確かめないので採らない。
 - 代替: 失敗を無視する（`continue-on-error`）案。壊れても気づけないので採らない。
 - 代替: `macos-14` を使う案。GitHub の runner image が 2026-11-02 に廃止されたので使えない。
