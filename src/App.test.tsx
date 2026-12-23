@@ -74,7 +74,7 @@ describe("キーボードでの移動", () => {
 });
 
 describe("未対応の表示", () => {
-  it.each(["Live", "File", "Presets"])(
+  it.each(["Live", "File"])(
     "%s 画面は未対応と示し、動くように見える操作を置かない",
     async (name) => {
       const user = userEvent.setup();

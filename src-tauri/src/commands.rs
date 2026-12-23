@@ -3,7 +3,10 @@
 //! 引数は検証してから使う。まだ動かない command は、検証の後に `not_implemented` を返し、
 //! 成功に見せない。
 
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
 use serde_json::Value;
+use tauri::State;
 
 use crate::dto::{
     CancelRenderRequest, DeletePresetRequest, DeviceList, PresetList, SavePresetRequest,
@@ -11,6 +14,24 @@ use crate::dto::{
     StopLiveRequest, decode,
 };
 use crate::error::IpcError;
+use crate::presets::PresetStore;
+
+/// command が共有する preset の保存先。
+#[derive(Debug)]
+pub struct Presets(Mutex<PresetStore>);
+
+impl Presets {
+    /// `store` を共有する。
+    #[must_use]
+    pub const fn new(store: PresetStore) -> Self {
+        Self(Mutex::new(store))
+    }
+
+    /// 保存先は操作の途中の状態を持たないので、poison しても使い続ける。
+    fn lock(&self) -> MutexGuard<'_, PresetStore> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
 
 /// 検証を通った場合に `not_implemented` を返す。
 fn pending<T: crate::dto::Request, R>(command: &str, request: Value) -> Result<R, IpcError> {
@@ -75,26 +96,40 @@ pub fn cancel_render(request: Value) -> Result<(), IpcError> {
 /// preset の一覧。
 ///
 /// # Errors
-/// この版では `not_implemented`。引数があれば先に検証する。
+/// 保存先を読めない場合。
 #[tauri::command]
-pub fn list_presets() -> Result<PresetList, IpcError> {
-    Err(IpcError::not_implemented("list_presets"))
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri の command は State を値で受ける"
+)]
+pub fn list_presets(presets: State<'_, Presets>) -> Result<PresetList, IpcError> {
+    presets.lock().list()
 }
 
 /// preset を保存する。
 ///
 /// # Errors
-/// この版では `not_implemented`。引数があれば先に検証する。
+/// 引数の不正と、[`PresetStore::save`] の失敗。
 #[tauri::command]
-pub fn save_preset(request: Value) -> Result<(), IpcError> {
-    pending::<SavePresetRequest, _>("save_preset", request)
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri の command は State を値で受ける"
+)]
+pub fn save_preset(request: Value, presets: State<'_, Presets>) -> Result<(), IpcError> {
+    let request = decode::<SavePresetRequest>(request)?;
+    presets.lock().save(&request.preset)
 }
 
 /// preset を削除する。
 ///
 /// # Errors
-/// この版では `not_implemented`。引数があれば先に検証する。
+/// 引数の不正と、[`PresetStore::delete`] の失敗。
 #[tauri::command]
-pub fn delete_preset(request: Value) -> Result<(), IpcError> {
-    pending::<DeletePresetRequest, _>("delete_preset", request)
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri の command は State を値で受ける"
+)]
+pub fn delete_preset(request: Value, presets: State<'_, Presets>) -> Result<(), IpcError> {
+    let request = decode::<DeletePresetRequest>(request)?;
+    presets.lock().delete(&request.id)
 }

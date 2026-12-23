@@ -12,7 +12,7 @@
 
 ## 3. preset（preset-store）
 
-- [ ] 3.1 preset の保存・読み込み・複製・削除、同梱 preset、破損 JSON の隔離を作る（05-07、#90）
+- [x] 3.1 preset の保存・読み込み・複製・削除、同梱 preset、破損 JSON の隔離を作る（05-07、#90）
 
 ## 4. ファイル変換（file-render-ui）
 

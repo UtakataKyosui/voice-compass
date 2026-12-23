@@ -1,8 +1,10 @@
 import { cn } from "cn";
 import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { PresetWarnings } from "@/components/preset-warnings";
 import { Button } from "@/components/ui/button";
 import { SCREENS, type ScreenId, START_SCREEN } from "@/screens";
+import { PresetsProvider } from "@/state/presets";
 import { SoundProvider } from "@/state/sound";
 import "./App.css";
 
@@ -51,6 +53,7 @@ function Shell() {
         >
           {current?.label}
         </h1>
+        <PresetWarnings />
         {current && <current.Component />}
       </main>
     </div>
@@ -60,7 +63,9 @@ function Shell() {
 function App() {
   return (
     <SoundProvider>
-      <Shell />
+      <PresetsProvider>
+        <Shell />
+      </PresetsProvider>
     </SoundProvider>
   );
 }

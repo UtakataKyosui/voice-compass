@@ -4180,6 +4180,7 @@ version = "0.1.0"
 dependencies = [
  "audio-core",
  "effects",
+ "preset",
  "serde",
  "serde_json",
  "tauri",
@@ -4187,6 +4188,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-notification",
  "tauri-plugin-process",
+ "tempfile",
 ]
 
 [[package]]

@@ -15,6 +15,7 @@ ael.Component("desktop_shell") {
     statement = "Tauri 2 アプリを起動し、プラグインの登録と IPC コマンドの提供を受け持つ Rust crate（voice-compass / voice_compass_lib）。"
     implements = [ref.interface("tauri_commands")]
     satisfies = [ref.requirement("ipc_contract_is_checked_on_both_sides")]
+    preserves = [ref.invariant("preset_files_are_never_silently_overwritten")]
     uses = [
         ael.Use(ref.component("live_audio")) {
             purpose = "Live の開始・停止と状態の event を UI に中継する（e05-desktop-ui、Issue #12）。"
@@ -36,7 +37,7 @@ ael.Component("web_ui") {
     title = "Web UI"
     statement = "Vite+ でビルドし Tauri の WebView で動く React の画面。Rust 側の機能には Tauri コマンド経由でだけ触れる。"
     consumes = [ref.interface("tauri_commands")]
-    satisfies = [ref.requirement("web_ui_keyboard_navigation"), ref.requirement("web_ui_position_control"), ref.requirement("web_ui_elevation_distance")]
+    satisfies = [ref.requirement("web_ui_keyboard_navigation"), ref.requirement("web_ui_position_control"), ref.requirement("web_ui_elevation_distance"), ref.requirement("web_ui_preset_manager")]
     forbids = [ael.Forbid(ref.component("desktop_shell")) {
         reason = "UI から Rust 実装や DSP/SDK を直接参照しない（Epic #7 のレビュー観点）。境界は tauri_commands の IPC だけにする。"
     }]
@@ -167,6 +168,22 @@ impl.Bind(ref.requirement("ipc_contract_is_checked_on_both_sides")) {
     ]
 }
 
+ael.Invariant("preset_files_are_never_silently_overwritten") {
+    category = "safety"
+    title = "preset のファイルを黙って上書きしない"
+    statement = "読めない JSON は隔離し、知らない schema_version と保存先の別のファイルは変えない。同梱 preset は変更と削除を拒否する。"
+    scope = [ref.component("desktop_shell")]
+}
+
+impl.Bind(ref.invariant("preset_files_are_never_silently_overwritten")) {
+    verified_by = [
+        impl.symbol("broken_files_are_quarantined_and_the_others_are_read", "src-tauri/tests/presets.rs")
+        impl.symbol("an_unknown_schema_version_is_kept_and_never_overwritten", "src-tauri/tests/presets.rs")
+        impl.symbol("bundled_presets_are_listed_read_only_and_can_be_duplicated", "src-tauri/tests/presets.rs")
+        impl.symbol("a_saved_preset_is_restored_by_a_new_store", "src-tauri/tests/presets.rs")
+    ]
+}
+
 impl.Bind(ref.component("web_ui")) {
     owns = [impl.glob("src/**")]
     code = [impl.symbol("App"), impl.symbol("SCREENS", file = "src/screens.ts")]
@@ -200,6 +217,17 @@ ael.Requirement("web_ui_elevation_distance") {
 impl.Bind(ref.requirement("web_ui_elevation_distance")) {
     verified_by = [
         impl.file("src/components/range-field.test.tsx")
+    ]
+}
+
+ael.Requirement("web_ui_preset_manager") {
+    title = "preset の管理画面"
+    statement = "web_ui は同梱 preset に編集と削除を出さず、複製して編集でき、読めなかったファイルの警告を起動直後の画面に表示する。"
+}
+
+impl.Bind(ref.requirement("web_ui_preset_manager")) {
+    verified_by = [
+        impl.file("src/screens/presets.test.tsx")
     ]
 }
 

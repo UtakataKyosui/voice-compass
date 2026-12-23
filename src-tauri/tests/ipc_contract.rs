@@ -6,15 +6,19 @@
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
+use tauri::Manager as _;
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_context, noop_assets};
 use tauri::webview::InvokeRequest;
 use tauri::{WebviewWindow, WebviewWindowBuilder};
+use tempfile::TempDir;
+use voice_compass_lib::commands::Presets;
 use voice_compass_lib::dto::{
     CancelRenderRequest, DeletePresetRequest, DeviceList, EngineErrorEvent, EngineStateEvent,
     LevelsEvent, PresetList, RenderProgressEvent, Request, SavePresetRequest, SetParametersRequest,
     StartLiveRequest, StartRenderRequest, StartRenderResponse, StopLiveRequest, decode,
 };
 use voice_compass_lib::error::{ErrorCode, IpcError};
+use voice_compass_lib::presets::PresetStore;
 
 fn fixture(text: &str) -> Value {
     serde_json::from_str(text).expect("fixture は JSON")
@@ -113,24 +117,38 @@ fn the_error_codes_are_exactly_those_of_the_fixture() {
     }
 }
 
-fn window() -> WebviewWindow<MockRuntime> {
+/// preset の保存先を一時ディレクトリにした mock のアプリ。
+struct App {
+    window: WebviewWindow<MockRuntime>,
+    _directory: TempDir,
+}
+
+fn app() -> App {
+    let directory = TempDir::new().expect("tempdir");
     let app = voice_compass_lib::register_commands(tauri::test::mock_builder())
         .build(mock_context(noop_assets()))
         .expect("mock の app を作れる");
-    WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default())
+    app.manage(Presets::new(PresetStore::new(
+        directory.path().to_path_buf(),
+    )));
+    let window = WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default())
         .build()
-        .expect("window を作れる")
+        .expect("window を作れる");
+    App {
+        window,
+        _directory: directory,
+    }
 }
 
-/// UI と同じ名前と引数で invoke し、失敗の内容を返す。
-fn invoke_error(window: &WebviewWindow<MockRuntime>, command: &str, body: Value) -> Value {
+/// UI と同じ名前と引数で invoke する。失敗は `Err` に内容を返す。
+fn invoke(app: &App, command: &str, body: Value) -> Result<Value, Value> {
     let url = if cfg!(windows) {
         "http://tauri.localhost"
     } else {
         "tauri://localhost"
     };
     get_ipc_response(
-        window,
+        &app.window,
         InvokeRequest {
             cmd: command.to_owned(),
             callback: tauri::ipc::CallbackFn(0),
@@ -141,15 +159,29 @@ fn invoke_error(window: &WebviewWindow<MockRuntime>, command: &str, body: Value)
             invoke_key: INVOKE_KEY.to_owned(),
         },
     )
-    .expect_err("失敗を返す")
+    .map(|body| body.deserialize().expect("JSON の応答"))
 }
 
+/// まだ処理がない command。
+const PENDING: [&str; 6] = [
+    "list_devices",
+    "start_live",
+    "stop_live",
+    "set_parameters",
+    "start_render",
+    "cancel_render",
+];
+
 #[test]
-fn nine_commands_are_registered_and_never_report_false_success() {
-    let window = window();
+fn every_command_is_registered_and_pending_ones_never_report_false_success() {
+    let app = app();
     for case in cases() {
+        // 処理がある command の正常系は、別のテストで確かめる。
+        if case.error.is_null() && !PENDING.contains(&case.command.as_str()) {
+            continue;
+        }
         let body = json!({ "request": case.request });
-        let error = invoke_error(&window, &case.command, body);
+        let error = invoke(&app, &case.command, body).expect_err("失敗を返す");
         let expected = match case.error {
             Value::Null => json!("not_implemented"),
             code => code,
@@ -159,15 +191,40 @@ fn nine_commands_are_registered_and_never_report_false_success() {
         assert!(error["retryable"].is_boolean(), "retryable: {error}");
         assert!(error.get("details").is_some(), "details: {error}");
     }
-    for command in ["list_devices", "list_presets"] {
-        let error = invoke_error(&window, command, json!({}));
-        assert_eq!(error["code"], "not_implemented", "{command}");
-    }
+    let error = invoke(&app, "list_devices", json!({})).expect_err("未実装");
+    assert_eq!(error["code"], "not_implemented", "list_devices");
+}
+
+#[test]
+fn preset_commands_save_list_and_delete() {
+    let app = app();
+    let request = |command: &str| {
+        let case = cases()
+            .into_iter()
+            .find(|case| case.command == command && case.name == "valid")
+            .expect("正常系の fixture");
+        json!({ "request": case.request })
+    };
+    let ids = || {
+        let list = invoke(&app, "list_presets", json!({})).expect("一覧");
+        list["presets"]
+            .as_array()
+            .expect("配列")
+            .iter()
+            .map(|preset| preset["id"].clone())
+            .collect::<Vec<_>>()
+    };
+    let bundled = ids();
+
+    invoke(&app, "save_preset", request("save_preset")).expect("保存できる");
+    assert!(ids().contains(&json!("user.sample")), "一覧に出る");
+    invoke(&app, "delete_preset", request("delete_preset")).expect("削除できる");
+    assert_eq!(ids(), bundled, "元に戻る");
 }
 
 #[test]
 fn greet_is_gone() {
-    let error = invoke_error(&window(), "greet", json!({ "name": "x" }));
+    let error = invoke(&app(), "greet", json!({ "name": "x" })).expect_err("失敗する");
     assert!(
         error.as_str().is_some_and(|text| text.contains("greet")),
         "登録されていない: {error}"
