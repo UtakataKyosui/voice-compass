@@ -284,3 +284,54 @@ fn missing_wrong_type_and_empty_fields_are_rejected() {
         "NaN は JSON でない"
     );
 }
+
+#[test]
+fn bundled_presets_have_the_specified_values_and_round_trip() {
+    let expected = [
+        ("builtin.whisper.v1", "Whisper", (2.0, -1.0), 0.0),
+        ("builtin.tapping.v1", "Tapping", (0.0, 0.0), 0.0),
+        ("builtin.brushing.v1", "Brushing", (0.0, -2.0), 0.05_f32),
+        ("builtin.orbit.v1", "Orbit", (0.0, 0.0), 0.0),
+    ];
+    let presets = preset::bundled().expect("読める");
+    assert_eq!(presets.len(), expected.len(), "数");
+    for (preset, (id, name, eq, wet)) in presets.iter().zip(expected) {
+        let settings = preset.chain_settings();
+        assert_eq!((preset.id(), preset.name()), (id, name), "id");
+        assert_eq!((settings.eq.low_db(), settings.eq.high_db()), eq, "{id}");
+        assert_eq!(settings.reverb.value().to_bits(), wet.to_bits(), "{id}");
+        assert_eq!(
+            settings.master_gain.db().to_bits(),
+            (-12.0_f32).to_bits(),
+            "{id}"
+        );
+        let json = preset.to_json().expect("書ける");
+        assert_eq!(&Preset::parse(&json).expect("読める"), preset, "{id}: 往復");
+    }
+}
+
+/// Orbit は仰角 0°、距離 1m で、正面、右、後ろ、左の順（時計回り）に 8 秒で 1 周する。
+/// ほかの 3 つは動かない。
+#[test]
+fn the_orbit_preset_goes_around_once_clockwise_in_8_s() {
+    let presets = preset::bundled().expect("読める");
+    let (orbit, fixed) = presets.split_last().expect("4 つ");
+    assert!(fixed.iter().all(|p| p.trajectory().is_none()), "固定の位置");
+    let trajectory = orbit.trajectory().expect("軌跡がある");
+    let last = trajectory.keyframes().last().expect("キーがある");
+    assert_eq!(last.time_s.to_bits(), 8.0_f64.to_bits(), "8 秒");
+    // 0.5 秒ごとに 22.5° ずつ正方向（右回り）に進む。方位は [-180, 180)。
+    let mut azimuth = 0.0_f32;
+    for step in 0..=16_u8 {
+        let position = trajectory.position_at(f64::from(step) * 0.5);
+        let difference = (position.azimuth_deg - azimuth).rem_euclid(360.0);
+        assert!(
+            difference.min(360.0 - difference) <= 1e-3,
+            "{step}: {} != {azimuth}",
+            position.azimuth_deg
+        );
+        assert_eq!(position.elevation_deg.to_bits(), 0.0_f32.to_bits(), "仰角");
+        assert_eq!(position.distance_m.to_bits(), 1.0_f32.to_bits(), "距離");
+        azimuth += 22.5;
+    }
+}

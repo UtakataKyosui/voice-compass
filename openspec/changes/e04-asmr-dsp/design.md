@@ -106,6 +106,14 @@ HRTF を除いたエフェクト全体の 1 block の処理時間は、最悪値
 - 書いて読み直したときにキーの時刻（f64）が変わらないように、`serde_json` の `float_roundtrip` を使う。feature は統合されるので、preset を含むビルドでは軌跡 JSON の読み込みも同じ丸めになる
 - 却下: 軌跡を読み捨てる案。保存した preset の動きが黙って失われる
 
+### D16. 同梱 preset の位置と版（実装時の判断、要レビュー）
+- Whisper、Tapping、Brushing の位置は #11 と Issue にないので、`vc-render` の既定の正面（方位 0°、仰角 0°、距離 1m）にする
+- #11 の「聴感評価を踏まえた変更は version 更新」は、schema に preset の版のフィールドがないので、`id` の末尾（`builtin.whisper.v1`）を上げる
+- Orbit は、0、2、4、6、8 秒に方位 0、90、180、270、360°（仰角 0°、距離 1m）のキーを持つ。方位は右が正なので、増える向きが時計回りになる。`position` は正面にする
+- Orbit は全キーが入力の終端以下という E-02 の検査を受けるので、8 秒より短い入力は拒否される。入力に合わせた繰り返しや伸縮はしない
+- サンプル WAV はリポジトリに置かず、`render_presets` で固定 seed の雑音（8 秒）から作る
+- 却下: schema に版のフィールドを足す案。#11 の確定したフィールドにない
+
 ## Risks / Trade-offs
 
 - limiter の lookahead 240 frames（5ms）が live の E2E 遅延に加わる。E-03 の目標 p95 30ms に収まらない可能性がある

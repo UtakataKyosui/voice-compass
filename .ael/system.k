@@ -695,9 +695,13 @@ impl.Bind(ref.component("preset")) {
 }
 
 impl.Bind(ref.component("preset").operation("parse")) {
-    code = [impl.symbol("Preset::parse", "crates/preset/src/lib.rs")]
+    code = [
+        impl.symbol("Preset::parse", "crates/preset/src/lib.rs")
+        impl.symbol("bundled", "crates/preset/src/lib.rs")
+    ]
     verified_by = [
         impl.symbol("round_trip_keeps_every_setting", "crates/preset/tests/schema.rs")
+        impl.symbol("the_orbit_preset_goes_around_once_clockwise_in_8_s", "crates/preset/tests/schema.rs")
         impl.symbol("unknown_versions_are_rejected_first", "crates/preset/tests/schema.rs")
         impl.symbol("out_of_range_and_non_finite_values_name_the_field", "crates/preset/tests/schema.rs")
         impl.symbol("recording_paths_and_device_ids_are_not_part_of_the_schema", "crates/preset/tests/schema.rs")
@@ -705,6 +709,8 @@ impl.Bind(ref.component("preset").operation("parse")) {
         impl.symbol("keyframe_times_survive_a_round_trip_exactly", "crates/preset/tests/schema.rs")
         impl.symbol("trajectory_errors_name_the_field_inside_the_preset", "crates/preset/tests/schema.rs")
         impl.symbol("the_distance_range_applies_to_the_position_and_the_trajectory", "crates/preset/tests/schema.rs")
+        impl.symbol("bundled_presets_have_the_specified_values_and_round_trip", "crates/preset/tests/schema.rs")
+        impl.symbol("every_bundled_preset_reproduces_its_output", "crates/voice-compass-cli/tests/presets.rs")
     ]
 }
 

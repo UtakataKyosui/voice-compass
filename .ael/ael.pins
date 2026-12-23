@@ -369,6 +369,10 @@
         "crates::preset::src::lib::Preset::parse": {
           "file": "crates/preset/src/lib.rs",
           "signature_hash": "5908d6354da6ed3dd12ad72133d9eb018fb2ed9f7241f53b5bd5cd8c1e4d39c3"
+        },
+        "crates::preset::src::lib::bundled": {
+          "file": "crates/preset/src/lib.rs",
+          "signature_hash": "31db539cc625137664d1bebff98fa595edde7f78c02be7cfca5a007a7bd89523"
         }
       },
       "verifier_symbols": {
@@ -376,6 +380,11 @@
           "file": "crates/preset/tests/schema.rs",
           "signature_hash": "08735af0c04ab4cd35a28dabfaeb423af2a558d2f608a98234bd9bcf610132b6",
           "body_hash": "20bf766c714e6eb0d1ab39631affd190ed43e94a50e5b72df34843fc98303c15"
+        },
+        "crates::preset::tests::schema::bundled_presets_have_the_specified_values_and_round_trip": {
+          "file": "crates/preset/tests/schema.rs",
+          "signature_hash": "de22e2f98c745125856d866671601d8f92b521c4ff2e2d7dc5a64d9f339e6056",
+          "body_hash": "b638d8190f552a609fe423fc06d06b3d8bc2f9fd2069c7cd415ed9bc6e1f80ae"
         },
         "crates::preset::tests::schema::keyframe_times_survive_a_round_trip_exactly": {
           "file": "crates/preset/tests/schema.rs",
@@ -402,6 +411,11 @@
           "signature_hash": "db5d6c6b890be6b8d5f72517749c25ce4b5a97fa73e5aab8503eae96c98ea71c",
           "body_hash": "71d9c33b600e5719e7fd1d19f0bbd9117651d48bd5611e58a1e73172ca29918c"
         },
+        "crates::preset::tests::schema::the_orbit_preset_goes_around_once_clockwise_in_8_s": {
+          "file": "crates/preset/tests/schema.rs",
+          "signature_hash": "600f8883eb3fcd4ef4cf761429523fa4ffc8369358d6024698ce07ab64386132",
+          "body_hash": "c981a67156b68b012f2cd69e3f70795e5d3d67d80c43b83b7d0244b52cd8aa06"
+        },
         "crates::preset::tests::schema::trajectory_errors_name_the_field_inside_the_preset": {
           "file": "crates/preset/tests/schema.rs",
           "signature_hash": "72c83841fb1fea2eaca4cf742db1adc5afe3f3af17f1c8c65fd737567cc9ce98",
@@ -411,6 +425,11 @@
           "file": "crates/preset/tests/schema.rs",
           "signature_hash": "1caa2dc918d5dd14ceff9bcebdff80282cf873034197a0951ae76d30ee07a536",
           "body_hash": "7cb1884b59b491f201ee454b2565a9dfd0b9d2427608a026d2045d9cf5e79949"
+        },
+        "crates::voice-compass-cli::tests::presets::every_bundled_preset_reproduces_its_output": {
+          "file": "crates/voice-compass-cli/tests/presets.rs",
+          "signature_hash": "e98065dcd91a7ce6e5d5fc9916fcb50a5dc38d966d1ddddae2ee4273853f9714",
+          "body_hash": "c93c8317f504e5641f3e236779e99b77c7a5639728c5d1d857aec8b6048c6f01"
         }
       }
     },
