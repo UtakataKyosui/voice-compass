@@ -17,5 +17,5 @@
 
 ## 4. docs と判定（user-docs、release-gate）
 
-- [ ] 4.1 利用者向け docs を書く（07-07、#107）
+- [ ] 4.1 利用者向け docs を書く（07-07、#107。docs は作成済み。人による初回導入の確認は未実測）
 - [ ] 4.2 release checklist と version 方針を作る（07-08、#108）

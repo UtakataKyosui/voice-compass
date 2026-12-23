@@ -46,13 +46,24 @@ voice-compass/
 | `steam-audio-sys` | SDK のバインディング | なし |
 | `trajectory` | 軌跡 JSON schema v1 の読み込み、検証、補間 | `audio-core`、serde、serde_json |
 | `voice-compass-cli` | `vc-render` の引数とレポート | `offline-render`、`audio-core`、`audio-io` |
-| `voice-compass`（`src-tauri`） | Tauri アプリ、UI との橋渡し | 上記すべて |
+| `voice-compass`（`src-tauri`） | Tauri アプリ、UI との橋渡し | 上記すべて。`live-capture` と `live-record` は feature `live` のときだけ |
 
 依存は `src-tauri` / `voice-compass-cli` → `audio-io` / `spatial-dsp` → `audio-core` の一方向とする。
 `audio-core` は Tauri、cpal、hound、各種 SDK に依存しない。これにより `cargo test -p audio-core` は
 Tauri のシステムライブラリ（webkit2gtk など）も Tauri ランタイムも無い環境で動く。
 
 未実装の crate は空のまま追加しない。必要になった Issue で members に足す。
+
+## デスクトップシェルと UI の境界
+
+UI（`src/`）は Tauri の command と event だけで Rust を呼ぶ。引数の型は `src-tauri/src/dto.rs`、エラーの code は `src-tauri/src/error.rs` にある。
+
+| 種類 | 常に使える | feature `live` のときだけ |
+| --- | --- | --- |
+| command | `app_features`、`list_devices`、`get_diagnostics`、`start_render`、`cancel_render`、`reveal_output`、`export_trajectory`、`list_presets`、`save_preset`、`delete_preset` | `start_live`、`stop_live`、`set_parameters`、`set_live_muted`、`start_recording`、`stop_recording` |
+| event | `render_progress` | `engine_state`、`engine_error`、`levels`、`recording_state` |
+
+録音は Live の制御 thread が `live_capture::Recorder` を持って行う。`start_recording` は録音先と上書きの指定を `live_record::RecordOptions` にして始め、`stop_recording` は停止を指示するだけで待たない。`recording_state` は開始で `recording`、確定の後に `finished`（ファイルごとの状態、保存できた frames、失敗の原因）を 1 回ずつ送る。
 
 ## workspace の決定事項
 

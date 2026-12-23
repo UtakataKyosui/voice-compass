@@ -237,6 +237,7 @@ process(mono[1024]) → left[1024], right[1024]
 - 共通 DSP chain（`crates/effects` の `Chain`、E-04）は、`latency_frames` を HRTF の L に limiter の lookahead 240 を足した値、`tail_frames` を HRTF の T に reverb が ON なら 2 秒（96,000 frames）を足した値にする。offline の flush の上限は 200,000 frames。
 - ライブの DSP worker も同じ `Chain` を通す。live は L（limiter の 240 を含む）を捨てられないので、そのまま遅延になる。出力側の ring の値は master gain と limiter の後、出力 callback のミュートの前である。
 - 録音はこの位置で分岐する。DSP worker は block ごとに同じ値を出力の受け口（`live_audio::OutputTap`）にも渡し、`live-capture` が録音専用の queue（`live-record`、96,000 frames）へ積む。ミュートと Unmute の ramp は録音に掛からない。受け口の付け外しは bounded SPSC で行い、worker は受け口を破棄せず制御側へ返す（e06-record-routing の D10、#99）。
+- 録音の操作はデスクトップシェル（`src-tauri`、feature `live`）が受ける。Live の制御 thread が `live-capture` の `Recorder` を持ち、command `start_recording` と `stop_recording` で始めて止め、結果を event `recording_state` で UI に返す。ファイル名と分割は `live-record` が決める（[アーキテクチャ](ARCHITECTURE.md#デスクトップシェルと-ui-の境界)、e06-record-routing の D11）。
 
 ### 具体例
 
