@@ -395,12 +395,62 @@ ael.Invariant("live_audio_rejects_before_open") {
 }
 
 impl.Bind(ref.invariant("live_audio_rejects_before_open")) {
-    unverified = [impl.Gap { reason = "判定は crates/live-audio/tests/devices.rs::output_without_48khz_is_rejected_with_reason などが守る。実機の backend が申告と違う形式で開く回帰は検出できない。verified_by は利用者が ael pin を承認した後に足す" }]
+    verified_by = [
+        impl.symbol("output_without_48khz_is_rejected_with_reason", "crates/live-audio/tests/devices.rs")
+    ]
+    unverified = [impl.Gap { reason = "実機の backend が申告と違う形式で開く回帰は検出できない" }]
+}
+
+ael.Invariant("live_audio_selected_channel_only") {
+    title = "選んだ 1ch だけを使う"
+    statement = "live_audio の入力は選んだ 1ch だけを [-1, 1] の有限値にして下流へ渡し、複数チャネルを平均化しない。"
+    category = "consistency"
+    scope = [ref.component("live_audio")]
+}
+
+impl.Bind(ref.invariant("live_audio_selected_channel_only")) {
+    verified_by = [
+        impl.symbol("stereo_input_defaults_to_the_first_channel_without_averaging", "crates/live-audio/tests/input.rs")
+    ]
+    unverified = [impl.Gap { reason = "OS が開いた構成の中で混ぜる回帰は検出できない" }]
+}
+
+ael.Invariant("live_audio_ring_never_blocks") {
+    title = "ring は待たずに数える"
+    statement = "live_audio の ring は満杯で新規 frame を捨て、空で無音を返し、どちらも待たずに回数と frames を数える。"
+    category = "safety"
+    scope = [ref.component("live_audio")]
+}
+
+impl.Bind(ref.invariant("live_audio_ring_never_blocks")) {
+    verified_by = [
+        impl.symbol("full_ring_keeps_old_frames_and_counts_dropped_new_ones", "crates/live-audio/tests/ring.rs")
+        impl.symbol("empty_ring_is_filled_with_silence_and_counted", "crates/live-audio/tests/ring.rs")
+    ]
+    unverified = [impl.Gap { reason = "callback 内の確保とロックは監査（#69）まで検査しない" }]
+}
+
+ael.Invariant("live_audio_bounded_correction") {
+    title = "クロック補正は上限内でゆっくり変わる"
+    statement = "live_audio の入力クロック補正は ±1000ppm 以内で、変化は 100ppm/秒以下である。"
+    category = "safety"
+    scope = [ref.component("live_audio")]
+}
+
+impl.Bind(ref.invariant("live_audio_bounded_correction")) {
+    verified_by = [
+        impl.symbol("correction_is_clamped_and_changes_slowly", "crates/live-audio/src/drift.rs")
+        impl.file("crates/live-audio/tests/drift.rs")
+    ]
+    unverified = [impl.Gap { reason = "実機のクロック差は測っていない" }]
 }
 
 ael.Operation(ref.component("live_audio"), "start") {
     title = "ライブ経路の開始"
-    preserves = [ref.invariant("live_audio_rejects_before_open")]
+    preserves = [
+        ref.invariant("live_audio_rejects_before_open")
+        ref.invariant("live_audio_selected_channel_only")
+    ]
     statement = "選んだ入出力デバイスで stream を開き、DSP worker を起動して Running にする（e03-realtime-audio の live-device、live-pipeline、live-safety、Issue #10）。"
     pre = [
         "状態は Stopped。"
@@ -422,6 +472,10 @@ ael.Operation(ref.component("live_audio"), "start") {
 
 ael.Operation(ref.component("live_audio"), "run_realtime") {
     title = "リアルタイム処理の実行中の約束"
+    preserves = [
+        ref.invariant("live_audio_ring_never_blocks")
+        ref.invariant("live_audio_bounded_correction")
+    ]
     statement = "Running 中の入力 callback、DSP worker、出力 callback が守る約束（e03-realtime-audio の live-pipeline、live-control、live-safety、live-measurement、Issue #10）。"
     pre = ["状態は Running。"]
     post = [

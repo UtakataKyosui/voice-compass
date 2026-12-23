@@ -29,6 +29,8 @@ pub enum LiveError {
     DeviceLost,
     /// 他が使用中などで、一時的に使えない。
     DeviceBusy,
+    /// 非同期リサンプラーの初期化か処理に失敗した。
+    Resampler,
     /// その他の backend のエラー。
     Backend { message: String },
 }
@@ -83,6 +85,7 @@ impl fmt::Display for LiveError {
             Self::PermissionDenied => f.write_str("OS が音声デバイスの権限を拒否しました"),
             Self::DeviceLost => f.write_str("音声デバイスが切断されたか、使えなくなりました"),
             Self::DeviceBusy => f.write_str("音声デバイスが使用中です"),
+            Self::Resampler => f.write_str("リサンプラーの処理に失敗しました"),
             Self::Backend { message } => write!(f, "音声 backend のエラー: {message}"),
         }
     }
