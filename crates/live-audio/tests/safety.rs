@@ -192,3 +192,19 @@ fn twenty_stop_start_cycles_with_a_real_worker_thread() {
         assert_eq!(session.state(), LiveState::Stopped, "{cycle}");
     }
 }
+
+#[test]
+fn a_gap_without_callbacks_stops_muted_and_does_not_resume() {
+    // スリープ復帰の 1 つの形: 制御側の時刻に停止の分が含まれ、callback より先に周回する。
+    let mut rig = Rig::new(1.0);
+    rig.start();
+    rig.session.unmute().expect("Running");
+    rig.tick(0.5);
+    assert_eq!(rig.poll_after(Duration::from_secs(600)), LiveState::Faulted);
+    assert_eq!(rig.session.cause(), Some(&Cause::NoOutputProgress));
+    assert!(rig.session.is_muted());
+    for _ in 0..100 {
+        assert!(rig.tick(0.5).iter().all(|frame| *frame == [0.0, 0.0]));
+        assert_eq!(rig.session.state(), LiveState::Faulted);
+    }
+}

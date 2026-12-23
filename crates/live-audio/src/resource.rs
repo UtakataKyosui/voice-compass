@@ -11,7 +11,7 @@ use spatial_dsp::bench::env;
 
 use crate::SAMPLE_RATE_HZ;
 use crate::measure::{Range, dropouts_between};
-use crate::session::Metrics;
+use crate::session::{LiveState, Metrics};
 
 /// process の使用量の 1 回の読み取り。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -236,6 +236,193 @@ impl ResourceSummary {
                 100.0 * self.headroom(block_frames)
             ),
         );
+        out
+    }
+}
+
+/// 合否を判定する soak の長さ（#14、e07-release-quality の resource-soak）。
+pub const SOAK_DURATION: Duration = Duration::from_hours(1);
+/// RSS の増加を測り始める時点。
+pub const RSS_WARM_UP: Duration = Duration::from_mins(5);
+/// [`RSS_WARM_UP`] から終了までの RSS の増加の上限（20MiB）。
+pub const RSS_GROWTH_LIMIT_KIB: u64 = 20 * 1024;
+/// 記録に RSS の推移を書く間隔。
+const RSS_TREND_INTERVAL: Duration = Duration::from_mins(5);
+
+/// [`RSS_WARM_UP`] からの常駐メモリ。終了時の増加は残った分、最大の増加との差は
+/// 一時的に増えて戻った分。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RssGrowth {
+    /// 起点の常駐メモリ（KiB）。
+    pub baseline_kib: u64,
+    /// 終了時の常駐メモリ（KiB）。
+    pub end_kib: u64,
+    /// 起点から終了までの最大の常駐メモリ（KiB）。
+    pub peak_kib: u64,
+}
+
+impl RssGrowth {
+    /// 起点から終了時までの増加（KiB）。減っていれば 0。
+    #[must_use]
+    pub const fn retained_kib(self) -> u64 {
+        self.end_kib.saturating_sub(self.baseline_kib)
+    }
+
+    /// 最大値のうち、終了までに戻った分（KiB）。
+    #[must_use]
+    pub const fn transient_kib(self) -> u64 {
+        let end = if self.end_kib > self.baseline_kib {
+            self.end_kib
+        } else {
+            self.baseline_kib
+        };
+        self.peak_kib.saturating_sub(end)
+    }
+}
+
+/// soak が満たさなかった条件。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SoakFailure {
+    /// 終了時に Running でない。
+    Stopped,
+    /// warm-up の後にドロップアウトがある。
+    Dropouts,
+    /// RSS の増加が上限を超える。
+    RssGrowth,
+}
+
+/// soak の判定。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Judgement {
+    /// 長さが足り、条件をすべて満たす。
+    Pass,
+    /// 満たさない条件がある。
+    Fail(Vec<SoakFailure>),
+    /// 失敗はないが、合否を判定できる長さがない。
+    NotJudged,
+}
+
+/// soak の 1 回の結果。クラッシュはこの型では分からないので、終了コードと OS の記録で確かめる。
+#[derive(Debug, Clone, PartialEq)]
+pub struct SoakResult {
+    /// 実行した時間。
+    pub elapsed: Duration,
+    /// 停止を指示する直前の状態。
+    pub state: LiveState,
+    /// ドロップアウトを数え始める時点。
+    pub dropout_warm_up: Duration,
+    /// 開始からの読み取り。時刻の順。
+    pub samples: Vec<Sample>,
+}
+
+impl SoakResult {
+    /// warm-up の後のドロップアウト。warm-up より後まで続かなければ `None`。
+    #[must_use]
+    pub fn dropouts(&self) -> Option<u64> {
+        let first = self
+            .samples
+            .iter()
+            .find(|s| s.elapsed >= self.dropout_warm_up)?;
+        Some(dropouts_between(
+            &first.metrics,
+            &self.samples.last()?.metrics,
+        ))
+    }
+
+    /// [`RSS_WARM_UP`] からの RSS。起点より後の読み取りがなければ `None`。
+    #[must_use]
+    pub fn rss_growth(&self) -> Option<RssGrowth> {
+        let start = self.samples.iter().position(|s| s.elapsed >= RSS_WARM_UP)?;
+        let window = &self.samples[start..];
+        if window.len() < 2 {
+            return None;
+        }
+        Some(RssGrowth {
+            baseline_kib: window.first()?.usage.rss_kib,
+            end_kib: window.last()?.usage.rss_kib,
+            peak_kib: window.iter().map(|s| s.usage.rss_kib).max()?,
+        })
+    }
+
+    /// 合否。短い実行でも、停止、ドロップアウト、RSS の超過は失敗にする。
+    #[must_use]
+    pub fn judge(&self) -> Judgement {
+        let (dropouts, rss) = (self.dropouts(), self.rss_growth());
+        let failures: Vec<SoakFailure> = [
+            (self.state != LiveState::Running, SoakFailure::Stopped),
+            (dropouts.is_some_and(|n| n > 0), SoakFailure::Dropouts),
+            (
+                rss.is_some_and(|r| r.retained_kib() > RSS_GROWTH_LIMIT_KIB),
+                SoakFailure::RssGrowth,
+            ),
+        ]
+        .into_iter()
+        .filter_map(|(failed, failure)| failed.then_some(failure))
+        .collect();
+        if !failures.is_empty() {
+            Judgement::Fail(failures)
+        } else if self.elapsed >= SOAK_DURATION && dropouts.is_some() && rss.is_some() {
+            Judgement::Pass
+        } else {
+            Judgement::NotJudged
+        }
+    }
+
+    /// 判定と RSS の推移の Markdown。
+    #[must_use]
+    pub fn to_markdown(&self) -> String {
+        let mut out = String::from("| 項目 | 値 |\n| --- | --- |\n");
+        // String への書き込みは失敗しない。
+        let _ = writeln!(
+            out,
+            "| 実行した時間 | {:.0} 秒 |",
+            self.elapsed.as_secs_f64()
+        );
+        let _ = writeln!(out, "| 終了時の状態 | {:?} |", self.state);
+        let dropouts = self
+            .dropouts()
+            .map_or_else(|| "未測定".to_owned(), |n| n.to_string());
+        let _ = writeln!(
+            out,
+            "| {:.0} 秒より後のドロップアウト | {dropouts} |",
+            self.dropout_warm_up.as_secs_f64()
+        );
+        let rss = self.rss_growth().map_or_else(
+            || "未測定".to_owned(),
+            |r| {
+                format!(
+                    "起点 {} / 終了 {} / 最大 {} KiB、残った増加 {} KiB、戻った増加 {} KiB",
+                    r.baseline_kib,
+                    r.end_kib,
+                    r.peak_kib,
+                    r.retained_kib(),
+                    r.transient_kib()
+                )
+            },
+        );
+        let _ = writeln!(out, "| 5 分からの RSS | {rss} |");
+        let judgement = match self.judge() {
+            Judgement::Pass => "合格（クラッシュは別に確かめる）".to_owned(),
+            Judgement::Fail(failures) => format!("不合格 {failures:?}"),
+            Judgement::NotJudged => "未判定（60 分に満たない）".to_owned(),
+        };
+        let _ = writeln!(out, "| 判定 | {judgement} |");
+        out.push_str("\n| 経過 秒 | RSS KiB |\n| --- | --- |\n");
+        let mut next = Duration::ZERO;
+        let last = self.samples.len().saturating_sub(1);
+        for (index, sample) in self.samples.iter().enumerate() {
+            if sample.elapsed >= next || index == last {
+                let _ = writeln!(
+                    out,
+                    "| {:.0} | {} |",
+                    sample.elapsed.as_secs_f64(),
+                    sample.usage.rss_kib
+                );
+                while next <= sample.elapsed {
+                    next += RSS_TREND_INTERVAL;
+                }
+            }
+        }
         out
     }
 }

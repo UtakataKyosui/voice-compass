@@ -48,6 +48,7 @@ DSP 単体の計測（`hrtf-dsp-benchmark.md`、#22）とは別の記録。実�
 `STEAM_AUDIO_SDK_DIR=... cargo run --release -p live-audio --features steam-audio --example soak -- <入力id> <出力id> 60 60; echo "exit=$?"`
 
 - 合格: クラッシュ 0 回、warm-up（既定 60 秒）後のドロップアウト（両 ring の overflow と underflow の回数）が 0 で、終了時の状態が Running。終了コード 0。
+- 5 分からの RSS の増加の条件（#104）と記録の書式は `soak.md`。
 - 未達なら #10 を完了にしない。終了時の状態、原因、観測値を記録する。
 - クラッシュは終了コードと OS のクラッシュの記録で確かめる。
 
