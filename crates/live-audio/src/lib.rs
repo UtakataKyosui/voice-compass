@@ -4,6 +4,7 @@
 //! [`fake::FakeBackend`] を使う。Tauri には依存しない。
 
 pub mod backend;
+pub mod control;
 pub mod convert;
 pub mod cpal_backend;
 pub mod device;
@@ -19,6 +20,10 @@ pub mod worker;
 
 pub use backend::{
     AudioBackend, InputSamples, OutputSamples, StreamErrorKind, StreamErrors, StreamHandle,
+};
+pub use control::{
+    Delivery, SETTINGS_QUEUE_CAPACITY, Settings, SettingsReceiver, SettingsSender, Snapshot,
+    settings_queue,
 };
 pub use cpal_backend::CpalBackend;
 pub use device::{

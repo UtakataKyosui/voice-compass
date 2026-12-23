@@ -648,6 +648,22 @@ impl.Bind(ref.invariant("live_audio_dsp_off_callbacks")) {
     unverified = [impl.Gap { reason = "実機の backend の callback thread は試験していない" }]
 }
 
+ael.Invariant("live_audio_settings_are_atomic") {
+    title = "設定は一括で block 境界に適用する"
+    statement = "live_audio は位置と音量を 1 つの snapshot で受け取り、block の先頭でだけ適用する。制御側は queue が満杯でも待たない。"
+    category = "consistency"
+    scope = [ref.component("live_audio")]
+}
+
+impl.Bind(ref.invariant("live_audio_settings_are_atomic")) {
+    verified_by = [
+        impl.symbol("azimuth_and_gain_move_together_and_never_mix_old_and_new", "crates/live-audio/tests/control.rs")
+        impl.symbol("an_update_during_a_block_takes_effect_from_the_next_block", "crates/live-audio/tests/control.rs")
+        impl.symbol("a_full_queue_never_blocks_and_keeps_only_the_latest", "crates/live-audio/tests/control.rs")
+    ]
+    unverified = [impl.Gap { reason = "移動中の聞こえ方は人が試聴していない" }]
+}
+
 ael.Operation(ref.component("live_audio"), "start") {
     title = "ライブ経路の開始"
     preserves = [
@@ -679,6 +695,7 @@ ael.Operation(ref.component("live_audio"), "run_realtime") {
         ref.invariant("live_audio_ring_never_blocks")
         ref.invariant("live_audio_bounded_correction")
         ref.invariant("live_audio_dsp_off_callbacks")
+        ref.invariant("live_audio_settings_are_atomic")
     ]
     statement = "Running 中の入力 callback、DSP worker、出力 callback が守る約束（e03-realtime-audio の live-pipeline、live-control、live-safety、live-measurement、Issue #10）。"
     pre = ["状態は Running。"]

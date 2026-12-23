@@ -6,9 +6,10 @@
 use std::num::NonZeroUsize;
 use std::sync::Arc;
 
-use audio_core::{AudioProcessor, Params};
+use audio_core::{AudioError, AudioProcessor};
 
 use crate::backend::AudioBackend;
+use crate::control::{Delivery, Settings, SettingsSender, settings_queue};
 use crate::device::InputChannel;
 use crate::error::LiveError;
 use crate::input::{InputStream, open_input};
@@ -56,6 +57,7 @@ pub struct Pipeline {
     input: InputStream,
     output: OutputStream,
     worker: Box<dyn WorkerHandle>,
+    settings: SettingsSender,
     status: Arc<WorkerStatus>,
     input_ring: RingMonitor,
     output_ring: RingMonitor,
@@ -74,7 +76,7 @@ impl Pipeline {
         config: &PipelineConfig,
         runner: &mut R,
         factory: ProcessorFactory<P>,
-        position: Params,
+        settings: Settings,
         wrap: W,
     ) -> Result<Self, LiveError>
     where
@@ -95,18 +97,21 @@ impl Pipeline {
         )?;
         let output = open_output(backend, config.output_device.as_deref(), wrap(output_rx))?;
         let status = Arc::new(WorkerStatus::default());
+        let (sender, updates) = settings_queue();
         let worker = runner.spawn(WorkerLaunch {
             factory,
             input: input_rx,
             output: output_tx,
             block: config.block,
-            position,
+            settings,
+            updates,
             status: Arc::clone(&status),
         })?;
         Ok(Self {
             input,
             output,
             worker,
+            settings: sender,
             status,
             input_ring,
             output_ring,
@@ -114,12 +119,27 @@ impl Pipeline {
         })
     }
 
-    /// 起動を進める。`Running` になるまで制御側が繰り返し呼ぶ。待たない。
+    /// 位置と音量を 1 つの snapshot として送り、バージョンを返す。待たない。
+    ///
+    /// # Errors
+    ///
+    /// 不正な設定のとき。直前の設定のまま処理を続ける。
+    pub fn update_settings(&mut self, settings: Settings) -> Result<u64, AudioError> {
+        self.settings.send(settings)
+    }
+
+    /// queue が満杯で手元に残った設定を送る。[`Pipeline::advance`] も呼ぶ。
+    pub fn flush_settings(&mut self) -> Delivery {
+        self.settings.flush()
+    }
+
+    /// 起動を進め、手元に残った設定を送る。制御側が繰り返し呼ぶ。待たない。
     ///
     /// # Errors
     ///
     /// worker の準備か stream の開始に失敗したとき。
     pub fn advance(&mut self) -> Result<Progress, LiveError> {
+        self.settings.flush();
         if self.phase == Phase::AwaitingWorker {
             match self.worker.readiness() {
                 Readiness::Pending => return Ok(Progress::Starting),

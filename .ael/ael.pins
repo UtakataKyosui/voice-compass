@@ -95,6 +95,25 @@
         }
       }
     },
+    "invariant.live_audio_settings_are_atomic": {
+      "verifier_symbols": {
+        "crates::live-audio::tests::control::a_full_queue_never_blocks_and_keeps_only_the_latest": {
+          "file": "crates/live-audio/tests/control.rs",
+          "signature_hash": "0a0f471c72610d86bd9dd9748cd5bcf5d6aee4d23ad2d50a1218b4aea5807abe",
+          "body_hash": "bd7474e6ea4da535865689667316be601586c1f65e2139d201a71a94c0cb5292"
+        },
+        "crates::live-audio::tests::control::an_update_during_a_block_takes_effect_from_the_next_block": {
+          "file": "crates/live-audio/tests/control.rs",
+          "signature_hash": "2339e684c97e44a57b378b0b927b405879388e097f76440c8fcca09749b4eddf",
+          "body_hash": "ef860472340863d24d5bff36dbf5df77466f33b73c988201734700f4cddd8ac3"
+        },
+        "crates::live-audio::tests::control::azimuth_and_gain_move_together_and_never_mix_old_and_new": {
+          "file": "crates/live-audio/tests/control.rs",
+          "signature_hash": "bf887e5dfbe7841980a281b2dea46e1b141316185979ed9a20459580789c550e",
+          "body_hash": "08109964d56476b2faf00f095514384e47a0dd690c0e68c3076a79605e975437"
+        }
+      }
+    },
     "invariant.no_silent_hrtf_substitute": {
       "verifier_symbols": {
         "crates::voice-compass-cli::tests::spatial::engine_name_tells_hrtf_and_test_engine_apart": {
