@@ -2,7 +2,12 @@ import { save } from "@tauri-apps/plugin-dialog";
 import { ErrorNotice } from "@/components/error-notice";
 import { PathField } from "@/components/path-field";
 import { Button } from "@/components/ui/button";
-import type { RecordedFileState, RecordingStateEvent } from "@/ipc/types";
+import type {
+  RecordedFileState,
+  RecordingFailure,
+  RecordingFailureCause,
+  RecordingStateEvent,
+} from "@/ipc/types";
 import { useRecording } from "@/state/recording";
 
 const WAV = [{ name: "WAV", extensions: ["wav"] }];
@@ -12,6 +17,33 @@ const FILE_STATE: Record<RecordedFileState, string> = {
   partial: "途中までを保存しました",
   unfinalized: "確定できませんでした。開けない可能性があります",
 };
+
+/** 録音が失敗した原因ごとの、次の操作。中断は、ライブ経路の原因の案内を出す。 */
+const NEXT_STEP: Record<RecordingFailureCause, string | null> = {
+  queue_overrun: "ほかの処理を減らすか、別の保存先を選んで、録音し直してください。",
+  disk_full: "保存先の空き容量を増やすか、別の保存先を選んで、録音し直してください。",
+  permission_denied: "書き込める場所を選んで、録音し直してください。",
+  interrupted: null,
+  output_exists: "別の名前を選んで、録音し直してください。",
+  io: "保存先の接続を確かめて、録音し直してください。",
+  writer_panicked:
+    "録音先のファイルを確かめてください。アプリを再起動してから録音し直してください。",
+};
+
+/** 失敗の原因と次の操作。`running` は Live がいま実行中か。 */
+function Failure({ failure, running }: { failure: RecordingFailure; running: boolean }) {
+  const next = NEXT_STEP[failure.cause];
+  return (
+    <div className="flex flex-col gap-1">
+      <p role="alert" className="text-destructive">
+        {failure.message}（{failure.cause}）
+      </p>
+      {failure.live_error && <ErrorNotice error={failure.live_error} />}
+      {next && <p>{next}</p>}
+      {running && <p>Live は実行中です。</p>}
+    </div>
+  );
+}
 
 function statusText(latest: RecordingStateEvent | null, saving: boolean): string {
   if (!latest) {
@@ -24,18 +56,14 @@ function statusText(latest: RecordingStateEvent | null, saving: boolean): string
 }
 
 /** 録音の結果。Rust の `RecordReport` の内容をそのまま示す。 */
-function Result({ latest }: { latest: RecordingStateEvent }) {
+function Result({ latest, running }: { latest: RecordingStateEvent; running: boolean }) {
   const result = latest.result;
   if (!result) {
     return <p className="break-all text-sm">録音先: {latest.path}</p>;
   }
   return (
     <div className="flex flex-col gap-1 text-sm">
-      {result.failure && (
-        <p role="alert" className="text-destructive">
-          {result.failure.message}（{result.failure.cause}）
-        </p>
-      )}
+      {result.failure && <Failure failure={result.failure} running={running} />}
       <p>保存できた長さ: {result.saved_frames} frames</p>
       <ul aria-label="録音したファイル">
         {result.files.map((file) => (
@@ -101,7 +129,7 @@ export function RecordPanel({ running }: { running: boolean }) {
       <p aria-live="polite" className="text-sm">
         {statusText(latest, stopping || !running)}
       </p>
-      {latest && <Result latest={latest} />}
+      {latest && <Result latest={latest} running={running} />}
       {error && <ErrorNotice error={error} />}
     </section>
   );

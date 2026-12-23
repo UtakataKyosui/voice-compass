@@ -202,11 +202,16 @@ fn failure(cause: FailureCause) -> RecordingFailure {
             "録音の処理が異常終了しました。保存の状態は分かりません".to_owned(),
         ),
     };
-    RecordingFailure { cause, message }
+    RecordingFailure {
+        cause,
+        message,
+        live_error: None,
+    }
 }
 
-/// 録音の結果を、中身を変えずに DTO にする。
-fn recording_result(report: &RecordReport) -> RecordingResult {
+/// 録音の結果を、中身を変えずに DTO にする。中断の原因はライブ経路が知っているので、
+/// `live_error` を組み合わせる。
+fn recording_result(report: &RecordReport, live_error: Option<IpcError>) -> RecordingResult {
     RecordingResult {
         files: report
             .files
@@ -222,7 +227,10 @@ fn recording_result(report: &RecordReport) -> RecordingResult {
             })
             .collect(),
         saved_frames: report.saved_frames(),
-        failure: report.failure.map(failure),
+        failure: report.failure.map(|cause| RecordingFailure {
+            live_error: live_error.filter(|_| cause == FailureCause::Interrupted),
+            ..failure(cause)
+        }),
     }
 }
 
@@ -231,6 +239,8 @@ fn recording_result(report: &RecordReport) -> RecordingResult {
 struct Take {
     /// 利用者が選んだ録音先。
     path: String,
+    /// 録音中にライブ経路が Faulted になった原因。次の開始で状態機械から消えるので、ここに残す。
+    live_error: Option<IpcError>,
 }
 
 /// Live の状態機械と、録音、変換との排他、event の送信。
@@ -441,6 +451,7 @@ where
             .map_err(|error| capture_error(&error))?;
         self.take = Some(Take {
             path: request.path.clone(),
+            live_error: None,
         });
         self.send_recording(RecordingState::Recording, request.path.clone(), None);
         Ok(())
@@ -463,8 +474,18 @@ where
             return;
         };
         if let Some(take) = self.take.take() {
-            let result = recording_result(&report);
+            let result = recording_result(&report, take.live_error);
             self.send_recording(RecordingState::Finished, take.path, Some(result));
+        }
+    }
+
+    /// Faulted の原因を、結果を送るまで覚える。異常は `poll` でだけ起きるので、その直後に呼ぶ。
+    fn note_fault(&mut self) {
+        let (Some(session), Some(take)) = (&self.session, &mut self.take) else {
+            return;
+        };
+        if session.state() == LiveState::Faulted && take.live_error.is_none() {
+            take.live_error = session.cause().map(|cause| describe(cause).1);
         }
     }
 
@@ -482,6 +503,7 @@ where
         if let Some(session) = &mut self.session {
             session.poll(now);
         }
+        self.note_fault();
         self.forward_changes();
         self.collect_recording();
         self.send_levels(now);

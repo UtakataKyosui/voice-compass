@@ -179,6 +179,8 @@ export interface RecordedFile {
 export interface RecordingFailure {
   cause: RecordingFailureCause;
   message: string;
+  /** `interrupted` のときの、ライブ経路の異常。 */
+  live_error: IpcError | null;
 }
 
 export interface RecordingResult {
