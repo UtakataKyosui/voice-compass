@@ -1,9 +1,14 @@
 //! cpal への薄い adapter。判定のロジックは [`crate::device`] に置き、ここは変換だけにする。
 
-use cpal::traits::{DeviceTrait, HostTrait};
+use std::str::FromStr;
 
-use crate::backend::AudioBackend;
-use crate::device::{ConfigRange, DeviceInfo, DirectionInfo, SampleKind, SampleType};
+use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+
+use crate::SAMPLE_RATE_HZ;
+use crate::backend::{
+    AudioBackend, ErrorCallback, InputCallback, InputSamples, StreamErrorKind, StreamHandle,
+};
+use crate::device::{ConfigRange, DeviceInfo, DirectionInfo, SampleKind, SampleType, StreamSpec};
 use crate::error::LiveError;
 
 /// cpal を使う backend。
@@ -29,6 +34,92 @@ impl AudioBackend for CpalBackend {
             Some(error) if found.is_empty() => Err(error),
             _ => Ok(found),
         }
+    }
+
+    fn open_input(
+        &self,
+        device_id: &str,
+        spec: StreamSpec,
+        mut data: InputCallback,
+        mut error: ErrorCallback,
+    ) -> Result<Box<dyn StreamHandle>, LiveError> {
+        let device = find_device(device_id)?;
+        let stream = device
+            .build_input_stream_raw(
+                stream_config(spec),
+                sample_format(spec.sample_type),
+                move |buffer, _| {
+                    // 開くときに sample 型を指定しているので、合わない型は渡らない。
+                    let samples = match spec.sample_type {
+                        SampleType::F32 => buffer.as_slice().map(InputSamples::F32),
+                        SampleType::I16 => buffer.as_slice().map(InputSamples::I16),
+                        SampleType::U16 => buffer.as_slice().map(InputSamples::U16),
+                    };
+                    if let Some(samples) = samples {
+                        data(samples);
+                    }
+                },
+                move |e| error(stream_error(e.kind())),
+                None,
+            )
+            .map_err(|e| map_error(&e))?;
+        Ok(Box::new(CpalStream(stream)))
+    }
+}
+
+struct CpalStream(cpal::Stream);
+
+impl std::fmt::Debug for CpalStream {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CpalStream").finish_non_exhaustive()
+    }
+}
+
+impl StreamHandle for CpalStream {
+    fn start(&mut self) -> Result<(), LiveError> {
+        self.0.play().map_err(|e| map_error(&e))
+    }
+
+    fn stop(&mut self) -> Result<(), LiveError> {
+        self.0.pause().map_err(|e| map_error(&e))
+    }
+}
+
+fn find_device(device_id: &str) -> Result<cpal::Device, LiveError> {
+    let not_found = || LiveError::DeviceNotFound {
+        id: device_id.to_owned(),
+    };
+    let id = cpal::DeviceId::from_str(device_id).map_err(|_| not_found())?;
+    let host = cpal::host_from_id(id.host()).map_err(|e| map_error(&e))?;
+    host.device_by_id(&id).ok_or_else(not_found)
+}
+
+fn stream_config(spec: StreamSpec) -> cpal::StreamConfig {
+    cpal::StreamConfig {
+        channels: spec.channels,
+        sample_rate: SAMPLE_RATE_HZ,
+        // callback のサイズは固定値を仮定しない。
+        buffer_size: cpal::BufferSize::Default,
+    }
+}
+
+fn sample_format(sample_type: SampleType) -> cpal::SampleFormat {
+    match sample_type {
+        SampleType::F32 => cpal::SampleFormat::F32,
+        SampleType::I16 => cpal::SampleFormat::I16,
+        SampleType::U16 => cpal::SampleFormat::U16,
+    }
+}
+
+fn stream_error(kind: cpal::ErrorKind) -> StreamErrorKind {
+    match kind {
+        cpal::ErrorKind::DeviceNotAvailable => StreamErrorKind::DeviceLost,
+        cpal::ErrorKind::DeviceChanged => StreamErrorKind::DeviceChanged,
+        cpal::ErrorKind::StreamInvalidated => StreamErrorKind::Invalidated,
+        cpal::ErrorKind::PermissionDenied => StreamErrorKind::PermissionDenied,
+        cpal::ErrorKind::Xrun => StreamErrorKind::Xrun,
+        cpal::ErrorKind::RealtimeDenied => StreamErrorKind::RealtimeDenied,
+        _ => StreamErrorKind::Other,
     }
 }
 
@@ -154,8 +245,12 @@ fn map_error(error: &cpal::Error) -> LiveError {
 
 #[cfg(test)]
 mod tests {
-    use super::{QueryError, direction_configs, map_error, query_error, sample_kind};
-    use crate::device::{ConfigRange, SampleKind, SampleType};
+    use super::{
+        QueryError, direction_configs, map_error, query_error, sample_format, sample_kind,
+        stream_config, stream_error,
+    };
+    use crate::backend::StreamErrorKind;
+    use crate::device::{ConfigRange, SampleKind, SampleType, StreamSpec};
     use crate::error::LiveError;
 
     #[test]
@@ -284,6 +379,52 @@ mod tests {
                 QueryError::Failed(LiveError::Backend { .. })
             ),
             "形式の失敗は理由を残す"
+        );
+    }
+
+    #[test]
+    fn stream_errors_keep_disconnect_and_rate_change_apart() {
+        for (kind, expected) in [
+            (
+                cpal::ErrorKind::DeviceNotAvailable,
+                StreamErrorKind::DeviceLost,
+            ),
+            (
+                cpal::ErrorKind::StreamInvalidated,
+                StreamErrorKind::Invalidated,
+            ),
+            (
+                cpal::ErrorKind::PermissionDenied,
+                StreamErrorKind::PermissionDenied,
+            ),
+            (
+                cpal::ErrorKind::DeviceChanged,
+                StreamErrorKind::DeviceChanged,
+            ),
+            (cpal::ErrorKind::Xrun, StreamErrorKind::Xrun),
+            (cpal::ErrorKind::BackendError, StreamErrorKind::Other),
+        ] {
+            assert_eq!(stream_error(kind), expected, "{kind:?} の対応");
+        }
+    }
+
+    #[test]
+    fn streams_are_opened_at_48khz_without_a_fixed_buffer_size() {
+        let config = stream_config(StreamSpec {
+            channels: 2,
+            sample_type: SampleType::I16,
+        });
+        assert_eq!(config.sample_rate, 48_000, "レートは 48kHz");
+        assert_eq!(config.channels, 2, "チャネル数");
+        assert_eq!(
+            config.buffer_size,
+            cpal::BufferSize::Default,
+            "callback サイズは固定しない"
+        );
+        assert_eq!(
+            sample_format(SampleType::I16),
+            cpal::SampleFormat::I16,
+            "sample 型"
         );
     }
 }
