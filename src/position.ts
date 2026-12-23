@@ -41,7 +41,7 @@ export function arrowDirection(key: string): -1 | 0 | 1 {
   return key === "ArrowLeft" || key === "ArrowDown" ? -1 : 0;
 }
 
-/** 0.1 刻みの誤差を残さずに `value` を `delta` だけ動かし、範囲の端で止める。 */
+/** 小数の誤差を残さずに `value` を `delta` だけ動かし、範囲の端で止める。 */
 export function stepWithin(value: number, delta: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, Math.round((value + delta) * 10) / 10));
+  return Math.min(max, Math.max(min, Math.round((value + delta) * 100) / 100));
 }

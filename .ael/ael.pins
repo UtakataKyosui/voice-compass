@@ -29,7 +29,7 @@
     "requirement.web_ui_keyboard_navigation": {
       "verifier_files": {
         "src/App.test.tsx": {
-          "content_hash": "3a7d659cc8e6cb3d2b961ea21aeb78afdbf4b4cf6c3b015029deb485c13139f4"
+          "content_hash": "6dd608e87b2ae7f127043c9c1708da4a05cf68508c8ef205b83e8736ae022956"
         }
       }
     },
@@ -37,6 +37,13 @@
       "verifier_files": {
         "src/components/position-control.test.tsx": {
           "content_hash": "fc65da8fce5f23fe2dfc15d2c5a6a8ad1f43542eb8bcfc463d556b2532b0b090"
+        }
+      }
+    },
+    "requirement.web_ui_preset_manager": {
+      "verifier_files": {
+        "src/screens/presets.test.tsx": {
+          "content_hash": "699ee093e92632b836eacab947a5d6375a9a72c6a44ad9feb808784f959a52d2"
         }
       }
     },
@@ -275,6 +282,30 @@
         }
       }
     },
+    "invariant.preset_files_are_never_silently_overwritten": {
+      "verifier_symbols": {
+        "src-tauri::tests::presets::a_saved_preset_is_restored_by_a_new_store": {
+          "file": "src-tauri/tests/presets.rs",
+          "signature_hash": "f4d622b1766448a86c9200180f985c234f7776e7c4f4078161a6035ba689b461",
+          "body_hash": "9a6546964655fb1626857977209448334e009fe594349a8484f01c5f7bc8d339"
+        },
+        "src-tauri::tests::presets::an_unknown_schema_version_is_kept_and_never_overwritten": {
+          "file": "src-tauri/tests/presets.rs",
+          "signature_hash": "364b9e998f690bd89957323dafc1da0f8b532bac822500ac1b362f0160a4f1bf",
+          "body_hash": "88a55b41995100105e4f309cf8eab41e8d15590fd93b2fcf5b8f1cb0599f21c6"
+        },
+        "src-tauri::tests::presets::broken_files_are_quarantined_and_the_others_are_read": {
+          "file": "src-tauri/tests/presets.rs",
+          "signature_hash": "9f2b6272a09780157047077497876606299492bac4c334b26c965d72445648a8",
+          "body_hash": "37c21e0cb776bcf8b4f75f1c1a61a8a9274db368b3da8a44e0ca1ed056af610e"
+        },
+        "src-tauri::tests::presets::bundled_presets_are_listed_read_only_and_can_be_duplicated": {
+          "file": "src-tauri/tests/presets.rs",
+          "signature_hash": "314940adcfdf01f9752995fc4e17dd27481d92692aeba7f0ce4c02010ef9cc58",
+          "body_hash": "db01ae8b59fa52aad9b167ac118b04f68da7972caa7b78636d71c5946c190726"
+        }
+      }
+    },
     "invariant.record_push_never_waits": {
       "verifier_symbols": {
         "crates::live-record::tests::realtime::push_does_not_allocate_even_when_it_overruns": {
@@ -390,7 +421,7 @@
         },
         "src-tauri::src::commands::delete_preset": {
           "file": "src-tauri/src/commands.rs",
-          "signature_hash": "ad61e4416c3d5c8bba99e435086668cd1f94e6d822af8cdf95b5a569622ae277"
+          "signature_hash": "f5f9e10eb46efe3dda7f18fdb646bb169438a89f2d63b9e00802e203959f4406"
         },
         "src-tauri::src::commands::list_devices": {
           "file": "src-tauri/src/commands.rs",
@@ -398,11 +429,11 @@
         },
         "src-tauri::src::commands::list_presets": {
           "file": "src-tauri/src/commands.rs",
-          "signature_hash": "c6de524cf86dc4235e3534a5b8e11f983a73d8dc35b357f847bf5e69b5406073"
+          "signature_hash": "5645cff8ef10f0bccd10a048a2b1ee75fc64f1a8eabf04b4c0808d7f1b374255"
         },
         "src-tauri::src::commands::save_preset": {
           "file": "src-tauri/src/commands.rs",
-          "signature_hash": "5e31c95112dbf7a2d988e2313a15e6008152457a6a7842a57b34f771cc2974de"
+          "signature_hash": "a3bef576a5fef571ed8f587b8b1000415c38ff288c6c9484705402b98d7195c4"
         },
         "src-tauri::src::commands::set_parameters": {
           "file": "src-tauri/src/commands.rs",

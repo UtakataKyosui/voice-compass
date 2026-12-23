@@ -3,7 +3,7 @@ import { Label } from "@/components/ui/label";
 import { arrowDirection } from "@/position";
 
 /** 入力欄の見た目。shadcn 系の部品と揃える。 */
-const FIELD_CLASS =
+export const FIELD_CLASS =
   "h-8 min-w-0 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive";
 
 /**

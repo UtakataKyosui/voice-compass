@@ -3,9 +3,13 @@
 pub mod commands;
 pub mod dto;
 pub mod error;
+pub mod presets;
 pub mod throttle;
 
-use tauri::{Builder, Runtime};
+use tauri::{Builder, Manager as _, Runtime};
+
+use crate::commands::Presets;
+use crate::presets::PresetStore;
 
 /// command を登録する。テストの mock runtime でも同じ登録を使う。
 pub fn register_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
@@ -33,6 +37,11 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let directory = app.path().app_data_dir()?.join("presets");
+            app.manage(Presets::new(PresetStore::new(directory)));
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
