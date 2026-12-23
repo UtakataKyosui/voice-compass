@@ -3,7 +3,10 @@
 //! 順序は input gain → mono EQ → 距離 gain → HRTF → 任意 stereo reverb → master gain →
 //! stereo-linked limiter → sample-peak guard で、呼び出し側は並べ替えられない。
 //! 距離 gain は chain に持たない。HRTF の processor が位置（[`Params`]）から掛ける（E-02、#9）。
-//! mono EQ と reverb は後の Issue（#75、#79）で同じ順序の位置に足す。
+//! reverb は後の Issue（#79）で同じ順序の位置に足す。
+//!
+//! EQ のブーストで mono が 1 を超えると HRTF の入力の契約（`[-1, 1]`）を外れるので、
+//! HRTF に渡す前に 1/8 にして、後で 8 倍に戻す。HRTF は線形なので結果は変わらない。
 //!
 //! `process`、`flush`、設定の変更は確保、ロック、IO をしない。確保は `prepare` で済ませる
 //! （HRTF の processor も同じ契約である）。
@@ -15,26 +18,32 @@ use audio_core::{
     limit_sample_peak,
 };
 
+use crate::eq::{EQ_TAIL_FRAMES, EqSettings, Shelves};
 use crate::gain::GainDb;
 use crate::limiter::{LOOKAHEAD_FRAMES, Limiter};
 
 /// 内部のサンプルレート（Hz）。
 const SAMPLE_RATE_HZ: u32 = 48_000;
+/// HRTF の前後で空ける余裕。2 の冪なので丸め誤差は増えない。
+const HRTF_HEADROOM: f32 = 8.0;
 
 /// chain の設定。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ChainSettings {
     /// 入力の直後に掛けるゲイン。
     pub input_gain: GainDb,
+    /// mono の shelf EQ。
+    pub eq: EqSettings,
     /// limiter の直前に掛けるゲイン。
     pub master_gain: GainDb,
 }
 
 impl Default for ChainSettings {
-    /// input、master とも 0 dB。
+    /// input、master とも 0 dB で、EQ は平坦。
     fn default() -> Self {
         Self {
             input_gain: GainDb::UNITY,
+            eq: EqSettings::default(),
             master_gain: GainDb::UNITY,
         }
     }
@@ -57,9 +66,17 @@ pub struct Chain {
     block_frames: usize,
     /// HRTF に渡す mono。`prepare` で確保する。
     mono: Vec<f32>,
+    /// `prepare` で作る。
+    eq: Option<Shelves>,
     limiter: Limiter,
     /// `reset` の後に `process` が成功したか。状態は flush で `Flushed` に変わるので別に持つ。
     has_input: bool,
+    /// EQ の tail。平坦でない EQ を使ったら [`EQ_TAIL_FRAMES`] にし、`reset` まで下げない。
+    eq_tail_frames: usize,
+    /// flush で HRTF に通した EQ の tail の frames。
+    eq_drained_frames: usize,
+    /// 直近の `process` の位置。EQ の tail を HRTF に通すときに使う。
+    last_params: Params,
     /// flush で出力した frames。
     flushed_frames: usize,
     /// HRTF の flush が終わったか。
@@ -85,16 +102,41 @@ impl Chain {
             state: State::Created,
             block_frames: 0,
             mono: Vec::new(),
+            eq: None,
             limiter: Limiter::new(),
             has_input: false,
+            eq_tail_frames: 0,
+            eq_drained_frames: 0,
+            // `process` の前には使わない。
+            last_params: Params {
+                azimuth_deg: 0.0,
+                elevation_deg: 0.0,
+                distance_m: 1.0,
+            },
             flushed_frames: 0,
             hrtf_drained: false,
         }
     }
 
+    /// EQ を替える。`process` の呼び出しの間（block 境界）で呼ぶ。確保しない。
+    ///
+    /// # Errors
+    /// 係数が非有限か不安定になる場合は `InvalidParameter`。そのとき旧設定を保つ。
+    pub fn set_eq(&mut self, eq: EqSettings) -> Result<(), AudioError> {
+        if let Some(current) = self.eq {
+            self.eq = Some(current.retuned(eq)?);
+        }
+        self.settings.eq = eq;
+        // flush を始めた後は、出力の長さを変えない。
+        if self.state != State::Flushed {
+            self.eq_tail_frames = self.eq_tail_frames.max(eq_tail_frames(eq));
+        }
+        Ok(())
+    }
+
     /// HRTF より後の段。master gain、limiter、guard の順。
     fn post(&mut self, left: &mut [f32], right: &mut [f32]) -> Result<(), AudioError> {
-        let gain = self.settings.master_gain.linear();
+        let gain = self.settings.master_gain.linear() * HRTF_HEADROOM;
         for sample in left.iter_mut().chain(right.iter_mut()) {
             *sample *= gain;
         }
@@ -123,14 +165,40 @@ impl Chain {
         params: &Params,
     ) -> Result<(), AudioError> {
         let gain = self.settings.input_gain.linear();
+        let Some(eq) = self.eq.as_mut() else {
+            return Err(AudioError::new(ErrorCode::InvalidState));
+        };
         for (out, &x) in self.mono.iter_mut().zip(mono) {
-            *out = x * gain;
+            *out = eq.step(x * gain) / HRTF_HEADROOM;
         }
         self.hrtf.process(&self.mono, left, right, params)?;
+        self.last_params = *params;
         self.post(left, right)
     }
 
+    /// EQ に 0 を入れた応答を、HRTF に 1 block 通す。
+    fn drain_eq(&mut self, left: &mut [f32], right: &mut [f32]) -> Result<(), AudioError> {
+        let Some(eq) = self.eq.as_mut() else {
+            return Err(AudioError::new(ErrorCode::InvalidState));
+        };
+        let rest = self.eq_tail_frames - self.eq_drained_frames;
+        for (index, out) in self.mono.iter_mut().enumerate() {
+            // tail より後は 0 にする。出力が block の長さに依存しない。
+            *out = if index < rest {
+                eq.step(0.0) / HRTF_HEADROOM
+            } else {
+                0.0
+            };
+        }
+        self.eq_drained_frames += rest.min(self.block_frames);
+        self.hrtf
+            .process(&self.mono, left, right, &self.last_params)
+    }
+
     fn flush_inner(&mut self, left: &mut [f32], right: &mut [f32]) -> Result<(), AudioError> {
+        if self.eq_drained_frames < self.eq_tail_frames {
+            return self.drain_eq(left, right);
+        }
         let mut valid = 0;
         if !self.hrtf_drained {
             let result = self.hrtf.flush(left, right)?;
@@ -166,7 +234,8 @@ impl Chain {
 }
 
 impl AudioProcessor for Chain {
-    /// 遅延は HRTF の L と limiter の先読みの和。`prepare` 前は 0。
+    /// 遅延は HRTF の L と limiter の先読みの和。tail は HRTF の T に、EQ が平坦でなければ
+    /// [`EQ_TAIL_FRAMES`] を足す。`prepare` 前は 0。
     fn timing(&self) -> Timing {
         if self.state == State::Created {
             return Timing {
@@ -177,7 +246,7 @@ impl AudioProcessor for Chain {
         let hrtf = self.hrtf.timing();
         Timing {
             latency_frames: hrtf.latency_frames + LOOKAHEAD_FRAMES,
-            tail_frames: hrtf.tail_frames,
+            tail_frames: hrtf.tail_frames + self.eq_tail_frames,
         }
     }
 
@@ -191,7 +260,10 @@ impl AudioProcessor for Chain {
         if block_frames == 0 {
             return Err(AudioError::new(ErrorCode::InvalidParameter));
         }
+        let eq = Shelves::new(self.settings.eq)?;
         self.hrtf.prepare(sample_rate, block_frames)?;
+        self.eq = Some(eq);
+        self.eq_tail_frames = eq_tail_frames(self.settings.eq);
         self.block_frames = block_frames;
         self.mono = vec![0.0; block_frames];
         self.state = State::Prepared;
@@ -269,12 +341,26 @@ impl AudioProcessor for Chain {
             return Err(AudioError::new(ErrorCode::InvalidState));
         }
         self.hrtf.reset()?;
+        if let Some(eq) = self.eq.as_mut() {
+            eq.clear();
+        }
         self.limiter.reset();
         self.has_input = false;
+        self.eq_tail_frames = eq_tail_frames(self.settings.eq);
+        self.eq_drained_frames = 0;
         self.flushed_frames = 0;
         self.hrtf_drained = false;
         self.state = State::Prepared;
         Ok(())
+    }
+}
+
+/// 平坦な EQ は入力をそのまま返すので、tail はない。
+fn eq_tail_frames(eq: EqSettings) -> usize {
+    if eq == EqSettings::default() {
+        0
+    } else {
+        EQ_TAIL_FRAMES
     }
 }
 

@@ -6,6 +6,7 @@ use audio_core::{
 };
 
 use super::{Chain, ChainSettings};
+use crate::eq::EqSettings;
 use crate::gain::GainDb;
 use crate::limiter::LOOKAHEAD_FRAMES;
 
@@ -168,6 +169,7 @@ fn stages_run_in_the_fixed_order() {
     let settings = ChainSettings {
         input_gain: GainDb::new(-6.0).expect("範囲内"),
         master_gain: GainDb::new(-6.0).expect("範囲内"),
+        ..ChainSettings::default()
     };
     let g = settings.input_gain.linear();
     // HRTF が 8 倍にしても、master を掛けてから guard する。
@@ -283,6 +285,7 @@ fn block_size_does_not_change_the_output() {
     let settings = ChainSettings {
         input_gain: GainDb::new(-3.0).expect("範囲内"),
         master_gain: GainDb::new(-12.0).expect("範囲内"),
+        eq: EqSettings::new(6.0, -6.0).expect("範囲内"),
     };
     let run = |block| {
         let mut chain = prepared(Mock::boxed(64, 100, (0.9, 0.3)), settings, block);
@@ -370,4 +373,202 @@ fn prepare_checks_rate_block_and_state() {
     chain.prepare(48_000, 256).expect("prepare");
     let error = chain.prepare(48_000, 256).expect_err("2 回目");
     assert_eq!(error.code, ErrorCode::InvalidState, "{error}");
+}
+
+/// 両 shelf が +6dB でも、インパルスと最大振幅の正弦波は finite で ceiling 以下。
+#[test]
+fn maximum_eq_stays_finite_and_below_the_ceiling() {
+    let settings = ChainSettings {
+        eq: EqSettings::new(6.0, 6.0).expect("範囲内"),
+        ..ChainSettings::default()
+    };
+    let sine = |hz: f32| -> Vec<f32> {
+        (0..4_800_u16)
+            .map(|i| (core::f32::consts::TAU * hz * f32::from(i) / 48_000.0).sin())
+            .collect()
+    };
+    let square: Vec<f32> = (0..4_800_u16)
+        .map(|i| if (i / 3).is_multiple_of(2) { 1.0 } else { -1.0 })
+        .collect();
+    for input in [
+        impulse(4_800, 1.0),
+        sine(100.0),
+        sine(1_000.0),
+        sine(8_000.0),
+        square,
+    ] {
+        let mut chain = prepared(Mock::boxed(0, 0, (1.0, 1.0)), settings, 256);
+        let (left, right) = stream(&mut chain, &input, 256);
+        assert!(
+            left.iter()
+                .chain(&right)
+                .all(|v| v.is_finite() && v.abs() <= 0.891_252),
+            "finite かつ ceiling 以下"
+        );
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Attempt {
+    None,
+    RejectedChange,
+}
+
+/// 範囲外の EQ は型で拒否するので、chain は旧設定のまま処理する。
+#[test]
+fn rejected_eq_keeps_the_previous_setting() {
+    let settings = ChainSettings {
+        eq: EqSettings::new(6.0, 0.0).expect("範囲内"),
+        ..ChainSettings::default()
+    };
+    let run = |attempt: Attempt| {
+        let mut chain = prepared(Mock::boxed(0, 0, (1.0, 1.0)), settings, 256);
+        if attempt == Attempt::RejectedChange {
+            let rejected = EqSettings::new(7.0, 0.0).and_then(|eq| chain.set_eq(eq));
+            assert!(rejected.is_err(), "+7dB は拒否する");
+        }
+        stream(&mut chain, &[0.25; 512], 256).0
+    };
+    assert_eq!(
+        run(Attempt::RejectedChange),
+        run(Attempt::None),
+        "出力は変わらない"
+    );
+}
+
+fn sine(hz: f32, amplitude: f32) -> Vec<f32> {
+    (0..256 * 40_u16)
+        .map(|i| amplitude * (core::f32::consts::TAU * hz * f32::from(i) / 48_000.0).sin())
+        .collect()
+}
+
+/// `input` の後に無音の block を足し続けたときの出力。`flush` が返すべき列の基準にする。
+fn continued_with_silence(chain: &mut Chain, input: &[f32], block: usize, len: usize) -> Vec<f32> {
+    let (mut l, mut r) = (vec![0.0; block], vec![0.0; block]);
+    let mut input = input.to_vec();
+    input.resize(input.len().next_multiple_of(block), 0.0);
+    input.resize(len.next_multiple_of(block), 0.0);
+    let mut out = Vec::new();
+    for mono in input.chunks(block) {
+        chain
+            .process(mono, &mut l, &mut r, &front())
+            .expect("process");
+        out.extend_from_slice(&l);
+    }
+    out
+}
+
+/// `input` を処理し、`change` を呼んでから flush すると、無音を続けて処理した場合と一致し、長さは
+/// 報告する `L + P + T` になる。
+fn assert_flush_matches_silence(
+    settings: ChainSettings,
+    input: &[f32],
+    block: usize,
+    change: impl Fn(&mut Chain),
+) {
+    let new = || prepared(Mock::boxed(64, 300, (1.0, 1.0)), settings, block);
+    let mut chain = new();
+    let (mut l, mut r) = (vec![0.0; block], vec![0.0; block]);
+    let mut out = Vec::new();
+    for chunk in input.chunks(block) {
+        let mut mono = chunk.to_vec();
+        mono.resize(block, 0.0);
+        chain
+            .process(&mono, &mut l, &mut r, &front())
+            .expect("process");
+        out.extend_from_slice(&l);
+    }
+    change(&mut chain);
+    let timing = chain.timing();
+    let processed = out.len();
+    loop {
+        let result = chain.flush(&mut l, &mut r).expect("flush");
+        out.extend_from_slice(&l[..result.valid_frames]);
+        if result.status == FlushStatus::Complete {
+            break;
+        }
+    }
+    assert_eq!(
+        out.len(),
+        processed + timing.latency_frames + timing.tail_frames,
+        "{block}: 報告した長さだけ出す"
+    );
+
+    let mut reference = new();
+    let mut silent = input.to_vec();
+    silent.resize(processed, 0.0);
+    let head = continued_with_silence(&mut reference, &silent, block, processed);
+    change(&mut reference);
+    let rest = continued_with_silence(&mut reference, &[], block, out.len() + 4_096 - processed);
+    let expected: Vec<f32> = head.into_iter().chain(rest).collect();
+    for (i, (&a, &b)) in out.iter().zip(&expected).enumerate() {
+        assert!(close(a, b), "{block}: {i} frame 目 {a} != {b}");
+    }
+    assert!(
+        expected[out.len()..].iter().all(|v| v.abs() <= 1e-6),
+        "{block}: 打ち切った後に応答が残らない"
+    );
+}
+
+/// 最後の frame まで音があっても、EQ の応答を捨てない（`timing` の tail に含める）。
+#[test]
+fn eq_response_after_the_last_input_is_flushed() {
+    let mut input = vec![0.0; 256];
+    input[255] = 0.25;
+    let loud = sine(100.0, 1.0);
+    for (low, high) in [(6.0, 0.0), (6.0, -6.0), (-6.0, -6.0), (0.0, 6.0)] {
+        let settings = ChainSettings {
+            eq: EqSettings::new(low, high).expect("範囲内"),
+            ..ChainSettings::default()
+        };
+        for block in [64, 256, 1_024] {
+            assert_flush_matches_silence(settings, &input, block, |_| {});
+        }
+        assert_flush_matches_silence(settings, &loud, 256, |_| {});
+    }
+}
+
+/// EQ の tail は平坦でないときだけ足す。
+#[test]
+fn eq_tail_is_added_only_when_the_eq_is_not_flat() {
+    let tail = |eq| {
+        let settings = ChainSettings {
+            eq,
+            ..ChainSettings::default()
+        };
+        prepared(Mock::boxed(64, 300, (1.0, 1.0)), settings, 256)
+            .timing()
+            .tail_frames
+    };
+    assert_eq!(
+        tail(EqSettings::default()),
+        300,
+        "平坦なら HRTF の tail だけ"
+    );
+    assert_eq!(
+        tail(EqSettings::new(0.0, -0.5).expect("範囲内")),
+        300 + 1_044,
+        "EQ の tail を足す"
+    );
+}
+
+/// `process` の後、`flush` の前に EQ を替えても、EQ の応答を捨てない。
+#[test]
+fn eq_changed_just_before_flush_is_drained() {
+    let flat = EqSettings::default();
+    let boost = EqSettings::new(6.0, 6.0).expect("範囲内");
+    let input = sine(100.0, 1.0);
+    for (from, to) in [
+        (flat, boost),
+        (boost, flat),
+        (boost, EqSettings::new(-6.0, 0.0).expect("範囲内")),
+    ] {
+        let settings = ChainSettings {
+            eq: from,
+            ..ChainSettings::default()
+        };
+        assert_flush_matches_silence(settings, &input, 256, |chain| {
+            chain.set_eq(to).expect("安定");
+        });
+    }
 }

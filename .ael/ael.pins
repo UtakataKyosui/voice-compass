@@ -191,13 +191,21 @@
         "crates::effects::src::chain::Chain::process": {
           "file": "crates/effects/src/chain.rs",
           "signature_hash": "8dfd07bad52cd9e6b4822f12a8a3c4324231d0f8638b366d80129710737693f3"
+        },
+        "crates::effects::src::chain::Chain::set_eq": {
+          "file": "crates/effects/src/chain.rs",
+          "signature_hash": "cf8906862c2c6f54fde84fc12904bd02b58bbc21f19ab44d1186f79501a6983d"
+        },
+        "crates::effects::src::eq::EqSettings::new": {
+          "file": "crates/effects/src/eq.rs",
+          "signature_hash": "163a8d4997d97e0c45837e45c32dbe2bf4f4575e6382298eb833faafe03e4e34"
         }
       },
       "verifier_symbols": {
         "crates::effects::src::chain::tests::block_size_does_not_change_the_output": {
           "file": "crates/effects/src/chain/tests.rs",
           "signature_hash": "6e375308d8a4234f74c624613788acf9a2b5df98c15d1a273345b6caa272ad21",
-          "body_hash": "c285e5b303c211afaf78c98936090b67d477945215a71d6b2fde82c77baf6dac"
+          "body_hash": "0bfb065492e37538eb05f91bef2cd9a7ae72eca4a9bfe89990ccaa4eb3c126a3"
         },
         "crates::effects::src::chain::tests::hrtf_output_is_fully_wet": {
           "file": "crates/effects/src/chain/tests.rs",
@@ -209,15 +217,35 @@
           "signature_hash": "81ef34aa7b0cee543d9f5035f1232ed0e3d083a938c7306b17149472387e1fd2",
           "body_hash": "db3db6336e45e07a39e7bf9abf0cdc4c884eedbeb600e38162f8c3ae5dcda2d2"
         },
+        "crates::effects::src::chain::tests::maximum_eq_stays_finite_and_below_the_ceiling": {
+          "file": "crates/effects/src/chain/tests.rs",
+          "signature_hash": "ac2ce322844c56bc80c080b41766fd465f44653179b6b3052d6197f4bd9e1e87",
+          "body_hash": "f5ede965e8387a4e90e41f31f89c309b6f688e5e837f078c460e36f8c67852c7"
+        },
         "crates::effects::src::chain::tests::non_finite_stage_output_mutes_and_faults": {
           "file": "crates/effects/src/chain/tests.rs",
           "signature_hash": "573bf26da80e15739adccd8c84c18b6d57c6fa08f162800ff286c168ac8c408a",
           "body_hash": "62ea954bc01f3ce3c16dfd49db989374c47d9e832b71c290779debe81e5d16c2"
         },
+        "crates::effects::src::chain::tests::rejected_eq_keeps_the_previous_setting": {
+          "file": "crates/effects/src/chain/tests.rs",
+          "signature_hash": "992c1786ae8274109f0714aca36e942872a3162c4db2554adf08a69483190dc2",
+          "body_hash": "6b9926ac7b8fd31e4ca2aba10dbbe2be621bfc18719942feac767bb4d5f92f6f"
+        },
         "crates::effects::src::chain::tests::stages_run_in_the_fixed_order": {
           "file": "crates/effects/src/chain/tests.rs",
           "signature_hash": "e6b55cd418fa1880d1a38e56cba005bd27dfdb3ed615a79ce985aa6d41cff52d",
-          "body_hash": "182c088194d401377f5dd3b2ac18ab5c16ef33b08d0928cb5887a96b309d9a9b"
+          "body_hash": "8ab6d837d33cf19652c5bd9821a111f836ca7d7653bf37fccb7aa32ff7ca1d7a"
+        },
+        "crates::effects::src::eq::tests::impulse_response_l1_norm_stays_below_4": {
+          "file": "crates/effects/src/eq/tests.rs",
+          "signature_hash": "8f47ab1bca9605ef40c4915df65247990c67b9344e2f9598d89128f110e547f0",
+          "body_hash": "83baef48e37c888fd51b7f83eaa276f72703c31ce6df70ffb08b9503f9d62e9b"
+        },
+        "crates::effects::src::eq::tests::non_finite_and_unstable_coefficients_are_rejected": {
+          "file": "crates/effects/src/eq/tests.rs",
+          "signature_hash": "1184ed61f382320dc43d2a377ea79871a4367f24d2e1f558095df605a39cd293",
+          "body_hash": "ebb533d61cf8f535492e1dc2755ead0edc9c13e1048cc739d8715bba920a5e12"
         },
         "crates::voice-compass-cli::tests::chain::distance_gain_is_applied_once_through_the_chain": {
           "file": "crates/voice-compass-cli/tests/chain.rs",

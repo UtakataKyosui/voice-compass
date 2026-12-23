@@ -4,11 +4,13 @@
 //! 同じ実装を使う。File IO、GUI、CLI には依存しない。
 
 mod chain;
+mod eq;
 mod gain;
 mod limiter;
 mod reverb;
 
 pub use chain::{Chain, ChainSettings};
+pub use eq::{EqSettings, MAX_EQ_DB, MIN_EQ_DB};
 pub use gain::{GainDb, MAX_GAIN_DB, MIN_GAIN_DB};
 pub use limiter::LOOKAHEAD_FRAMES;
 pub use reverb::{MAX_REVERB_WET, ReverbWet};

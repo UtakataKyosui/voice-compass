@@ -48,6 +48,10 @@ attack は lookahead 240 frames 全体を使い、ピークの 240 frames 前か
 ### D6. 遅延と tail は chain 全体で合算する
 chain の `latency_frames` は各段の和（limiter の 240 を含む）、`tail_frames` は HRTF と reverb（上限 2 秒）の tail と lookahead から決める。offline は出力時間軸から latency を差し引いて補償し、live は E2E 測定（#10）に加える。#17 の契約を拡張する。
 
+EQ の tail（実装時の判断、要レビュー）: #11 は EQ の tail に触れないが、shelf は入力の後も応答が残るので、EQ が平坦でなければ `tail_frames` に 1,044 frames を足し、flush はその間の EQ の出力を HRTF に通す。長さは係数から計算した固定値で、全設定の範囲で、打ち切る応答の絶対値の和が 1e-7（音声の回帰テストの無音の基準）以下になる最短の長さ。#17 の「tail は振幅 threshold で打ち切らない」に従い、実行時には出力の大きさを見ない。平坦な EQ は入力をそのまま返すので 0 で、出力は変わらない。一度平坦でない EQ を使ったら、`reset` まで足したままにする。
+- 却下: 設定ごとに長さを計算する案。切替中の 2 組の filter と出力長の扱いが増え、縮むのは最大でも 1,044 frames（約 22ms）
+- 却下: 出力が閾値を下回るまで流す案。長さを `timing` で先に報告できない
+
 ### D7. reverb は軽量なアルゴリズムで、tail を打ち切る
 静的な初期反射パターン 1 種と残響 tail を分け、tail は上限 2 秒、最後の 200ms を fade して打ち切る（#11）。初期 OFF。IR の追加配布はしない。
 残響 tail は 4〜8 本の FDN（Feedback Delay Network）、初期反射は別の tap delay で作る。
@@ -74,6 +78,11 @@ HRTF を除いたエフェクト全体の 1 block の処理時間は、最悪値
 ### D12. chain の配線（実装時の判断、要レビュー）
 ファイル変換は `render_file_with_chain` が chain を使う。`vc-render` の引数からの指定は、どの Issue にもないので足さない（引数のない `render_file` は E-01 のまま）。ライブは `live-audio` に DSP worker がまだないので配線しない。worker は chain を `AudioProcessor` として block ごとに呼ぶ。limiter を外す設定は持たない。
 - 却下: `vc-render` の既定の経路を chain に置き換える案。E-01 の出力と `limited_samples` の意味が変わる
+
+### D13. HRTF の前の余裕（実装時の判断、要レビュー）
+`AudioProcessor` の入力は `[-1, 1]` で、EQ のブーストで mono はこれを超える。chain は HRTF に渡す前に 1/8 にして、後で 8 倍に戻す。EQ のインパルス応答の絶対値の和は 4 未満（テストで確認）なので、収まる。HRTF は線形で、8 は 2 の冪なので、結果は変わらない。
+- 却下: HRTF の前で clip する案。EQ を上げるほど歪む
+- 却下: processor の入力の範囲を広げる案。#17 の契約を変える
 
 ## Risks / Trade-offs
 
