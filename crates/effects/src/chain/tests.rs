@@ -163,7 +163,7 @@ fn latency_is_the_sum_of_hrtf_and_lookahead() {
     );
 }
 
-/// input gain は HRTF の前、master gain は後、guard は最後。
+/// input gain は HRTF の前、master gain は後、その後に左右共通の limiter。
 #[test]
 fn stages_run_in_the_fixed_order() {
     let settings = ChainSettings {
@@ -177,12 +177,14 @@ fn stages_run_in_the_fixed_order() {
     let (left, right) = stream(&mut chain, &impulse(256, 0.8), 256);
     assert!(
         close(left[LOOKAHEAD_FRAMES], SAMPLE_PEAK_CEILING),
-        "8 倍は guard で収める: {}",
+        "8 倍は limiter で収める: {}",
         left[LOOKAHEAD_FRAMES]
     );
+    // limiter の前は、左が 0.8·g·8·g、右が 0.8·g·0.5·g。
+    let limit = SAMPLE_PEAK_CEILING / (0.8 * g * 8.0 * g);
     assert!(
-        close(right[LOOKAHEAD_FRAMES], 0.8 * g * 0.5 * g),
-        "input gain → HRTF → master gain: {}",
+        close(right[LOOKAHEAD_FRAMES], 0.8 * g * 0.5 * g * limit),
+        "input gain → HRTF → master gain → limiter: {}",
         right[LOOKAHEAD_FRAMES]
     );
 }
@@ -316,24 +318,22 @@ fn reset_clears_the_delay_line() {
 
 #[test]
 fn non_finite_stage_output_mutes_and_faults() {
-    let mut chain = prepared(
-        Mock::boxed(0, 0, (f32::NAN, 1.0)),
-        ChainSettings::default(),
-        128,
-    );
-    let (mut l, mut r) = (vec![1.0; 128], vec![1.0; 128]);
-    let error = chain
-        .process(&[0.5; 128], &mut l, &mut r, &front())
-        .expect_err("NaN");
-    assert_eq!(error.code, ErrorCode::NonFiniteSample, "{error}");
-    assert!(l.iter().chain(&r).all(|v| v.to_bits() == 0), "ミュートする");
-    let state = chain.process(&[0.0; 128], &mut l, &mut r, &front());
-    assert_eq!(
-        state.expect_err("Faulted").code,
-        ErrorCode::InvalidState,
-        "reset するまで受け付けない"
-    );
-    chain.reset().expect("reset で戻る");
+    for bad in [f32::NAN, f32::INFINITY] {
+        let mut chain = prepared(Mock::boxed(0, 0, (bad, 1.0)), ChainSettings::default(), 128);
+        let (mut l, mut r) = (vec![1.0; 128], vec![1.0; 128]);
+        let error = chain
+            .process(&[0.5; 128], &mut l, &mut r, &front())
+            .expect_err("非有限値");
+        assert_eq!(error.code, ErrorCode::NonFiniteSample, "{bad}: {error}");
+        assert!(l.iter().chain(&r).all(|v| v.to_bits() == 0), "ミュートする");
+        let state = chain.process(&[0.0; 128], &mut l, &mut r, &front());
+        assert_eq!(
+            state.expect_err("Faulted").code,
+            ErrorCode::InvalidState,
+            "reset するまで受け付けない"
+        );
+        chain.reset().expect("reset で戻る");
+    }
 }
 
 #[test]
