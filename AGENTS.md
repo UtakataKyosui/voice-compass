@@ -41,7 +41,9 @@ release. Add a tool name to select part of the graph. For example, run
     { "id": "fe-build", "description": "ビルド（tsc と vp build）", "command": ["vp", "run", "build"], "timeout_sec": 600 },
     { "id": "rust-fmt", "description": "Rust の整形", "command": ["cargo", "fmt", "--all", "--check"], "timeout_sec": 120 },
     { "id": "rust-clippy", "description": "clippy（警告はエラー）", "command": ["cargo", "clippy", "--locked", "--workspace", "--all-targets", "--", "-D", "warnings"], "timeout_sec": 900 },
-    { "id": "rust-test", "description": "Rust のテスト", "command": ["cargo", "test", "--locked", "--workspace"], "timeout_sec": 900 }
+    { "id": "rust-test", "description": "Rust のテスト", "command": ["cargo", "test", "--locked", "--workspace"], "timeout_sec": 900 },
+    { "id": "rust-clippy-live", "description": "Live を有効にしたアプリの clippy", "command": ["cargo", "clippy", "--locked", "-p", "voice-compass", "--all-targets", "--features", "live", "--", "-D", "warnings"], "timeout_sec": 900 },
+    { "id": "rust-test-live", "description": "Live を有効にしたアプリのテスト", "command": ["cargo", "test", "--locked", "-p", "voice-compass", "--features", "live"], "timeout_sec": 900 }
   ]
 }
 ```

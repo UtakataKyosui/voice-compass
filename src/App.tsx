@@ -3,8 +3,9 @@ import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { PresetWarnings } from "@/components/preset-warnings";
 import { Button } from "@/components/ui/button";
-import { SCREENS, type ScreenId, START_SCREEN } from "@/screens";
+import { availableScreens, type ScreenId, START_SCREEN } from "@/screens";
 import { DevicesProvider } from "@/state/devices";
+import { FeaturesProvider, useFeatures } from "@/state/features";
 import { LiveProvider } from "@/state/live";
 import { PresetsProvider } from "@/state/presets";
 import { RenderProvider } from "@/state/render";
@@ -19,7 +20,8 @@ function Shell() {
   const [currentId, setCurrentId] = useState<ScreenId>(START_SCREEN);
   const headingId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const current = SCREENS.find((screen) => screen.id === currentId);
+  const screens = availableScreens(useFeatures());
+  const current = screens.find((screen) => screen.id === currentId);
 
   function open(id: ScreenId) {
     // 見出しの文言が入れ替わってからフォーカスを移し、移った先の画面名が読み上げられるようにする。
@@ -31,7 +33,7 @@ function Shell() {
     <div className="flex h-screen">
       <nav aria-label="画面の切り替え" className="w-44 shrink-0 border-r bg-sidebar p-3">
         <ul className="flex flex-col gap-1">
-          {SCREENS.map(({ id, label, icon: Icon }) => (
+          {screens.map(({ id, label, icon: Icon }) => (
             <li key={id}>
               <Button
                 variant={id === currentId ? "default" : "ghost"}
@@ -65,17 +67,19 @@ function Shell() {
 
 function App() {
   return (
-    <SoundProvider>
-      <DevicesProvider>
-        <LiveProvider>
-          <PresetsProvider>
-            <RenderProvider>
-              <Shell />
-            </RenderProvider>
-          </PresetsProvider>
-        </LiveProvider>
-      </DevicesProvider>
-    </SoundProvider>
+    <FeaturesProvider>
+      <SoundProvider>
+        <DevicesProvider>
+          <LiveProvider>
+            <PresetsProvider>
+              <RenderProvider>
+                <Shell />
+              </RenderProvider>
+            </PresetsProvider>
+          </LiveProvider>
+        </DevicesProvider>
+      </SoundProvider>
+    </FeaturesProvider>
   );
 }
 

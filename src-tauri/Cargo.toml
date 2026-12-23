@@ -17,6 +17,10 @@ name = "voice_compass_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [features]
+# 既定はオフ。オンにすると Live 画面と Live の command（start_live、stop_live、set_parameters、
+# set_live_muted）と event levels、engine_state、engine_error が有効になる。v1.0 の配布物はオフ
+# （Issue #114）。画面は command app_features でこの指定を読むので、指定はここだけである。
+live = []
 # 既定はオフ。オンにすると変換と Live に HRTF（Steam Audio）を使う。STEAM_AUDIO_SDK_DIR が必要。
 # オフのビルドでは変換と Live の開始が hrtf_unavailable で失敗する。
 steam-audio = ["offline-render/steam-audio", "live-audio/steam-audio"]

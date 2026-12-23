@@ -148,6 +148,10 @@ jobs:
       # clippy は cargo check を含むので、check は別に走らせない。
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo nextest run --locked --workspace --all-targets --profile ci
+      # アプリの Live は既定で無効の feature `live` の中にある（Issue #114）。上の手順は無効の側を
+      # 検査するので、有効の側を別に検査する。
+      - run: cargo clippy --locked -p voice-compass --all-targets --features live -- -D warnings
+      - run: cargo test --locked -p voice-compass --features live
       # nextest は doctest を走らせないので、cargo test で別に回す。
       - run: cargo test --locked --workspace --doc
       - uses: actions/upload-artifact@v7.0.2
@@ -299,6 +303,7 @@ jobs:
       - run: vp install --frozen-lockfile
       - run: vp run build
       - run: cargo +${{ steps.msrv.outputs.version }} check --locked --workspace --all-targets
+      - run: cargo +${{ steps.msrv.outputs.version }} check --locked -p voice-compass --all-targets --features live
       - name: sccache stats
         if: ${{ !cancelled() }}
         run: sccache --show-stats

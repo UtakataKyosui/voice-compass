@@ -3,7 +3,7 @@
     "requirement.ipc_contract_is_checked_on_both_sides": {
       "verifier_files": {
         "src/ipc/contract.test.ts": {
-          "content_hash": "611d143720e2f798f0daed09bf7ee195f42bb8f49dffa55e75e10b5e2423b300"
+          "content_hash": "3cc16612bb67ef7a2f727f3b635f8f93339079b048b7a18ca80ba3f752c491b6"
         }
       },
       "verifier_symbols": {
@@ -22,14 +22,14 @@
     "requirement.web_ui_elevation_distance": {
       "verifier_files": {
         "src/components/range-field.test.tsx": {
-          "content_hash": "003e42b4ef213820984d92724abf70973753de438078bccd1ccd3ab19c8b5098"
+          "content_hash": "01f2d6490dfbf738419fe3802106ea22359c28bbe1c844947e38c1dfd0363c94"
         }
       }
     },
     "requirement.web_ui_error_guidance": {
       "verifier_files": {
         "src/screens/live.test.tsx": {
-          "content_hash": "14128cd1665fb993da562ce8fc85612a60a74a1adad785ce0475bc39b8df12cf"
+          "content_hash": "439eba224811f0071a8cabd0c7779db3426e3a8ff7ce55b7176fe4c04752b275"
         },
         "src/screens/settings.test.tsx": {
           "content_hash": "9056e813014e3155c22ca017fbdde256ed30e67147b8859cd9f46388a775f2ce"
@@ -58,21 +58,21 @@
     "requirement.web_ui_keyboard_navigation": {
       "verifier_files": {
         "src/App.test.tsx": {
-          "content_hash": "4af8a7a9d18ff8223e27f3b326795be64c7f8ae9f0bd77d31a62515c51d76141"
+          "content_hash": "f896a636462cf7268e950101f53b7fdbe757a541f5f55334cef63fcc3111baf5"
         }
       }
     },
     "requirement.web_ui_level_meters": {
       "verifier_files": {
         "src/screens/live.test.tsx": {
-          "content_hash": "14128cd1665fb993da562ce8fc85612a60a74a1adad785ce0475bc39b8df12cf"
+          "content_hash": "439eba224811f0071a8cabd0c7779db3426e3a8ff7ce55b7176fe4c04752b275"
         }
       }
     },
     "requirement.web_ui_live_control": {
       "verifier_files": {
         "src/screens/live.test.tsx": {
-          "content_hash": "14128cd1665fb993da562ce8fc85612a60a74a1adad785ce0475bc39b8df12cf"
+          "content_hash": "439eba224811f0071a8cabd0c7779db3426e3a8ff7ce55b7176fe4c04752b275"
         }
       }
     },
@@ -101,7 +101,7 @@
     "requirement.web_ui_position_control": {
       "verifier_files": {
         "src/components/position-control.test.tsx": {
-          "content_hash": "fc65da8fce5f23fe2dfc15d2c5a6a8ad1f43542eb8bcfc463d556b2532b0b090"
+          "content_hash": "f0731978215ddbd13cfe1c8e901af2be28dc6903dbf687d76892dda0b6b715f9"
         }
       }
     },
@@ -119,13 +119,35 @@
         }
       }
     },
+    "invariant.builds_without_live_expose_no_live_surface": {
+      "verifier_files": {
+        ".github/scripts/package-workflow.test.mjs": {
+          "content_hash": "e8e638ab4e9ed690d02f44daff0e78dfe65f65c474cbc1cd1ed80f87720c6627"
+        },
+        "src/App.test.tsx": {
+          "content_hash": "f896a636462cf7268e950101f53b7fdbe757a541f5f55334cef63fcc3111baf5"
+        }
+      },
+      "verifier_symbols": {
+        "src-tauri::tests::ipc_contract::a_build_without_live_does_not_register_the_live_commands": {
+          "file": "src-tauri/tests/ipc_contract.rs",
+          "signature_hash": "3a434637a3d0aa9dfee20838c4f101392d4b8b31526ae0eaaed62b7cd9b8ef69",
+          "body_hash": "3fd768aae7d72826fdeac401b20f21efde0d3f5de4dac2c3979918a7cab2b8d0"
+        },
+        "src-tauri::tests::ipc_contract::app_features_reports_whether_live_is_built_in": {
+          "file": "src-tauri/tests/ipc_contract.rs",
+          "signature_hash": "3c7bf0d6796a29c83ff6fe91a6bf06355b570a8fd14dcfd8bb16260863bcec82",
+          "body_hash": "fa8184dbd949c6d5aa65cf68af4de488efadd201d516cf66920c8399bdecd7f7"
+        }
+      }
+    },
     "invariant.bundled_libphonon_resolves_by_rpath": {
       "verifier_files": {
         ".github/scripts/package-macos.test.mjs": {
           "content_hash": "7e0ed0da34108840e6ecb6549a39db963a799fa623a12ee8fc223f3e389a9bed"
         },
         ".github/scripts/package-workflow.test.mjs": {
-          "content_hash": "9e15bebfdfe0af6f424c1e78e91b1dea8ba3564347cc1be5484a584e1a76b9c9"
+          "content_hash": "e8e638ab4e9ed690d02f44daff0e78dfe65f65c474cbc1cd1ed80f87720c6627"
         }
       }
     },
@@ -496,7 +518,7 @@
           "content_hash": "7e0ed0da34108840e6ecb6549a39db963a799fa623a12ee8fc223f3e389a9bed"
         },
         ".github/scripts/package-workflow.test.mjs": {
-          "content_hash": "9e15bebfdfe0af6f424c1e78e91b1dea8ba3564347cc1be5484a584e1a76b9c9"
+          "content_hash": "e8e638ab4e9ed690d02f44daff0e78dfe65f65c474cbc1cd1ed80f87720c6627"
         }
       }
     },
@@ -736,7 +758,7 @@
           "content_hash": "7e0ed0da34108840e6ecb6549a39db963a799fa623a12ee8fc223f3e389a9bed"
         },
         ".github/scripts/package-workflow.test.mjs": {
-          "content_hash": "9e15bebfdfe0af6f424c1e78e91b1dea8ba3564347cc1be5484a584e1a76b9c9"
+          "content_hash": "e8e638ab4e9ed690d02f44daff0e78dfe65f65c474cbc1cd1ed80f87720c6627"
         }
       }
     },
@@ -797,9 +819,9 @@
           "file": "src/components/sdk-diagnostics.tsx",
           "signature_hash": "ae43009eada72a5354018d2564eb9f3c47403ddfaba1bf46c28e42492ee10cde"
         },
-        "src::screens::SCREENS": {
+        "src::screens::availableScreens": {
           "file": "src/screens.ts",
-          "signature_hash": "3b794b85b2de9c92f3474839abb8e681c535046af135be41b26ab675d55d2bae"
+          "signature_hash": "efae9f5ce084e272ecc0a5c4a6386ee24abf351ab2aa4adaf93b4f4980c30656"
         },
         "src::screens::live::LiveScreen": {
           "file": "src/screens/live.tsx",
@@ -813,6 +835,10 @@
     },
     "interface.tauri_commands": {
       "signatures": {
+        "src-tauri::src::commands::app_features": {
+          "file": "src-tauri/src/commands.rs",
+          "signature_hash": "34d1a141b525dfbb855d078b649d113abc0ae10e052356fc8ca27dae48c91be1"
+        },
         "src-tauri::src::commands::cancel_render": {
           "file": "src-tauri/src/commands.rs",
           "signature_hash": "e5654a4a352296fe05631aa77fdbf9562ad229128512c2671d6b48965df0bff7"

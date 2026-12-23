@@ -63,6 +63,9 @@ describe("仰角と距離", () => {
       mockIPC(
         (command, payload) => {
           const { request } = payload as { request: { position: { distance_m: number } } };
+          if (command === "app_features") {
+            return { schema_version: 1, live: true };
+          }
           if (command === "list_devices") {
             return { schema_version: 1, devices: [] };
           }
@@ -78,7 +81,7 @@ describe("仰角と距離", () => {
       );
       render(<App />);
       const nav = screen.getByRole("navigation", { name: "画面の切り替え" });
-      await user.click(within(nav).getByRole("button", { name: "Live" }));
+      await user.click(await within(nav).findByRole("button", { name: "Live" }));
       await waitFor(async () => {
         await emit("engine_state", { schema_version: 1, state: "running" });
         expect(input("距離").disabled).toBe(false);

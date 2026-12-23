@@ -109,3 +109,14 @@
 #### Scenario: SDK 欠如
 - **WHEN** HRTF エンジンのないアプリで Settings を開く
 - **THEN** 診断コード `hrtf_unavailable` が表示される
+
+### Requirement: Live を含まないビルド
+システムは feature `live` を無効にしたビルドで、Live 画面を出してはならず、Live の command を登録してはならず、Live の event を送ってはならない（MUST NOT）。v1.0 の配布物は無効でビルドし、マイクの権限を付けてはならない（MUST NOT）。
+
+#### Scenario: command がない
+- **WHEN** Live を無効にしたアプリで start_live を呼ぶ
+- **THEN** command が見つからない失敗になる
+
+#### Scenario: 配布物の指定
+- **WHEN** 配布の workflow を検査する
+- **THEN** feature `live`、マイクの用途の説明、entitlement のどれも指定されていない

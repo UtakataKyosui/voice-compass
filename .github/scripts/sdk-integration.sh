@@ -66,6 +66,8 @@ step regression cargo test --locked -p voice-compass-cli --features steam-audio 
 # 確かめる。Linux では Tauri 用のシステムライブラリ（ci.yml の sdk-integration job を参照）が要る。
 # frontendDist（dist/）は要らない。
 step app cargo test --locked -p voice-compass --features steam-audio -- --nocapture
+# Live を有効にしたアプリ（feature live、v1.1）が HRTF の processor で組めることも確かめる。
+step app-live cargo test --locked -p voice-compass --features steam-audio,live -- --nocapture
 step bench cargo run --locked --release -p spatial-dsp --features steam-audio --example dsp_bench -- \
   --blocks 128,256,512,1024 --runs 5 --output "$out_dir/benchmark.json" \
   --sdk-zip-sha256 4a0aa5ec1176f38f0b0993a37c2259d9e86f27e22d5e24f83ec4c3cb9a1d5449 \

@@ -4,10 +4,15 @@
 //! ことで、Rust の DTO と TypeScript の型がずれないようにする。
 
 use offline_render::engine::TestEnginePolicy;
+#[cfg(feature = "live")]
 use std::sync::Arc;
 
-use live_audio::fake::{FakeBackend, device, range_48k};
-use live_audio::{DeviceInfo, Direction, SampleType, ThreadRunner};
+#[cfg(feature = "live")]
+use live_audio::ThreadRunner;
+#[cfg(feature = "live")]
+use live_audio::fake::FakeBackend;
+use live_audio::fake::{device, range_48k};
+use live_audio::{DeviceInfo, Direction, SampleType};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -19,12 +24,14 @@ use tempfile::TempDir;
 use voice_compass_lib::commands::Presets;
 use voice_compass_lib::devices::DeviceSource;
 use voice_compass_lib::dto::{
-    CancelRenderRequest, DeletePresetRequest, DeviceList, Diagnostics, EngineErrorEvent,
-    EngineStateEvent, ExportTrajectoryRequest, LevelsEvent, PresetList, RenderProgressEvent,
-    Request, RevealOutputRequest, SavePresetRequest, SetLiveMutedRequest, SetParametersRequest,
-    StartLiveRequest, StartRenderRequest, StartRenderResponse, StopLiveRequest, decode,
+    AppFeatures, CancelRenderRequest, DeletePresetRequest, DeviceList, Diagnostics,
+    EngineErrorEvent, EngineStateEvent, ExportTrajectoryRequest, LevelsEvent, PresetList,
+    RenderProgressEvent, Request, RevealOutputRequest, SavePresetRequest, SetLiveMutedRequest,
+    SetParametersRequest, StartLiveRequest, StartRenderRequest, StartRenderResponse,
+    StopLiveRequest, decode,
 };
 use voice_compass_lib::error::{ErrorCode, IpcError};
+#[cfg(feature = "live")]
 use voice_compass_lib::live::{LiveController, LiveEvents, LiveHandle, NoHrtf};
 use voice_compass_lib::presets::PresetStore;
 use voice_compass_lib::render::RenderJobs;
@@ -38,8 +45,18 @@ fn fake_headphones() -> DeviceInfo {
     )
 }
 
+/// feature `live` のときだけ登録する command（Issue #114）。
+const LIVE_COMMANDS: [&str; 4] = [
+    "start_live",
+    "stop_live",
+    "set_parameters",
+    "set_live_muted",
+];
+
+#[cfg(feature = "live")]
 struct Silent;
 
+#[cfg(feature = "live")]
 impl LiveEvents for Silent {
     fn engine_state(&self, _event: EngineStateEvent) {}
     fn engine_error(&self, _event: EngineErrorEvent) {}
@@ -115,6 +132,7 @@ fn response_fixtures_match_the_dto() {
     roundtrip::<StartRenderResponse>(&responses["start_render"]);
     roundtrip::<DeviceList>(&responses["list_devices"]);
     roundtrip::<Diagnostics>(&responses["get_diagnostics"]);
+    roundtrip::<AppFeatures>(&responses["app_features"]);
     roundtrip::<PresetList>(&responses["list_presets"]);
 }
 
@@ -162,10 +180,12 @@ fn app() -> App {
         directory.path().to_path_buf(),
     )));
     let jobs = RenderJobs::new(TestEnginePolicy::Deny);
+    #[cfg(feature = "live")]
     let gate = jobs.live_gate();
     app.manage(jobs);
     // 実機の音声デバイスは使わない。
     app.manage(DeviceSource::new(|| Ok(vec![fake_headphones()])));
+    #[cfg(feature = "live")]
     app.manage(
         LiveHandle::spawn(move || {
             LiveController::<FakeBackend, ThreadRunner, NoHrtf>::new(None, gate, Arc::new(Silent))
@@ -200,12 +220,23 @@ fn invoke(app: &App, command: &str, body: Value) -> Result<Value, Value> {
     .map(|body| body.deserialize().expect("JSON の応答"))
 }
 
+/// fixture の正常系の引数。
+fn valid_request(command: &str) -> Value {
+    let case = cases()
+        .into_iter()
+        .find(|case| case.command == command && case.name == "valid")
+        .expect("正常系の fixture");
+    json!({ "request": case.request })
+}
+
 #[test]
 fn every_command_rejects_its_bad_requests_with_the_fixture_code() {
     let app = app();
     for case in cases() {
-        // 正常系は、別のテストで確かめる。
-        if case.error.is_null() {
+        // 正常系は、別のテストで確かめる。登録していない command は code を返せない。
+        let unregistered =
+            !cfg!(feature = "live") && LIVE_COMMANDS.contains(&case.command.as_str());
+        if case.error.is_null() || unregistered {
             continue;
         }
         let body = json!({ "request": case.request });
@@ -218,25 +249,43 @@ fn every_command_rejects_its_bad_requests_with_the_fixture_code() {
 }
 
 /// HRTF のないアプリの Live は、成功に見せずに失敗する。
+#[cfg(feature = "live")]
 #[test]
 fn live_commands_never_report_success_without_a_live_engine() {
     let app = app();
-    let request = |command: &str| {
-        let case = cases()
-            .into_iter()
-            .find(|case| case.command == command && case.name == "valid")
-            .expect("正常系の fixture");
-        json!({ "request": case.request })
-    };
     for (command, code) in [
         ("start_live", "hrtf_unavailable"),
         ("set_parameters", "live_not_running"),
         ("set_live_muted", "live_not_running"),
     ] {
-        let error = invoke(&app, command, request(command)).expect_err("失敗を返す");
+        let error = invoke(&app, command, valid_request(command)).expect_err("失敗を返す");
         assert_eq!(error["code"], code, "{command}");
     }
-    invoke(&app, "stop_live", request("stop_live")).expect("停止中の停止は何もしない");
+    invoke(&app, "stop_live", valid_request("stop_live")).expect("停止中の停止は何もしない");
+}
+
+/// Live のないビルド（v1.0 の配布物）は、Live の command を登録しない。
+#[cfg(not(feature = "live"))]
+#[test]
+fn a_build_without_live_does_not_register_the_live_commands() {
+    let app = app();
+    for command in LIVE_COMMANDS {
+        let error = invoke(&app, command, valid_request(command)).expect_err("失敗する");
+        assert_eq!(
+            error.as_str(),
+            Some(format!("Command {command} not found").as_str()),
+            "登録されていない"
+        );
+    }
+}
+
+#[test]
+fn app_features_reports_whether_live_is_built_in() {
+    let features = invoke(&app(), "app_features", json!({})).expect("成功する");
+    assert_eq!(
+        features,
+        json!({ "schema_version": 1, "live": cfg!(feature = "live") })
+    );
 }
 
 #[test]
@@ -250,13 +299,6 @@ fn list_devices_returns_the_enumerated_devices() {
 #[test]
 fn preset_commands_save_list_and_delete() {
     let app = app();
-    let request = |command: &str| {
-        let case = cases()
-            .into_iter()
-            .find(|case| case.command == command && case.name == "valid")
-            .expect("正常系の fixture");
-        json!({ "request": case.request })
-    };
     let ids = || {
         let list = invoke(&app, "list_presets", json!({})).expect("一覧");
         list["presets"]
@@ -268,9 +310,9 @@ fn preset_commands_save_list_and_delete() {
     };
     let bundled = ids();
 
-    invoke(&app, "save_preset", request("save_preset")).expect("保存できる");
+    invoke(&app, "save_preset", valid_request("save_preset")).expect("保存できる");
     assert!(ids().contains(&json!("user.sample")), "一覧に出る");
-    invoke(&app, "delete_preset", request("delete_preset")).expect("削除できる");
+    invoke(&app, "delete_preset", valid_request("delete_preset")).expect("削除できる");
     assert_eq!(ids(), bundled, "元に戻る");
 }
 
