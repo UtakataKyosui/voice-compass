@@ -2012,6 +2012,7 @@ dependencies = [
  "cpal",
  "ringbuf",
  "rubato",
+ "spatial-dsp",
 ]
 
 [[package]]

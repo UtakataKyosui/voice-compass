@@ -633,6 +633,21 @@ impl.Bind(ref.invariant("live_audio_bounded_correction")) {
     unverified = [impl.Gap { reason = "実機のクロック差は測っていない" }]
 }
 
+ael.Invariant("live_audio_dsp_off_callbacks") {
+    title = "HRTF とリサンプリングは worker だけ"
+    statement = "live_audio の callback は HRTF とリサンプリングを行わず、専用の DSP worker だけが行う。"
+    category = "safety"
+    scope = [ref.component("live_audio")]
+}
+
+impl.Bind(ref.invariant("live_audio_dsp_off_callbacks")) {
+    verified_by = [
+        impl.symbol("callbacks_neither_resample_nor_call_the_dsp", "crates/live-audio/tests/pipeline.rs")
+        impl.symbol("the_threaded_worker_processes_off_the_callback_thread_and_stops", "crates/live-audio/tests/pipeline.rs")
+    ]
+    unverified = [impl.Gap { reason = "実機の backend の callback thread は試験していない" }]
+}
+
 ael.Operation(ref.component("live_audio"), "start") {
     title = "ライブ経路の開始"
     preserves = [
@@ -663,6 +678,7 @@ ael.Operation(ref.component("live_audio"), "run_realtime") {
     preserves = [
         ref.invariant("live_audio_ring_never_blocks")
         ref.invariant("live_audio_bounded_correction")
+        ref.invariant("live_audio_dsp_off_callbacks")
     ]
     statement = "Running 中の入力 callback、DSP worker、出力 callback が守る約束（e03-realtime-audio の live-pipeline、live-control、live-safety、live-measurement、Issue #10）。"
     pre = ["状態は Running。"]

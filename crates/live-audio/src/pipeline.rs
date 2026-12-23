@@ -1,0 +1,183 @@
+//! 入力 callback → ring → DSP worker → ring → 出力 callback の組み立て。
+//!
+//! 開いて、worker の準備ができたら入力を始め、出力側の ring に起動前の蓄積がたまったら出力を始める。
+//! 状態機械とミュートは持たない（[`crate::session`] の範囲）。制御側が [`Pipeline::advance`] を呼ぶ。
+
+use std::num::NonZeroUsize;
+use std::sync::Arc;
+
+use audio_core::{AudioProcessor, Params};
+
+use crate::backend::AudioBackend;
+use crate::device::InputChannel;
+use crate::error::LiveError;
+use crate::input::{InputStream, open_input};
+use crate::output::{OutputStream, StereoSource, open_output};
+use crate::ring::{
+    FrameConsumer, Prefill, RING_CAPACITY_FRAMES, RingMonitor, frame_ring, start_when_prefilled,
+};
+use crate::stage::BlockSize;
+use crate::worker::{
+    ProcessorFactory, Readiness, WorkerHandle, WorkerLaunch, WorkerRunner, WorkerStatus,
+};
+
+/// デバイスと DSP の選択。
+#[derive(Debug, Clone, Default)]
+pub struct PipelineConfig {
+    /// 入力デバイス。`None` は既定。
+    pub input_device: Option<String>,
+    /// 出力デバイス。`None` は既定。
+    pub output_device: Option<String>,
+    /// 入力 ch（既定 ch1）。
+    pub channel: InputChannel,
+    /// DSP block の長さ（既定 256）。
+    pub block: BlockSize,
+}
+
+/// 起動の進み具合。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Progress {
+    /// worker の準備か、起動前の蓄積を待っている。
+    Starting,
+    /// 入力と出力が動いている。
+    Running,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Phase {
+    AwaitingWorker,
+    Prefilling,
+    Running,
+}
+
+/// 開いたライブ経路。drop すると stream を閉じ、worker に停止を指示する。
+#[derive(Debug)]
+pub struct Pipeline {
+    input: InputStream,
+    output: OutputStream,
+    worker: Box<dyn WorkerHandle>,
+    status: Arc<WorkerStatus>,
+    input_ring: RingMonitor,
+    output_ring: RingMonitor,
+    phase: Phase,
+}
+
+impl Pipeline {
+    /// 両方の stream を開いてから worker を起動する。再生はまだ始まらない。
+    /// `wrap` は出力側の ring から、出力 callback が読む供給元を作る。
+    ///
+    /// # Errors
+    ///
+    /// デバイスを開始前の判定で拒否したとき、backend が開けなかったとき、worker を作れないとき。
+    pub fn open<B, R, P, S, W>(
+        backend: &B,
+        config: &PipelineConfig,
+        runner: &mut R,
+        factory: ProcessorFactory<P>,
+        position: Params,
+        wrap: W,
+    ) -> Result<Self, LiveError>
+    where
+        B: AudioBackend,
+        R: WorkerRunner,
+        P: AudioProcessor + 'static,
+        S: StereoSource,
+        W: FnOnce(FrameConsumer<[f32; 2]>) -> S,
+    {
+        let capacity = NonZeroUsize::new(RING_CAPACITY_FRAMES).unwrap_or(NonZeroUsize::MIN);
+        let (input_tx, input_rx, input_ring) = frame_ring(capacity);
+        let (output_tx, output_rx, output_ring) = frame_ring(capacity);
+        let input = open_input(
+            backend,
+            config.input_device.as_deref(),
+            config.channel,
+            input_tx,
+        )?;
+        let output = open_output(backend, config.output_device.as_deref(), wrap(output_rx))?;
+        let status = Arc::new(WorkerStatus::default());
+        let worker = runner.spawn(WorkerLaunch {
+            factory,
+            input: input_rx,
+            output: output_tx,
+            block: config.block,
+            position,
+            status: Arc::clone(&status),
+        })?;
+        Ok(Self {
+            input,
+            output,
+            worker,
+            status,
+            input_ring,
+            output_ring,
+            phase: Phase::AwaitingWorker,
+        })
+    }
+
+    /// 起動を進める。`Running` になるまで制御側が繰り返し呼ぶ。待たない。
+    ///
+    /// # Errors
+    ///
+    /// worker の準備か stream の開始に失敗したとき。
+    pub fn advance(&mut self) -> Result<Progress, LiveError> {
+        if self.phase == Phase::AwaitingWorker {
+            match self.worker.readiness() {
+                Readiness::Pending => return Ok(Progress::Starting),
+                Readiness::Failed(error) => return Err(error),
+                Readiness::Ready => {
+                    self.input.handle.start()?;
+                    self.phase = Phase::Prefilling;
+                }
+            }
+        }
+        if self.phase == Phase::Prefilling {
+            match start_when_prefilled(&self.output_ring, self.output.handle.as_mut())? {
+                Prefill::Waiting => return Ok(Progress::Starting),
+                Prefill::Started => self.phase = Phase::Running,
+            }
+        }
+        Ok(Progress::Running)
+    }
+
+    /// 出力、入力の順に止めてから worker の終了を待つ。
+    ///
+    /// # Errors
+    ///
+    /// stream の停止に失敗したとき。失敗しても残りは止める。
+    pub fn stop(mut self) -> Result<(), LiveError> {
+        let output = self.output.handle.stop();
+        let input = self.input.handle.stop();
+        self.worker.stop();
+        output.and(input)
+    }
+
+    /// 入力 stream。
+    #[must_use]
+    pub fn input(&self) -> &InputStream {
+        &self.input
+    }
+
+    /// 出力 stream。
+    #[must_use]
+    pub fn output(&self) -> &OutputStream {
+        &self.output
+    }
+
+    /// worker の観測値。
+    #[must_use]
+    pub fn worker_status(&self) -> &WorkerStatus {
+        &self.status
+    }
+
+    /// 入力側の ring の容量、深さ、カウンタ。
+    #[must_use]
+    pub fn input_ring(&self) -> &RingMonitor {
+        &self.input_ring
+    }
+
+    /// 出力側の ring の容量、深さ、カウンタ。
+    #[must_use]
+    pub fn output_ring(&self) -> &RingMonitor {
+        &self.output_ring
+    }
+}

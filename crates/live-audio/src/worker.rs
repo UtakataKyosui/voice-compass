@@ -1,0 +1,309 @@
+//! DSP worker: 入力側の ring から block を作り、HRTF を掛けて出力側の ring へ積む。
+//!
+//! HRTF とリサンプリングはこの worker だけで行う。callback は ring の読み書きだけをする。
+//! 処理ループ（[`DspWorker::run_available`]）は確保、ロック、I/O、ログをしない。
+//! processor は SDK のハンドルを持ち `Send` でないことがあるので、worker の thread の上で作る。
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::{Receiver, TryRecvError, sync_channel};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use audio_core::{AudioProcessor, Params};
+
+use crate::SAMPLE_RATE_HZ;
+use crate::convert::DeviceSample;
+use crate::error::LiveError;
+use crate::ring::{FrameConsumer, FrameProducer};
+use crate::stage::{BlockSize, InputStage};
+
+/// 入力が足りないときに worker が待つ長さ。block 256 frames（5.3ms）より短くする。
+const IDLE_WAIT: Duration = Duration::from_millis(1);
+
+/// 停止で worker の終了を待つ上限。超えたら thread を切り離し、制御側を止めない。
+const JOIN_TIMEOUT: Duration = Duration::from_millis(500);
+
+/// worker の thread の上で processor を作る関数。
+pub type ProcessorFactory<P> = Arc<dyn Fn() -> P + Send + Sync>;
+
+/// worker が書き、制御側が読む観測値。
+#[derive(Debug, Default)]
+pub struct WorkerStatus {
+    blocks: AtomicU64,
+    worst_block_nanos: AtomicU64,
+    // f64 の bit 表現。
+    correction_ppm_bits: AtomicU64,
+    failed: AtomicBool,
+}
+
+impl WorkerStatus {
+    /// 出力側の ring へ積んだ block の累計。
+    #[must_use]
+    pub fn blocks(&self) -> u64 {
+        self.blocks.load(Ordering::Acquire)
+    }
+
+    /// 1 block の DSP の処理時間の最大値。
+    #[must_use]
+    pub fn worst_block_time(&self) -> Duration {
+        Duration::from_nanos(self.worst_block_nanos.load(Ordering::Relaxed))
+    }
+
+    /// 直近の入力クロックの補正量（ppm）。
+    #[must_use]
+    pub fn correction_ppm(&self) -> f64 {
+        f64::from_bits(self.correction_ppm_bits.load(Ordering::Relaxed))
+    }
+
+    /// DSP かリサンプラーが失敗して、worker が処理を止めた。
+    #[must_use]
+    pub fn failed(&self) -> bool {
+        self.failed.load(Ordering::Acquire)
+    }
+}
+
+/// worker を起動するための材料。
+pub struct WorkerLaunch<P> {
+    /// processor を作る関数。
+    pub factory: ProcessorFactory<P>,
+    /// 入力側の ring。
+    pub input: FrameConsumer<f32>,
+    /// 出力側の ring。
+    pub output: FrameProducer<[f32; 2]>,
+    /// DSP block の長さ。
+    pub block: BlockSize,
+    /// 音源の位置。
+    pub position: Params,
+    /// 観測値の書き先。
+    pub status: Arc<WorkerStatus>,
+}
+
+impl<P> std::fmt::Debug for WorkerLaunch<P> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WorkerLaunch")
+            .field("block", &self.block)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<P: AudioProcessor> WorkerLaunch<P> {
+    /// processor を作って prepare し、buffer を確保する。呼んだ thread が worker になる。
+    ///
+    /// # Errors
+    ///
+    /// processor の prepare か resampler の初期化に失敗したとき。
+    pub fn build(self) -> Result<DspWorker<P>, LiveError> {
+        self.position.validate()?;
+        let frames = self.block.frames();
+        let mut processor = (self.factory)();
+        processor.prepare(SAMPLE_RATE_HZ, frames)?;
+        Ok(DspWorker {
+            stage: InputStage::new(self.input, self.block)?,
+            processor,
+            output: self.output,
+            status: self.status,
+            position: self.position,
+            mono: vec![0.0; frames],
+            left: vec![0.0; frames],
+            right: vec![0.0; frames],
+        })
+    }
+}
+
+/// DSP の処理ループ。buffer は作成時に確保する。
+pub struct DspWorker<P> {
+    stage: InputStage,
+    processor: P,
+    output: FrameProducer<[f32; 2]>,
+    status: Arc<WorkerStatus>,
+    position: Params,
+    mono: Vec<f32>,
+    left: Vec<f32>,
+    right: Vec<f32>,
+}
+
+impl<P> std::fmt::Debug for DspWorker<P> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DspWorker")
+            .field("stage", &self.stage)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<P: AudioProcessor> DspWorker<P> {
+    /// 入力が足りる限り block を処理し、処理した数を返す。
+    ///
+    /// # Errors
+    ///
+    /// DSP かリサンプラーが失敗したとき。[`WorkerStatus::failed`] にも残し、以後は処理しない。
+    pub fn run_available(&mut self) -> Result<usize, LiveError> {
+        if self.status.failed() {
+            return Ok(0);
+        }
+        let result = self.process_blocks();
+        if result.is_err() {
+            self.status.failed.store(true, Ordering::Release);
+        }
+        result
+    }
+
+    fn process_blocks(&mut self) -> Result<usize, LiveError> {
+        let mut processed = 0;
+        while let Some(block) = self.stage.next_block(self.output.depth())? {
+            // sinc 補間は full scale の入力で 1 をわずかに超える。processor は範囲外を
+            // 拒否するので、ここで [-1, 1] に収める。
+            for (slot, &sample) in self.mono.iter_mut().zip(block) {
+                *slot = sample.to_internal();
+            }
+            let started = Instant::now();
+            self.processor
+                .process(&self.mono, &mut self.left, &mut self.right, &self.position)?;
+            let nanos = u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
+            self.status
+                .worst_block_nanos
+                .fetch_max(nanos, Ordering::Relaxed);
+            self.output
+                .push(self.left.iter().zip(&self.right).map(|(&l, &r)| [l, r]));
+            self.status
+                .correction_ppm_bits
+                .store(self.stage.correction_ppm().to_bits(), Ordering::Relaxed);
+            self.status.blocks.fetch_add(1, Ordering::Release);
+            processed += 1;
+        }
+        Ok(processed)
+    }
+}
+
+/// worker の準備の状況。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Readiness {
+    /// processor を準備している。
+    Pending,
+    /// 処理できる。
+    Ready,
+    /// 準備に失敗した。
+    Failed(LiveError),
+}
+
+/// 起動した worker。drop すると停止を指示するが、終了は待たない。
+pub trait WorkerHandle: std::fmt::Debug {
+    /// 準備の状況。待たない。
+    fn readiness(&mut self) -> Readiness;
+
+    /// 停止して、worker の終了を待つ。
+    fn stop(&mut self);
+}
+
+/// worker の起動の方法。実行には [`ThreadRunner`]、試験には [`crate::fake::ManualRunner`] を使う。
+pub trait WorkerRunner {
+    /// worker を起動する。
+    ///
+    /// # Errors
+    ///
+    /// thread を作れないとき。
+    fn spawn<P: AudioProcessor + 'static>(
+        &mut self,
+        launch: WorkerLaunch<P>,
+    ) -> Result<Box<dyn WorkerHandle>, LiveError>;
+}
+
+/// worker を専用の thread で動かす。
+#[derive(Debug, Default, Clone, Copy)]
+pub struct ThreadRunner;
+
+#[derive(Debug)]
+struct ThreadHandle {
+    stop: Arc<AtomicBool>,
+    ready: Receiver<Result<(), LiveError>>,
+    // thread の終了で送り手が落ち、受け手が切断を知る。
+    done: Receiver<()>,
+    thread: Option<JoinHandle<()>>,
+    readiness: Readiness,
+}
+
+fn thread_lost() -> LiveError {
+    LiveError::Backend {
+        message: "DSP worker の thread が終了しました".to_owned(),
+    }
+}
+
+impl WorkerHandle for ThreadHandle {
+    fn readiness(&mut self) -> Readiness {
+        if self.readiness == Readiness::Pending {
+            self.readiness = match self.ready.try_recv() {
+                Ok(Ok(())) => Readiness::Ready,
+                Ok(Err(error)) => Readiness::Failed(error),
+                Err(TryRecvError::Empty) => Readiness::Pending,
+                Err(TryRecvError::Disconnected) => Readiness::Failed(thread_lost()),
+            };
+        }
+        self.readiness.clone()
+    }
+
+    fn stop(&mut self) {
+        self.stop.store(true, Ordering::Release);
+        let Some(thread) = self.thread.take() else {
+            return;
+        };
+        thread.thread().unpark();
+        // 処理が戻らない worker は切り離し、制御側を止めない。
+        if self.done.recv_timeout(JOIN_TIMEOUT) != Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
+            // panic した thread の join の失敗は、停止の失敗ではない。
+            drop(thread.join());
+        }
+    }
+}
+
+impl Drop for ThreadHandle {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Release);
+        if let Some(thread) = &self.thread {
+            thread.thread().unpark();
+        }
+    }
+}
+
+impl WorkerRunner for ThreadRunner {
+    fn spawn<P: AudioProcessor + 'static>(
+        &mut self,
+        launch: WorkerLaunch<P>,
+    ) -> Result<Box<dyn WorkerHandle>, LiveError> {
+        let stop = Arc::new(AtomicBool::new(false));
+        let (ready_tx, ready) = sync_channel(1);
+        let (done_tx, done) = sync_channel::<()>(1);
+        let flag = Arc::clone(&stop);
+        let thread = std::thread::Builder::new()
+            .name("vc-dsp-worker".to_owned())
+            .spawn(move || {
+                let _done = done_tx;
+                let mut worker = match launch.build() {
+                    Ok(worker) => worker,
+                    Err(error) => {
+                        // 受け手が先に落ちていれば、伝える相手はいない。
+                        drop(ready_tx.send(Err(error)));
+                        return;
+                    }
+                };
+                drop(ready_tx.send(Ok(())));
+                while !flag.load(Ordering::Acquire) {
+                    match worker.run_available() {
+                        Ok(0) => std::thread::park_timeout(IDLE_WAIT),
+                        Ok(_) => {}
+                        // 失敗は status に残っている。制御側が読んで停止する。
+                        Err(_) => break,
+                    }
+                }
+            })
+            .map_err(|error| LiveError::Backend {
+                message: error.to_string(),
+            })?;
+        Ok(Box::new(ThreadHandle {
+            stop,
+            ready,
+            done,
+            thread: Some(thread),
+            readiness: Readiness::Pending,
+        }))
+    }
+}

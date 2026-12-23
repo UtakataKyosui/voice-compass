@@ -7,6 +7,18 @@
 - **WHEN** Running でマイクに音声を入れる
 - **THEN** DSP worker が HRTF を掛けた 2ch の音がヘッドホンへ連続して出る
 
+#### Scenario: callback は DSP を呼ばない
+- **WHEN** 入力 callback だけが続き、DSP worker がまだ動いていない
+- **THEN** 入力は ring に溜まるだけで、HRTF もリサンプリングも行われない
+
+#### Scenario: リサンプリング後の超過
+- **WHEN** full scale の入力をリサンプリングして 1 を超える値が出る
+- **THEN** DSP に渡す前に `[-1, 1]` に丸め、DSP は失敗しない
+
+#### Scenario: processor の準備の失敗
+- **WHEN** DSP worker の processor の準備が失敗する
+- **THEN** 入力も出力も始めずに、失敗の原因を返す
+
 ### Requirement: ring の容量と起動前の蓄積
 システムは両 ring の容量を初期値 4096 frames とし、出力 stream の起動前に出力側へ 512 frames を蓄積しなければならない（SHALL）。容量と実際の queue 深さを別の値として扱わなければならない（SHALL）。
 

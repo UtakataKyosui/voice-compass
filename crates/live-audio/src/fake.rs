@@ -3,7 +3,10 @@
 //! デバイスの一覧を自由に差し替え、callback と異常を手で起こせる。
 
 use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use audio_core::{AudioError, AudioProcessor, ErrorCode, FlushResult, FlushStatus, Params, Timing};
 
 use crate::SAMPLE_RATE_HZ;
 use crate::backend::{
@@ -14,6 +17,7 @@ use crate::device::{
     ConfigRange, DeviceInfo, Direction, DirectionInfo, SampleKind, SampleType, StreamSpec,
 };
 use crate::error::LiveError;
+use crate::worker::{DspWorker, Readiness, WorkerHandle, WorkerLaunch, WorkerRunner};
 
 /// 48kHz 固定の設定範囲を作る。
 #[must_use]
@@ -277,6 +281,154 @@ impl AudioBackend for FakeBackend {
         Ok(Box::new(FakeStream {
             direction: Direction::Output,
             streams: Arc::clone(&self.streams),
+        }))
+    }
+}
+
+/// HRTF の代わりに使う試験用の processor。方位が正なら左を、負なら右を小さくするだけで、
+/// 定位の性質は持たない。
+#[derive(Debug, Default)]
+pub struct PanProcessor {
+    block_frames: usize,
+}
+
+impl AudioProcessor for PanProcessor {
+    fn timing(&self) -> Timing {
+        Timing {
+            latency_frames: 0,
+            tail_frames: 0,
+        }
+    }
+
+    fn prepare(&mut self, sample_rate: u32, block_frames: usize) -> Result<(), AudioError> {
+        if sample_rate != SAMPLE_RATE_HZ {
+            return Err(AudioError::new(ErrorCode::UnsupportedFormat));
+        }
+        self.block_frames = block_frames;
+        Ok(())
+    }
+
+    fn process(
+        &mut self,
+        mono: &[f32],
+        left: &mut [f32],
+        right: &mut [f32],
+        params: &Params,
+    ) -> Result<(), AudioError> {
+        if mono.len() != self.block_frames || left.len() != mono.len() || right.len() != mono.len()
+        {
+            return Err(AudioError::new(ErrorCode::BufferLength));
+        }
+        if mono.iter().any(|v| !v.is_finite() || v.abs() > 1.0) {
+            return Err(AudioError::new(ErrorCode::NonFiniteSample));
+        }
+        let pan = (params.normalized_azimuth_deg() / 90.0).clamp(-1.0, 1.0);
+        for ((&x, l), r) in mono.iter().zip(left).zip(right) {
+            *l = x * (1.0 - pan.max(0.0));
+            *r = x * (1.0 + pan.min(0.0));
+        }
+        Ok(())
+    }
+
+    fn flush(&mut self, _left: &mut [f32], _right: &mut [f32]) -> Result<FlushResult, AudioError> {
+        Ok(FlushResult {
+            valid_frames: 0,
+            status: FlushStatus::Complete,
+        })
+    }
+
+    fn reset(&mut self) -> Result<(), AudioError> {
+        Ok(())
+    }
+}
+
+trait Step {
+    fn step(&mut self) -> Result<usize, LiveError>;
+}
+
+impl<P: AudioProcessor> Step for DspWorker<P> {
+    fn step(&mut self) -> Result<usize, LiveError> {
+        self.run_available()
+    }
+}
+
+type Slot = Rc<RefCell<Option<Box<dyn Step>>>>;
+
+/// thread を作らず、呼び出し側が [`ManualRunner::pump`] で処理ループを 1 周ずつ進める runner。
+/// 仮想時間の試験に使う。
+#[derive(Default, Clone)]
+pub struct ManualRunner {
+    slot: Slot,
+}
+
+impl std::fmt::Debug for ManualRunner {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ManualRunner").finish_non_exhaustive()
+    }
+}
+
+impl ManualRunner {
+    /// 起動している worker に、入力が足りる限り block を処理させる。
+    ///
+    /// # Errors
+    ///
+    /// DSP かリサンプラーが失敗したとき。
+    pub fn pump(&self) -> Result<usize, LiveError> {
+        self.slot
+            .borrow_mut()
+            .as_mut()
+            .map_or(Ok(0), |worker| worker.step())
+    }
+
+    /// worker が起動していて止められていない。
+    #[must_use]
+    pub fn is_running(&self) -> bool {
+        self.slot.borrow().is_some()
+    }
+}
+
+struct ManualHandle {
+    slot: Slot,
+    readiness: Readiness,
+}
+
+impl std::fmt::Debug for ManualHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ManualHandle").finish_non_exhaustive()
+    }
+}
+
+impl WorkerHandle for ManualHandle {
+    fn readiness(&mut self) -> Readiness {
+        self.readiness.clone()
+    }
+
+    fn stop(&mut self) {
+        self.slot.borrow_mut().take();
+    }
+}
+
+impl Drop for ManualHandle {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+impl WorkerRunner for ManualRunner {
+    fn spawn<P: AudioProcessor + 'static>(
+        &mut self,
+        launch: WorkerLaunch<P>,
+    ) -> Result<Box<dyn WorkerHandle>, LiveError> {
+        let readiness = match launch.build() {
+            Ok(worker) => {
+                *self.slot.borrow_mut() = Some(Box::new(worker));
+                Readiness::Ready
+            }
+            Err(error) => Readiness::Failed(error),
+        };
+        Ok(Box::new(ManualHandle {
+            slot: Rc::clone(&self.slot),
+            readiness,
         }))
     }
 }

@@ -49,6 +49,20 @@
         }
       }
     },
+    "invariant.live_audio_dsp_off_callbacks": {
+      "verifier_symbols": {
+        "crates::live-audio::tests::pipeline::callbacks_neither_resample_nor_call_the_dsp": {
+          "file": "crates/live-audio/tests/pipeline.rs",
+          "signature_hash": "e52616ff5f1004c3c44838b83ce8869a46811c2a586ccbdb24fe12780d9d9307",
+          "body_hash": "c71aa2408379870921f271e0c88417372f49de043be9f05bebe1754e5a0306b3"
+        },
+        "crates::live-audio::tests::pipeline::the_threaded_worker_processes_off_the_callback_thread_and_stops": {
+          "file": "crates/live-audio/tests/pipeline.rs",
+          "signature_hash": "95c31c19d8bc3abd8a00153158e660ca53f73d2e74ee4dcf8f36495a5299e88f",
+          "body_hash": "c40021018e6da52aafe99eef2063499df7bcbaf6b3e8b6dabf05ad825746482c"
+        }
+      }
+    },
     "invariant.live_audio_rejects_before_open": {
       "verifier_symbols": {
         "crates::live-audio::tests::devices::output_without_48khz_is_rejected_with_reason": {

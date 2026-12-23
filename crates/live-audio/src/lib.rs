@@ -12,8 +12,10 @@ pub mod error;
 pub mod fake;
 pub mod input;
 pub mod output;
+pub mod pipeline;
 pub mod ring;
 pub mod stage;
+pub mod worker;
 
 pub use backend::{
     AudioBackend, InputSamples, OutputSamples, StreamErrorKind, StreamErrors, StreamHandle,
@@ -26,11 +28,22 @@ pub use device::{
 pub use error::LiveError;
 pub use input::{DiscardSink, InputLevel, InputStream, LevelMeter, MonoSink, open_input};
 pub use output::{OutputStream, StereoSource, TestSignal, open_output};
+pub use pipeline::{Pipeline, PipelineConfig, Progress};
 pub use ring::{
     FrameConsumer, FrameProducer, PREFILL_FRAMES, RING_CAPACITY_FRAMES, RingMonitor, RingStats,
     frame_ring,
 };
 pub use stage::{BlockSize, InputStage};
+pub use worker::{
+    DspWorker, ProcessorFactory, Readiness, ThreadRunner, WorkerHandle, WorkerLaunch, WorkerRunner,
+    WorkerStatus,
+};
+
+/// Steam Audio の HRTF を掛ける processor を worker の上で作る関数。
+#[cfg(feature = "steam-audio")]
+pub fn hrtf_factory() -> ProcessorFactory<spatial_dsp::steam_audio::SteamAudioProcessor> {
+    std::sync::Arc::new(spatial_dsp::steam_audio::SteamAudioProcessor::new)
+}
 
 /// 内部と入出力デバイスのサンプルレート（Hz）。他のレートへの変換はしない。
 pub const SAMPLE_RATE_HZ: u32 = 48_000;

@@ -9,7 +9,7 @@
 
 - [x] 2.1 bounded SPSC ring（容量 4096、起動前 512 蓄積）、overflow/underflow のカウンタ（#64）
 - [x] 2.2 callback サイズの組み直しと、rubato によるクロック差の吸収（±1000ppm、急変制限）、±200ppm の 60 分仮想時間試験（#65）
-- [ ] 2.3 DSP worker で HRTF processor を block 256 で動かし、マイク→立体化→ヘッドホンを通す（#66）
+- [x] 2.3 DSP worker で HRTF processor を block 256 で動かし、マイク→立体化→ヘッドホンを通す（#66。実機のマイクとヘッドホンは未実測）
 
 ## 3. 制御と安全（live-control、live-safety）
 

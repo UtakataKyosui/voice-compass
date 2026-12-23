@@ -203,6 +203,10 @@ jobs:
           # cache から復元した zip も、展開する前に照合する。
           echo "$NATIVE_SDK_SHA256  $RUNNER_TEMP/steamaudio.zip" | shasum -a 256 -c -
           unzip -q "$RUNNER_TEMP/steamaudio.zip" -d "$RUNNER_TEMP/sdk"
+      # live-audio（cpal）の Linux のビルドに ALSA の開発ファイルが要る。
+      - name: Install ALSA headers
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - name: Run SDK integration
         run: >-
           .github/scripts/sdk-integration.sh
