@@ -1,6 +1,6 @@
 //! 近接感の `PoC` の比較用 WAV を作る（Issue #76、e04-asmr-dsp の effect-evaluation）。
 //!
-//! 左右耳元（方位 ±90°、距離 0.2m）で EQ の案ごとに変換し、全ファイルの実効値を揃えて書き出す。
+//! 左右耳元（方位 ±90°、距離 0.2m）で EQ の案ごとに変換し、全ファイルの長さと実効値を揃えて書き出す。
 //! 手順と記録は `docs/spikes/proximity-poc.md`。
 //!
 //! `cargo run -p voice-compass-cli --features steam-audio --example proximity_poc -- \
@@ -53,6 +53,39 @@ impl Stereo {
     }
 }
 
+/// 全部の出力の実効値を一番小さいものに揃え、掛けたゲインを順に返す。
+///
+/// 出力の長さは EQ の tail で案ごとに違うので、先に末尾を 0 で一番長いものに揃える。
+/// 揃えないと、長い出力だけ余分なほぼ無音の区間を含めて割ることになる。
+fn match_loudness(rendered: &mut [(String, Stereo)]) -> Result<Vec<f32>, Box<dyn Error>> {
+    let frames = rendered
+        .iter()
+        .map(|(_, output)| output.left.len())
+        .max()
+        .unwrap_or(0);
+    for (_, output) in rendered.iter_mut() {
+        output.left.resize(frames, 0.0);
+        output.right.resize(frames, 0.0);
+    }
+    // 下げるだけなので ceiling を超えない。
+    let target = rendered
+        .iter()
+        .map(|(_, output)| output.rms())
+        .fold(f32::INFINITY, f32::min);
+    if !(target.is_finite() && target > 0.0) {
+        return Err("入力が無音で、実効値を揃えられない".into());
+    }
+    let mut gains = Vec::with_capacity(rendered.len());
+    for (_, output) in rendered {
+        let gain = target / output.rms();
+        for v in output.left.iter_mut().chain(&mut output.right) {
+            *v *= gain;
+        }
+        gains.push(gain);
+    }
+    Ok(gains)
+}
+
 fn parse_eq(text: &str) -> Result<EqSettings, Box<dyn Error>> {
     let (low, high) = text
         .split_once(',')
@@ -101,20 +134,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
     }
 
-    // 一番小さい実効値に揃える。下げるだけなので ceiling を超えない。
-    let target = rendered
-        .iter()
-        .map(|(_, output)| output.rms())
-        .fold(f32::INFINITY, f32::min);
-    if !(target.is_finite() && target > 0.0) {
-        return Err("入力が無音で、実効値を揃えられない".into());
-    }
+    let gains = match_loudness(&mut rendered)?;
     std::fs::create_dir_all(&directory)?;
-    for (name, mut output) in rendered {
-        let gain = target / output.rms();
-        for v in output.left.iter_mut().chain(&mut output.right) {
-            *v *= gain;
-        }
+    for ((name, output), gain) in rendered.into_iter().zip(gains) {
         let path = directory.join(name);
         let mut writer = WavWriter::create(&path, WriteOptions::default())?;
         writer.write(&output.left, &output.right)?;
@@ -122,4 +144,32 @@ fn main() -> Result<(), Box<dyn Error>> {
         println!("{}（{:.2} dB）", path.display(), 20.0 * gain.log10());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Stereo, match_loudness};
+
+    fn output(audible: usize, silent: usize) -> (String, Stereo) {
+        let mut samples = vec![0.5; audible];
+        samples.resize(audible + silent, 0.0);
+        let stereo = Stereo {
+            left: samples.clone(),
+            right: samples,
+        };
+        (String::new(), stereo)
+    }
+
+    #[test]
+    fn trailing_silence_does_not_change_the_gain() {
+        let mut rendered = [output(100, 0), output(100, 100)];
+        let gains = match_loudness(&mut rendered).expect("無音ではない");
+        assert!(
+            gains.iter().all(|gain| (gain - 1.0).abs() < 1e-6),
+            "聞こえる部分が同じなのにゲインが違う: {gains:?}"
+        );
+        let [(_, short), (_, long)] = &rendered;
+        assert_eq!(short.left.len(), long.left.len());
+        assert_eq!(short.right.len(), long.right.len());
+    }
 }
