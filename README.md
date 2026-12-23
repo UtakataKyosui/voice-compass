@@ -103,6 +103,21 @@ Rust は `cargo fmt --all --check` と
 既存の未使用依存 `serde` と `serde_json` は一時的に対象外にしています。
 JavaScript の本番依存関係も `vp pm audit -- --prod` で監査します。
 
+## vc-render（オフライン変換）
+
+48kHz mono の WAV を、指定方向のバイノーラル WAV にします。実際の HRTF には Steam Audio SDK 4.8.1 が必要です。
+
+```sh
+cargo run -p audio-core --example generate_fixtures -- fixtures/audio
+export STEAM_AUDIO_SDK_DIR=/path/to/steamaudio
+export LD_LIBRARY_PATH="$STEAM_AUDIO_SDK_DIR/lib/linux-x64"
+cargo run -p voice-compass-cli --features steam-audio --bin vc-render -- \
+  render --input fixtures/audio/impulse_f32.wav --output out/right.wav \
+  --azimuth 90 --elevation 0 --distance 1 --gain-db -6 --tail preserve
+```
+
+引数、SDK がない場合の確認方法、終了コード、音声例の測定値は [docs/vc-render.md](docs/vc-render.md) を参照。
+
 ## Rust workspace
 
 ルートの `Cargo.toml` は Cargo の virtual workspace です。`Cargo.lock` と `target/` はルートにあります。

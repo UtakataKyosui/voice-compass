@@ -55,6 +55,12 @@ HRTF は ADR 0001 の第一候補の Steam Audio（feature `steam-audio`）だ�
 - 却下: 代替を持たず常に失敗する案。SDK のない CI で CLI の受け入れ条件を検証できない。
 - 影響: #8 のコマンド例で実際の変換をするには、`--features steam-audio` と `STEAM_AUDIO_SDK_DIR` が必要になる。
 
+### D8. CLI の引数とレポート
+引数は標準ライブラリで解析し、レポートは `serde_json` で作る。`-h`/`--help` は終了コード 0。同じ引数の重複と未知の引数は終了コード 2。
+- 実装時の判断（要レビュー）: 引数解析の crate は足さない。オプションは 10 個で、依存を増やすほどではない。却下: clap（依存が大きい）。`--flag=value` の形式は受け付けない。
+- 実装時の判断（要レビュー）: 音声例の WAV はリポジトリに置かない。自作の fixture 生成器から再現する手順と、入力の SHA-256、実測値を `docs/vc-render.md` に記録する。却下: WAV の同梱（容量と #21 の台帳の扱いが増える）。
+- コマンド例の入力は、生成器の実際のファイル名の `impulse_f32.wav` にする（#8 の例の `impulse.wav` は存在しない）。
+
 ## Risks / Trade-offs
 
 - HRTF エンジンが Steam Audio の場合、CI ではリンクできない。CI のテストは feature なしで動く代替 processor で長さと IO を検証し、実エンジンの検証は手元または macOS ジョブで行う
@@ -63,6 +69,4 @@ HRTF は ADR 0001 の第一候補の Steam Audio（feature `steam-audio`）だ�
 
 ## Open Questions
 
-- CLI 引数解析の crate（clap 等）の採否。依存追加になるため実装 PR で決める
 - 60 分入力のメモリ測定方法（`/usr/bin/time -v` の最大常駐か、アロケータ計測か）と許容差
-- 音声例（docs に置く WAV）のライセンスとサイズ上限。#21 の台帳に追加するか

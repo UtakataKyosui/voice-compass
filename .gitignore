@@ -29,3 +29,6 @@ dist-ssr
 # 生成した音声 fixture（正本は generator と fixtures/manifest.json）
 /fixtures/audio/*.wav
 /fixtures/audio/manifest.json
+
+# vc-render の出力例
+/out/

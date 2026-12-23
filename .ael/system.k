@@ -192,6 +192,10 @@ impl.Bind(ref.component("render_cli")) {
     owns = [impl.glob("crates/voice-compass-cli/**")]
 }
 
+impl.Bind(ref.component("render_cli").operation("render")) {
+    code = [impl.file("crates/voice-compass-cli/src/job.rs")]
+}
+
 ael.Invariant("no_silent_hrtf_substitute") {
     category = "safety"
     title = "代替を HRTF と偽らない"

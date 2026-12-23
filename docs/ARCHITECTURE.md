@@ -9,7 +9,11 @@ voice-compass/
 ├── clippy.toml         # workspace 共通の clippy 設定
 ├── target/             # 全 crate のビルド成果物（git 管理外）
 ├── crates/
-│   └── audio-core/     # Tauri や音声 I/O に依存しない音声処理のコア
+│   ├── audio-core/     # Tauri や音声 I/O に依存しない音声処理のコア
+│   ├── audio-io/       # WAV の読み書き
+│   ├── spatial-dsp/    # 空間化 DSP
+│   ├── steam-audio-sys/ # Steam Audio の FFI
+│   └── voice-compass-cli/ # vc-render（オフライン変換の CLI）
 ├── src-tauri/          # Tauri アプリ（package: voice-compass、lib: voice_compass_lib）
 ├── src/                # React フロントエンド
 ├── package.json        # vp run build / vp run tauri dev / blaze:* などのスクリプト
@@ -25,9 +29,10 @@ voice-compass/
 | crate | 責務 | 依存してよいもの |
 | --- | --- | --- |
 | `audio-core` | 純粋な音声処理（数値計算、データ型） | 標準ライブラリと純 Rust の小さな crate だけ |
-| `audio-io`（予定） | cpal / hound による入出力 | `audio-core` |
-| `spatial-dsp`（予定） | 空間化 DSP | `audio-core` |
-| `steam-audio-sys`（予定、#19） | SDK のバインディング | 必要になってから追加 |
+| `audio-io` | hound による WAV の読み書き | 音声処理の crate には依存しない |
+| `spatial-dsp` | 空間化 DSP | `audio-core`、`steam-audio-sys`（feature） |
+| `steam-audio-sys` | SDK のバインディング | なし |
+| `voice-compass-cli` | `vc-render` の引数、レポート、変換ループ | `audio-core`、`audio-io`、`spatial-dsp` |
 | `voice-compass`（`src-tauri`） | Tauri アプリ、UI との橋渡し | 上記すべて |
 
 依存は `src-tauri` / `voice-compass-cli` → `audio-io` / `spatial-dsp` → `audio-core` の一方向とする。

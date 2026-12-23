@@ -5,6 +5,7 @@
 
 pub mod convert;
 pub mod engine;
+pub mod job;
 pub mod output;
 #[cfg(not(feature = "steam-audio"))]
 mod test_pan;
