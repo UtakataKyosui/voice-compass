@@ -18,12 +18,28 @@
 - **WHEN** writer が止まり queue が満杯になる
 - **THEN** 録音は失敗として止まり、ライブ処理は続き、UI に overrun が通知される
 
+#### Scenario: 入りきらない block
+- **WHEN** queue の空きより大きい block を積む
+- **THEN** その block は 1 frame も積まず、以後の block も積まず、保存した内容は途切れのない先頭部分になる
+
 ### Requirement: finalize と途中ファイル
 システムは書込中のファイルを `.part.wav` とし、停止時に受領済み queue を drain して header を確定してから rename しなければならない（SHALL）。異常で止まった場合、header を確定できたものは `.partial.wav` として残し、保存済み frames と原因を通知しなければならない（SHALL）。
 
 #### Scenario: start/stop の繰り返し
 - **WHEN** 録音の開始と停止を 20 回繰り返す
 - **THEN** 20 本の WAV がすべて読め、`.part.wav` は残らない
+
+#### Scenario: header を確定できない
+- **WHEN** 停止時に header の書き込みか同期が失敗する
+- **THEN** `.part.wav` を消さずに残し、確定できていないと通知し、保存済み frames に数えない
+
+#### Scenario: この録音が使う名前が既にある
+- **WHEN** 出力先、`.part.wav`、`.partial.wav`、連番の名前のどれかがある状態で開始する
+- **THEN** `output_exists` で始まらず、どのファイルも変わらない
+
+#### Scenario: 録音中に出力先ができる
+- **WHEN** 録音中に出力先の名前のファイルが作られてから停止する
+- **THEN** そのファイルは変わらず、録音は `.partial.wav` に残る
 
 ### Requirement: 60 分分割
 システムは 60 分（172,800,000 frames）ごとに次のファイルへ切り替えなければならない（SHALL）。1 本目は指定名、2 本目以降は `<name>_002.wav` のように 3 桁の連番を付けなければならない（SHALL）。

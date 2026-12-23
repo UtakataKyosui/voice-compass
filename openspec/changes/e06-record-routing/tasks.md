@@ -1,7 +1,7 @@
 ## 1. 録音（live-record、record-export）
 
-- [ ] 1.1 `crates/live-record` に録音 queue、writer thread、`.part`/`.partial` の finalize を作る（06-01、#95）
-- [ ] 1.2 60 分分割と連番名、header 容量の事前確認を作る（06-01、#95）
+- [x] 1.1 `crates/live-record` に録音 queue、writer thread、`.part`/`.partial` の finalize を作る（06-01、#95）
+- [x] 1.2 60 分分割と連番名、header 容量の事前確認を作る（06-01、#95）
 - [ ] 1.3 出力先と上書きの規則、録音の command・event・UI を作る（06-02、#96）
 
 ## 2. 経路（audio-routing）

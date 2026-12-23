@@ -1,0 +1,18 @@
+[package]
+name = "live-record"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+description = "ライブの処理結果を WAV に録音する（Issue #95、E-06）。Tauri と live-audio には依存しない"
+
+[dependencies]
+audio-io.workspace = true
+ringbuf.workspace = true
+
+[dev-dependencies]
+hound = "3.5.1"
+tempfile.workspace = true
+
+[lints]
+workspace = true

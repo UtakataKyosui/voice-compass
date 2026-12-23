@@ -1035,7 +1035,6 @@ ael.Component("offline_render") {
 }
 
 # ---- E-06 録音・配信音声ルーティング（OpenSpec change: e06-record-routing、Issue #13）----
-# spec-first: crates/live-record ができた時点で impl.Bind を足す。
 
 ael.Component("live_record") {
     runtime = "rust_library_crate"
@@ -1048,6 +1047,74 @@ ael.Component("live_record") {
         ael.Forbid(ref.component("desktop_shell")) { reason = "Issue #13（D1）: 録音は GUI に依存せず、desktop_shell から使われる側。" }
         ael.Forbid(ref.component("render_cli")) { reason = "Issue #13: 録音はライブ経路の機能で CLI を知らない。" }
         ael.Forbid(ref.component("live_audio")) { reason = "Issue #13（D1）: live_audio が queue に push する向きに限り、逆の依存を作らない。" }
+    ]
+    preserves = [
+        ref.invariant("recording_has_no_hidden_gap")
+        ref.invariant("record_push_never_waits")
+        ref.invariant("recording_never_replaces_a_file")
+    ]
+}
+
+impl.Bind(ref.component("live_record")) {
+    owns = [impl.glob("crates/live-record/**")]
+}
+
+impl.Bind(ref.component("live_record").operation("record")) {
+    code = [
+        impl.symbol("start_with", "crates/live-record/src/lib.rs")
+        impl.file("crates/live-record/src/writer.rs")
+    ]
+    verified_by = [
+        impl.symbol("a_one_second_recording_keeps_every_frame_in_order", "crates/live-record/tests/record.rs")
+        impl.symbol("twenty_start_stop_cycles_leave_twenty_readable_files", "crates/live-record/tests/record.rs")
+        impl.symbol("crossing_the_split_length_gives_two_files_without_a_gap", "crates/live-record/tests/record.rs")
+        impl.symbol("the_sixty_minute_boundary_splits_a_block_without_losing_frames", "crates/live-record/src/writer.rs")
+        impl.symbol("a_full_disk_leaves_a_partial_file_that_matches_the_report", "crates/live-record/tests/failures.rs")
+        impl.symbol("a_denied_start_creates_no_file", "crates/live-record/tests/failures.rs")
+    ]
+    unverified = [impl.Gap {
+        reason = "live_audio の DSP worker との接続、monitor mute 中の収録点、上書き指定（#96）、UI の通知（#100）は未実装。実際のディスク満杯と権限拒否は差し替えた書き込み先でだけ確かめた"
+    }]
+}
+
+ael.Invariant("recording_has_no_hidden_gap") {
+    category = "consistency"
+    title = "録音の欠落を隠さない"
+    statement = "queue が満杯か書き込みに失敗した録音は止まって原因を返し、残るファイルは開始から途切れのない frame だけを持つ（e06-record-routing の D3、D4、Issue #95）。"
+    scope = [ref.component("live_record")]
+}
+
+impl.Bind(ref.invariant("recording_has_no_hidden_gap")) {
+    verified_by = [
+        impl.symbol("a_queue_overrun_stops_the_recording_and_keeps_what_was_queued", "crates/live-record/tests/failures.rs")
+        impl.symbol("a_full_disk_leaves_a_partial_file_that_matches_the_report", "crates/live-record/tests/failures.rs")
+    ]
+}
+
+ael.Invariant("record_push_never_waits") {
+    category = "liveness"
+    title = "録音の push は待たない"
+    statement = "録音 queue への push は確保、ロック、IO、writer の待ち合わせをせず、DSP worker を止めない（e06-record-routing の live-record、Issue #95）。"
+    scope = [ref.component("live_record")]
+}
+
+impl.Bind(ref.invariant("record_push_never_waits")) {
+    verified_by = [impl.symbol("push_does_not_allocate_even_when_it_overruns", "crates/live-record/tests/realtime.rs")]
+    unverified = [impl.Gap {
+        reason = "テストは確保と解放だけを数える。ロックと system call がないことは code の review による"
+    }]
+}
+
+ael.Invariant("recording_never_replaces_a_file") {
+    title = "録音は既存ファイルを置き換えない"
+    statement = "上書きの指定がない録音は、出力先、途中ファイル、連番の既存ファイルを置き換えず、名前があれば始めない（e06-record-routing の record-export、Issue #95）。"
+    scope = [ref.component("live_record")]
+}
+
+impl.Bind(ref.invariant("recording_never_replaces_a_file")) {
+    verified_by = [
+        impl.symbol("existing_files_are_never_replaced", "crates/live-record/tests/record.rs")
+        impl.symbol("a_target_created_during_the_recording_is_not_clobbered", "crates/live-record/tests/record.rs")
     ]
 }
 

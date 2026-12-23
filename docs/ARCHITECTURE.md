@@ -13,6 +13,7 @@ voice-compass/
 │   ├── audio-io/       # WAV の読み書き
 │   ├── effects/        # 共通 DSP chain と ASMR 向けの effect
 │   ├── live-audio/     # cpal を使うリアルタイム音声経路（Linux では libasound2-dev が要る）
+│   ├── live-record/    # ライブの処理結果の WAV 録音（bounded SPSC と writer thread）
 │   ├── preset/         # ASMR preset の schema と検証
 │   ├── spatial-dsp/    # 空間化 DSP
 │   ├── steam-audio-sys/ # Steam Audio の FFI
@@ -35,6 +36,7 @@ voice-compass/
 | `audio-core` | 純粋な音声処理（数値計算、データ型） | 標準ライブラリと純 Rust の小さな crate だけ |
 | `audio-io` | hound による WAV の読み書き | 音声処理の crate には依存しない |
 | `effects` | 順序を固定した共通 DSP chain（gain、EQ、reverb、limiter、guard） | `audio-core` |
+| `live-record` | ライブの処理結果の録音（DSP worker からの bounded SPSC、writer thread、分割、`.part`/`.partial`） | `audio-io`、`ringbuf`（`live-audio` には依存しない） |
 | `preset` | ASMR preset の JSON の読み書きと検証（File IO はしない） | `audio-core`、`effects`、`trajectory` |
 | `spatial-dsp` | 空間化 DSP | `audio-core`、`steam-audio-sys`（feature） |
 | `steam-audio-sys` | SDK のバインディング | なし |
