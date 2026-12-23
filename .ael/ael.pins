@@ -7,6 +7,13 @@
         }
       }
     },
+    "invariant.distributed_files_match_notices": {
+      "verifier_files": {
+        ".github/scripts/license-notices.test.mjs": {
+          "content_hash": "567b224074f0b9f922c7b1911fd7082464a43ec05f08878f8f4176e72a9d51e4"
+        }
+      }
+    },
     "invariant.existing_output_preserved": {
       "verifier_symbols": {
         "crates::audio-io::tests::writer::abandoned_write_keeps_the_existing_output_and_removes_the_temporary_file": {

@@ -11,7 +11,7 @@
 ## 3. 配布（macos-package、license-audit）
 
 - [ ] 3.1 package.yml に macOS arm64 を足し、署名と notarization の口を作る（07-05、#105）
-- [ ] 3.2 license 台帳と THIRD_PARTY_NOTICES を作る（07-06、#106）
+- [x] 3.2 license 台帳と THIRD_PARTY_NOTICES を作る（07-06、#106）
 
 ## 4. docs と判定（user-docs、release-gate）
 

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "resources": {
+      "../LICENSE": "LICENSE",
+      "../THIRD_PARTY_NOTICES": "THIRD_PARTY_NOTICES",
+      "../target/notices/THIRD_PARTY_NOTICES_DEPENDENCIES.txt": "THIRD_PARTY_NOTICES_DEPENDENCIES.txt"
+    }
+  }
+}

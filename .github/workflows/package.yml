@@ -30,7 +30,20 @@ jobs:
           key: package-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-sdk-none
           restore-keys: package-${{ runner.os }}-${{ runner.arch }}-
       - run: vp install --frozen-lockfile
-      - run: vp run tauri build -- --locked
+      # 素材の台帳を検査し、依存の notice を lockfile から作る。3 つの notice は配布物の resource に入れる。
+      - run: node .github/scripts/license-notices.mjs check
+      - run: node .github/scripts/license-notices.mjs deps --out target/notices/THIRD_PARTY_NOTICES_DEPENDENCIES.txt
+      - run: vp run tauri build --config src-tauri/tauri.notices.conf.json -- --locked
+      - run: node .github/scripts/license-notices.mjs check-dist dist
+      # 展開して中身を検査できるのは deb と .app だけ。ほかの形式の扱いは docs/licenses/README.md。
+      - name: Check notices in the deb
+        if: runner.os == 'Linux'
+        run: |
+          dpkg-deb -x target/release/bundle/deb/*.deb "$RUNNER_TEMP/deb"
+          node .github/scripts/license-notices.mjs check-bundle "$RUNNER_TEMP/deb" --deps target/notices/THIRD_PARTY_NOTICES_DEPENDENCIES.txt
+      - name: Check notices in the app bundle
+        if: runner.os == 'macOS'
+        run: node .github/scripts/license-notices.mjs check-bundle target/release/bundle/macos --deps target/notices/THIRD_PARTY_NOTICES_DEPENDENCIES.txt
       # workspace のルートが target/ になる。--target を指定する場合は target/<triple>/release/bundle/ へ変える。
       # 3 OS の matrix は維持する。未対応の capability（native HRTF など）は各 OS で明示的に無効のままにする。
       - uses: actions/upload-artifact@v7.0.2

@@ -36,6 +36,13 @@ GitHub Releases へ手動承認付きで公開する。アプリと CLI の vers
 ### D6. license 台帳
 SDK 本体、内蔵 HRTF、追加 HRIR、音源、アイコンごとに URL/tag/hash/利用条件/同梱 notice を記録する。SDK のライセンスだけで全素材を確認済みとしない（#14）。
 
+#### D6 の実装時の判断（要レビュー）
+- 素材は `docs/licenses/ledger.json` に記録し、`THIRD_PARTY_NOTICES` を台帳から生成して commit する。配布対象の素材は SHA-256 で厳密に照合する。
+- ライブラリの notice は配布時に lockfile から生成し、commit しない。代替の「生成物を commit して差分を検査する」案は、依存を足す PR を毎回失敗させ、OS ごとに内容も違うので採らない。
+- 依存の notice は `package.yml` のときだけ tauri の resource に足す（`tauri.notices.conf.json`）。`tauri.conf.json` に直接書く案は、生成していない手元と CI のビルドが失敗するので採らない。
+- 通常の CI の検査は「未確認」の素材があっても通し、`check --require-confirmed` を release checklist（07-08）の条件にする。CI で常に失敗させる案は、雛形の素材を差し替えるまで全 PR を止めるので採らない。
+- AppImage、rpm、msi、nsis の中身の検査は含めず、未確認として `docs/licenses/README.md` に記録する。
+
 ### D7. docs
 初回変換 1 例、ライブ設定、権限、限界、録音の復旧、OBS、アンインストールを必須とする。端末全体のセキュリティ無効化を標準手順にしない（#14）。
 

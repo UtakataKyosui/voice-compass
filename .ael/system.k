@@ -41,7 +41,18 @@ ael.Component("web_ui") {
 ael.Component("repo_automation") {
     runtime = "node_ci_script"
     title = "リポジトリ自動化"
-    statement = "CI から呼ばれる判定スクリプト。Claude Code Plugin 追加だけの PR を自動マージ対象と判定する。"
+    statement = "CI から呼ばれる判定スクリプト。Claude Code Plugin 追加だけの PR を自動マージ対象と判定し、配布物の素材と license notice の一致を検査する。"
+    preserves = [ref.invariant("distributed_files_match_notices")]
+}
+
+ael.Invariant("distributed_files_match_notices") {
+    title = "配布する素材は台帳と notice に一致する"
+    statement = "配布物に入る素材は license 台帳に SHA-256 付きで載り、THIRD_PARTY_NOTICES は台帳から生成した内容と一致する（e07-release-quality の license-audit、Issue #106）。"
+    scope = [ref.component("repo_automation")]
+}
+
+impl.Bind(ref.invariant("distributed_files_match_notices")) {
+    verified_by = [impl.file(".github/scripts/license-notices.test.mjs")]
 }
 
 ael.Operation(ref.component("repo_automation"), "classify_plugin_addition") {
