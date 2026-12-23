@@ -42,7 +42,10 @@ ael.Component("repo_automation") {
     runtime = "node_ci_script"
     title = "リポジトリ自動化"
     statement = "CI から呼ばれる判定スクリプト。Claude Code Plugin 追加だけの PR を自動マージ対象と判定し、配布物の素材と license notice の一致を検査する。"
-    preserves = [ref.invariant("distributed_files_match_notices")]
+    preserves = [
+        ref.invariant("distributed_files_match_notices")
+        ref.invariant("unsigned_package_is_labelled")
+    ]
 }
 
 ael.Invariant("distributed_files_match_notices") {
@@ -53,6 +56,16 @@ ael.Invariant("distributed_files_match_notices") {
 
 impl.Bind(ref.invariant("distributed_files_match_notices")) {
     verified_by = [impl.file(".github/scripts/license-notices.test.mjs")]
+}
+
+ael.Invariant("unsigned_package_is_labelled") {
+    title = "未署名の配布物は名前で分かる"
+    statement = "Developer ID 署名と notarization をしていない macOS の配布物は、ファイル名に unsigned を含む（e07-release-quality の macos-package、Issue #105）。"
+    scope = [ref.component("repo_automation")]
+}
+
+impl.Bind(ref.invariant("unsigned_package_is_labelled")) {
+    verified_by = [impl.file(".github/scripts/package-macos.test.mjs")]
 }
 
 ael.Operation(ref.component("repo_automation"), "classify_plugin_addition") {

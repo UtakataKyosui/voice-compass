@@ -1,4 +1,7 @@
 name: Package
+# 手動実行だけ。pull_request と push では動かない。
+# macOS arm64 が対応する配布先（macOS 14 以降の Apple Silicon）。Linux と Windows は experimental で、
+# 音声機能の対応を意味しない。配布物の手順は docs/release/macos-package.md。
 on:
   workflow_dispatch:
 permissions:
@@ -8,7 +11,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        include:
+          - os: macos-15
+            artifact: voice-compass-macos-arm64-unsigned
+          - os: ubuntu-latest
+            artifact: package-Linux-X64-experimental
+          - os: windows-latest
+            artifact: package-Windows-X64-experimental
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7.0.1
@@ -18,6 +27,9 @@ jobs:
         with:
           node-version: "24.22.1"
           cache: true
+      - name: Check arch
+        if: runner.os == 'macOS'
+        run: test "$(uname -m)" = arm64
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev librsvg2-dev patchelf libasound2-dev
@@ -33,7 +45,19 @@ jobs:
       # 素材の台帳を検査し、依存の notice を lockfile から作る。3 つの notice は配布物の resource に入れる。
       - run: node .github/scripts/license-notices.mjs check
       - run: node .github/scripts/license-notices.mjs deps --out target/notices/THIRD_PARTY_NOTICES_DEPENDENCIES.txt
-      - run: vp run tauri build --config src-tauri/tauri.notices.conf.json -- --locked
+      # workspace のルートが target/ になる。--target を指定する場合は target/<triple>/release/ へ変える。
+      - name: Build (experimental)
+        if: runner.os != 'macOS'
+        run: vp run tauri build --config src-tauri/tauri.notices.conf.json -- --locked
+      # macOS は .app だけを作る。dmg は、後で .app に手を加えてから package-macos.sh が作る。
+      - name: Build the app bundle
+        if: runner.os == 'macOS'
+        run: vp run tauri build --bundles app --config src-tauri/tauri.notices.conf.json -- --locked
+      - name: Build the CLI
+        if: runner.os == 'macOS'
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "14.0"
+        run: cargo build --locked --release -p voice-compass-cli --bin vc-render
       - run: node .github/scripts/license-notices.mjs check-dist dist
       # 展開して中身を検査できるのは deb と .app だけ。ほかの形式の扱いは docs/licenses/README.md。
       - name: Check notices in the deb
@@ -44,11 +68,18 @@ jobs:
       - name: Check notices in the app bundle
         if: runner.os == 'macOS'
         run: node .github/scripts/license-notices.mjs check-bundle target/release/bundle/macos --deps target/notices/THIRD_PARTY_NOTICES_DEPENDENCIES.txt
-      # workspace のルートが target/ になる。--target を指定する場合は target/<triple>/release/bundle/ へ変える。
+      - name: Package for macOS arm64
+        if: runner.os == 'macOS'
+        run: >-
+          .github/scripts/package-macos.sh
+          target/release/bundle/macos/voice-compass.app
+          target/release/vc-render
+          target/notices/THIRD_PARTY_NOTICES_DEPENDENCIES.txt
+          "$RUNNER_TEMP/macos-dist"
       # 3 OS の matrix は維持する。未対応の capability（native HRTF など）は各 OS で明示的に無効のままにする。
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: package-${{ runner.os }}-${{ runner.arch }}
-          path: target/release/bundle/
+          name: ${{ matrix.artifact }}
+          path: ${{ runner.os == 'macOS' && format('{0}/macos-dist/', runner.temp) || 'target/release/bundle/' }}
           if-no-files-found: error
           retention-days: 7

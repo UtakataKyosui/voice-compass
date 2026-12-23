@@ -156,6 +156,22 @@ describe("check-dist と check-bundle", () => {
     return { out: path.join(root, "out"), deps };
   }
 
+  it("CLI archive は vc-render と README と 3 つの notice を許し、他のファイルは失敗にする", () => {
+    const deps = write("deps.txt", "deps\n");
+    write("cli/vc-render", "binary");
+    write("cli/README.txt", "readme");
+    for (const [name, from] of [
+      ["LICENSE", "LICENSE"],
+      ["THIRD_PARTY_NOTICES", "THIRD_PARTY_NOTICES"],
+      ["THIRD_PARTY_NOTICES_DEPENDENCIES.txt", "deps.txt"],
+    ]) {
+      cpSync(path.join(root, from), path.join(root, "cli", name));
+    }
+    expect(checkBundle(root, path.join(root, "cli"), { deps })).toEqual([]);
+    write("cli/extra.bin", "x");
+    expect(checkBundle(root, path.join(root, "cli"), { deps }).join("\n")).toContain("extra.bin");
+  });
+
   it("素材と notice が揃っていれば成功する", () => {
     const { out, deps } = bundle();
     expect(checkBundle(root, out, { deps })).toEqual([]);

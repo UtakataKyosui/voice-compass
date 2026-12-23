@@ -11,7 +11,7 @@
 //   node .github/scripts/license-notices.mjs check-dist <dist>
 //       ビルドしたフロントエンドの素材（JS、CSS、HTML 以外）が台帳の hash と一致するかを検査する。
 //   node .github/scripts/license-notices.mjs check-bundle <dir> [--deps <file>]
-//       展開した配布物（.app または deb）の全ファイルが説明できるかと、notice の一致を検査する。
+//       展開した配布物（.app、deb、CLI archive の中身）の全ファイルが説明できるかと、notice の一致を検査する。
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -250,8 +250,11 @@ export function checkBundle(root, bundle, { deps } = {}) {
     [NOTICES_PATH, path.join(root, NOTICES_PATH)],
     [DEPENDENCY_NOTICES_NAME, deps],
   ]);
-  // 本アプリの binary と、bundler が作る metadata。これ以外の素材でないファイルは失敗にする。
+  // 本アプリと CLI の binary、CLI archive の説明、bundler が作る metadata。
+  // これ以外の素材でないファイルは失敗にする。
   const generated = [
+    /^vc-render$/,
+    /^README\.txt$/,
     /(?:^|\/)usr\/bin\/voice-compass$/,
     /(?:^|\/)Contents\/MacOS\/voice-compass$/,
     /(?:^|\/)usr\/share\/applications\/[^/]+\.desktop$/,
