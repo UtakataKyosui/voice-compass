@@ -959,6 +959,21 @@ impl.Bind(ref.invariant("live_audio_uses_the_common_chain")) {
     unverified = [impl.Gap { reason = "実機での聞こえ方と、limiter の 240 frames を含む E2E 遅延は測っていない" }]
 }
 
+ael.Invariant("live_audio_resource_record_names_the_machine") {
+    title = "資源の記録は機械と commit を持つ"
+    statement = "live_audio の資源の記録は OS、CPU、RAM、入出力の機器、commit を持ち、取得できない項目は理由を書く。値は warm-up の後の読み取りから求める（e07-release-quality の resource-soak、Issue #103）。"
+    category = "consistency"
+    scope = [ref.component("live_audio")]
+}
+
+impl.Bind(ref.invariant("live_audio_resource_record_names_the_machine")) {
+    verified_by = [
+        impl.symbol("the_record_names_the_machine_the_devices_and_the_commit", "crates/live-audio/tests/resource.rs")
+        impl.symbol("the_summary_covers_only_the_samples_after_the_warm_up", "crates/live-audio/tests/resource.rs")
+    ]
+    unverified = [impl.Gap { reason = "基準実機の値と、macOS の ps と sysctl の読み取りは確かめていない" }]
+}
+
 ael.Invariant("live_audio_latency_judged_with_100_samples") {
     title = "遅延の判定は 100 回以上で行う"
     statement = "live_audio の測定は 100 回に満たない結果で 30ms の達成や未達を判定しない。"
@@ -1011,6 +1026,7 @@ ael.Operation(ref.component("live_audio"), "run_realtime") {
         ref.invariant("live_audio_no_auto_resume")
         ref.invariant("live_audio_rt_no_alloc")
         ref.invariant("live_audio_uses_the_common_chain")
+        ref.invariant("live_audio_resource_record_names_the_machine")
         ref.invariant("live_audio_latency_judged_with_100_samples")
     ]
     statement = "Running 中の入力 callback、DSP worker、出力 callback が守る約束（e03-realtime-audio の live-pipeline、live-control、live-safety、live-measurement、Issue #10）。"

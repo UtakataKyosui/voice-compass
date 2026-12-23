@@ -17,6 +17,7 @@ pub mod loopback;
 pub mod measure;
 pub mod output;
 pub mod pipeline;
+pub mod resource;
 pub mod ring;
 pub mod routing_check;
 pub mod session;
