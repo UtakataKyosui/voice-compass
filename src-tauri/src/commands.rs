@@ -12,13 +12,14 @@ use tauri::{AppHandle, Emitter as _, Runtime, State};
 
 use crate::dto::{
     CancelRenderRequest, DeletePresetRequest, DeviceList, ExportTrajectoryRequest, PresetList,
-    RenderProgressEvent, SavePresetRequest, SetParametersRequest, StartLiveRequest,
-    StartRenderRequest, StartRenderResponse, StopLiveRequest, decode,
+    RenderProgressEvent, RevealOutputRequest, SavePresetRequest, SetParametersRequest,
+    StartLiveRequest, StartRenderRequest, StartRenderResponse, StopLiveRequest, decode,
 };
 use crate::error::IpcError;
 use crate::export::write_trajectory;
 use crate::presets::PresetStore;
 use crate::render::{RenderEvents, RenderJobs};
+use crate::reveal::in_finder;
 
 /// `render_progress` を `WebView` に送る。
 struct WebviewEvents<R: Runtime>(AppHandle<R>);
@@ -135,6 +136,20 @@ pub fn export_trajectory(request: Value) -> Result<(), IpcError> {
         Overwrite::Deny
     };
     write_trajectory(Path::new(&request.path), &request.json, overwrite)
+}
+
+/// 完了した変換の出力を Finder で表示する。
+///
+/// # Errors
+/// 引数の不正と、[`RenderJobs::reveal`] の失敗。
+#[tauri::command]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri の command は State を値で受ける"
+)]
+pub fn reveal_output(request: Value, jobs: State<'_, RenderJobs>) -> Result<(), IpcError> {
+    let request = decode::<RevealOutputRequest>(request)?;
+    jobs.reveal(request.job_id, in_finder)
 }
 
 /// preset の一覧。

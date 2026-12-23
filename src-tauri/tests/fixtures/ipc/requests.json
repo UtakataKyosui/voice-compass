@@ -741,5 +741,50 @@
       "overwrite": false
     },
     "error": "invalid_trajectory"
+  },
+  {
+    "command": "reveal_output",
+    "case": "valid",
+    "request": {
+      "schema_version": 1,
+      "job_id": 7
+    },
+    "error": null
+  },
+  {
+    "command": "reveal_output",
+    "case": "unknown_schema",
+    "request": {
+      "schema_version": 2,
+      "job_id": 7
+    },
+    "error": "unsupported_schema_version"
+  },
+  {
+    "command": "reveal_output",
+    "case": "unknown_field",
+    "request": {
+      "schema_version": 1,
+      "job_id": 7,
+      "extra": 1
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "reveal_output",
+    "case": "missing_schema",
+    "request": {
+      "job_id": 7
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "reveal_output",
+    "case": "path_instead_of_job",
+    "request": {
+      "schema_version": 1,
+      "path": "/etc/passwd"
+    },
+    "error": "invalid_dto"
   }
 ]

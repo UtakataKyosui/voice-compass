@@ -4,9 +4,11 @@
 //! Live の実行中は始めない。取消は次の block の境界で受け付け、writer を閉じた後に `cancelled` を
 //! 通知する。UI に PCM は送らない。
 
+use std::collections::HashMap;
+use std::fs;
 use std::ops::ControlFlow;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
@@ -47,6 +49,8 @@ struct State {
     last_job_id: u64,
     running: Option<Running>,
     worker: Option<JoinHandle<()>>,
+    /// 完了した job の出力。Finder で表示できるのはここにあるファイルだけ。
+    completed: HashMap<u64, PathBuf>,
 }
 
 #[derive(Debug, Default)]
@@ -252,8 +256,14 @@ impl RenderJobs {
                     &flag,
                     events.as_ref(),
                 );
-                // 終わりの event を受けた UI がすぐ次を始められるように、先に空ける。
-                shared.lock().running = None;
+                // 終わりの event を受けた UI がすぐ次の操作をできるように、先に状態を更新する。
+                {
+                    let mut state = shared.lock();
+                    state.running = None;
+                    if event.state == RenderState::Completed {
+                        state.completed.insert(job_id, request.output);
+                    }
+                }
                 if !shared.closing.load(Ordering::SeqCst) {
                     events.render_progress(event);
                 }
@@ -278,6 +288,25 @@ impl RenderJobs {
             _ => Err(invalid(ErrorCode::UnknownJob, "実行中の変換ではありません")
                 .with_details(json!({ "job_id": job_id }))),
         }
+    }
+
+    /// 完了した job の出力を、絶対パスにして `show` に渡す。
+    ///
+    /// # Errors
+    /// 完了した job でなければ `unknown_job`、出力がもうなければ `io_failed`、`show` の失敗。
+    pub fn reveal(
+        &self,
+        job_id: u64,
+        show: impl FnOnce(&Path) -> Result<(), IpcError>,
+    ) -> Result<(), IpcError> {
+        let output = self.shared.lock().completed.get(&job_id).cloned();
+        let output = output.ok_or_else(|| {
+            invalid(ErrorCode::UnknownJob, "完了した変換ではありません")
+                .with_details(json!({ "job_id": job_id }))
+        })?;
+        let absolute = fs::canonicalize(output)
+            .map_err(|error| invalid(ErrorCode::IoFailed, format!("出力がありません: {error}")))?;
+        show(&absolute)
     }
 
     /// アプリの終了時に、実行中の変換を取り消して、スレッドの終了を待つ。

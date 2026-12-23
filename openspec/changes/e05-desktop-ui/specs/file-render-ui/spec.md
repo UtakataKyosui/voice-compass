@@ -41,6 +41,13 @@
 - **WHEN** 既にある `.json` を保存先にして書き出す
 - **THEN** `output_exists` になり、ファイルは変わらない
 
+### Requirement: 書き出した WAV の表示
+システムは完了した変換の表示から、出力を Finder で表示できなければならない（SHALL）。表示できるのは完了した変換ジョブの出力だけで、UI からパスを受け取ってはならない（MUST NOT）。
+
+#### Scenario: 完了していない job
+- **WHEN** 失敗か取消で終わった job、または知らない job の表示を頼む
+- **THEN** `unknown_job` になり、何も表示しない
+
 ### Requirement: 状態と取消
 システムは render の状態を Idle/Running/Completed/Cancelled/Failed で表さなければならない（SHALL）。取消は次の処理 block 境界で受け付け、writer の終了後に Cancelled を通知しなければならない（SHALL）。取消では一時ファイルを破棄し、既存の出力ファイルを変えてはならない（MUST NOT）。
 

@@ -3,7 +3,7 @@
     "requirement.ipc_contract_is_checked_on_both_sides": {
       "verifier_files": {
         "src/ipc/contract.test.ts": {
-          "content_hash": "a79d8a73b993f10bfbbb30cafd9670a29d6dfa5903ed2ed74468f090268c0e23"
+          "content_hash": "ee9de6c9de2aaec828f3f1bd9d45e814f186dfb4590da13393ee5bb615b5535d"
         }
       },
       "verifier_symbols": {
@@ -29,7 +29,7 @@
     "requirement.web_ui_file_render": {
       "verifier_files": {
         "src/screens/file.test.tsx": {
-          "content_hash": "70ba5c173617c45119d5ce98e9322fe9853d5ec1a2e258cb00e59b274e85feb1"
+          "content_hash": "a00b0559047b16f1db88119a134ffa6f55ffe2c67430932b47eb73981f569a89"
         }
       }
     },
@@ -43,7 +43,7 @@
     "requirement.web_ui_movement_templates": {
       "verifier_files": {
         "src/screens/file.test.tsx": {
-          "content_hash": "70ba5c173617c45119d5ce98e9322fe9853d5ec1a2e258cb00e59b274e85feb1"
+          "content_hash": "a00b0559047b16f1db88119a134ffa6f55ffe2c67430932b47eb73981f569a89"
         },
         "src/templates.test.ts": {
           "content_hash": "1c99e375d54870744514574958a2230b9c0bf2782e97db31b7c8cb3aa904dbbd"
@@ -331,6 +331,15 @@
         }
       }
     },
+    "invariant.only_completed_outputs_are_revealed": {
+      "verifier_symbols": {
+        "src-tauri::tests::render::only_the_output_of_a_completed_job_can_be_revealed": {
+          "file": "src-tauri/tests/render.rs",
+          "signature_hash": "9acb85cebc4707416d697e3db29a2930e681fc22f8df5e2f7772080f5438ee5d",
+          "body_hash": "9d09c79f01b7bdc43781d858be304f8318fd5d05979544c277ee1b33c3e97467"
+        }
+      }
+    },
     "invariant.position_out_of_range_rejected": {
       "verifier_symbols": {
         "crates::audio-core::src::processor::tests::invalid_params_are_rejected_with_invalid_parameter": {
@@ -492,6 +501,10 @@
         "src-tauri::src::commands::list_presets": {
           "file": "src-tauri/src/commands.rs",
           "signature_hash": "5645cff8ef10f0bccd10a048a2b1ee75fc64f1a8eabf04b4c0808d7f1b374255"
+        },
+        "src-tauri::src::commands::reveal_output": {
+          "file": "src-tauri/src/commands.rs",
+          "signature_hash": "17cc8ae2d327c6a13981ddd3fe14f0ef2d7f126796129d5f56d2a69bd7498b4e"
         },
         "src-tauri::src::commands::save_preset": {
           "file": "src-tauri/src/commands.rs",

@@ -12,7 +12,7 @@ const STATE_TEXT: Record<RenderState, string> = {
 
 /** 変換の状態、進捗、取消。 */
 export function RenderStatus() {
-  const { job, error, cancel } = useRender();
+  const { job, error, cancel, reveal } = useRender();
   const percent =
     job && job.total_frames > 0 ? Math.floor((job.processed_frames / job.total_frames) * 100) : 0;
 
@@ -27,6 +27,13 @@ export function RenderStatus() {
           <span className="text-sm">{percent}%</span>
           <Button size="sm" variant="outline" onClick={() => void cancel()}>
             取消
+          </Button>
+        </div>
+      )}
+      {job?.state === "completed" && (
+        <div>
+          <Button size="sm" variant="outline" onClick={() => void reveal()}>
+            Finder で表示
           </Button>
         </div>
       )}
