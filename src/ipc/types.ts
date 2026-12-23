@@ -157,6 +157,7 @@ export interface Commands {
     request: { schema_version: number; path: string; json: string; overwrite: boolean };
     result: null;
   };
+  reveal_output: { request: { schema_version: number; job_id: number }; result: null };
   list_presets: { request: undefined; result: PresetList };
   save_preset: { request: { schema_version: number; preset: PresetDraft }; result: null };
   delete_preset: { request: { schema_version: number; id: string }; result: null };

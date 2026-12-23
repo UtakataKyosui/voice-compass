@@ -41,6 +41,8 @@ interface Render {
   error: IpcError | null;
   start: (placement: Placement, tone: Tone | null) => Promise<void>;
   cancel: () => Promise<void>;
+  /** 完了した job の出力を Finder で表示する。 */
+  reveal: () => Promise<void>;
 }
 
 const RenderContext = createContext<Render | null>(null);
@@ -87,12 +89,14 @@ export function RenderProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  async function cancel() {
+  /** 直近の job への操作。 */
+  async function onJob(command: "cancel_render" | "reveal_output") {
     if (!job) {
       return;
     }
+    setError(null);
     try {
-      await call("cancel_render", { schema_version: SCHEMA_VERSION, job_id: job.job_id });
+      await call(command, { schema_version: SCHEMA_VERSION, job_id: job.job_id });
     } catch (failure) {
       setError(toIpcError(failure));
     }
@@ -105,7 +109,8 @@ export function RenderProvider({ children }: { children: ReactNode }) {
     busy: starting || job?.state === "running",
     error,
     start,
-    cancel,
+    cancel: () => onJob("cancel_render"),
+    reveal: () => onJob("reveal_output"),
   };
 
   return <RenderContext value={value}>{children}</RenderContext>;

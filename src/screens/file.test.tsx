@@ -10,6 +10,7 @@ import type { RenderProgressEvent, StartRenderRequest } from "@/ipc/types";
 let started: StartRenderRequest[];
 let cancelled: number[];
 let exported: unknown[];
+let revealed: unknown[];
 /** `plugin:dialog|open` が順に返すパス。 */
 let chosen: (string | null)[];
 
@@ -50,6 +51,9 @@ function mock(onStart?: () => Promise<void>) {
       if (command === "cancel_render") {
         cancelled.push((request as { job_id: number }).job_id);
       }
+      if (command === "reveal_output") {
+        revealed.push(request);
+      }
       if (command === "export_trajectory") {
         exported.push(request);
       }
@@ -63,6 +67,7 @@ beforeEach(() => {
   started = [];
   cancelled = [];
   exported = [];
+  revealed = [];
   chosen = ["/music/in.wav"];
   mock();
 });
@@ -226,5 +231,18 @@ describe("File 画面", () => {
       name: "軌跡を JSON に書き出す",
     });
     expect(write.disabled).toBe(true);
+  });
+
+  it("完了した出力を、job の番号だけを指定して Finder で表示できる", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await choosePaths(user);
+    await press(user, "変換を開始");
+    expect(screen.queryByRole("button", { name: "Finder で表示" })).toBeNull();
+    await send(progress("completed", 1000));
+
+    await press(user, "Finder で表示");
+
+    expect(revealed).toEqual([{ schema_version: 1, job_id: 7 }]);
   });
 });

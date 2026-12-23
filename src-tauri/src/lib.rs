@@ -6,6 +6,7 @@ pub mod error;
 pub mod export;
 pub mod presets;
 pub mod render;
+pub mod reveal;
 pub mod throttle;
 
 use offline_render::engine::TestEnginePolicy;
@@ -24,6 +25,7 @@ pub fn register_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::set_parameters,
         commands::start_render,
         commands::cancel_render,
+        commands::reveal_output,
         commands::export_trajectory,
         commands::list_presets,
         commands::save_preset,

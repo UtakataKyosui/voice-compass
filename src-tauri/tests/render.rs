@@ -357,3 +357,43 @@ fn an_app_with_hrtf_renders_with_the_deny_policy() {
     assert_eq!(failure(&jobs, request(dir.path())), None, "HRTF で変換する");
     assert!(dir.path().join("out.wav").exists(), "出力");
 }
+
+#[test]
+fn only_the_output_of_a_completed_job_can_be_revealed() {
+    let dir = input(1000);
+    let jobs = jobs();
+    let mut shown = Vec::new();
+    let mut reveal = |job_id| {
+        jobs.reveal(job_id, |path| {
+            shown.push(path.to_owned());
+            Ok(())
+        })
+        .map_err(|error| error.code)
+    };
+
+    assert_eq!(reveal(1), Err(ErrorCode::UnknownJob), "始める前");
+    let mut failing = request(dir.path());
+    failing.input.push_str(".missing");
+    let (sink, receiver) = events(None);
+    let failed = jobs.start(failing, sink).expect("始まる");
+    assert_eq!(last_event(&receiver).state, RenderState::Failed, "失敗");
+    let (sink, receiver) = events(None);
+    let completed = jobs.start(request(dir.path()), sink).expect("始まる");
+    assert_eq!(last_event(&receiver).state, RenderState::Completed, "完了");
+
+    assert_eq!(reveal(failed), Err(ErrorCode::UnknownJob), "失敗した job");
+    assert_eq!(reveal(completed), Ok(()), "完了した job");
+    let output = dir.path().join("out.wav");
+    let expected = fs::canonicalize(&output).expect("絶対パス");
+    fs::remove_file(&output).expect("消せる");
+    assert_eq!(reveal(completed), Err(ErrorCode::IoFailed), "出力がない");
+    assert_eq!(shown, [expected], "表示するのは出力だけ");
+}
+
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn finder_is_reported_as_unsupported_elsewhere() {
+    let error = voice_compass_lib::reveal::in_finder(Path::new("/tmp/out.wav"))
+        .expect_err("成功に見せない");
+    assert_eq!(error.code, ErrorCode::NotSupported, "{error}");
+}

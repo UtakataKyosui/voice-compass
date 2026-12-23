@@ -135,6 +135,13 @@ JSON は -∞ を表せないので、`levels` の `rms_dbfs` と `peak_dbfs` �
 - 書き出しは command `export_trajectory` を足して行う（D3 の 9 command の外）。保存先は拡張子 `.json` に限り、軌跡を Rust で検証する。既存のファイルは「上書きする」を選んだときだけ置き換える
 - 却下: fs プラグインで WebView から直接書く案。WebView に任意のファイルを書く権限を与えることになる
 
+### D26. Finder で表示（実装時の判断（要レビュー））
+- command `reveal_output` を足す（D3 の 9 command の外）。引数は job の番号だけで、パスは Rust が完了した job から引く
+- macOS は `/usr/bin/open -R` を呼ぶ。プラグインと依存は足さない。他の OS は `not_supported` を返す
+- ボタンは完了の表示に常に出す。v1 の配布対象は macOS なので、OS を知らせる field は event に足さない
+- 保持する出力はアプリを起動している間だけ
+- 却下: opener プラグインを戻す案。WebView から任意のパスを渡せる権限が増える
+
 ## Risks / Trade-offs
 
 - [UI の state 更新が音声 callback を詰まらせる] → levels は DSP 側で集計し、desktop_shell が 20Hz に間引いて送る

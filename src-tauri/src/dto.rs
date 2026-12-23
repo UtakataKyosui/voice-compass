@@ -320,6 +320,22 @@ pub(crate) fn invalid_trajectory(error: &TrajectoryError) -> IpcError {
     }))
 }
 
+/// `reveal_output` の引数。パスは受け取らず、完了した job を指定する。
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RevealOutputRequest {
+    /// DTO の版。
+    pub schema_version: u32,
+    /// 完了した job。
+    pub job_id: u64,
+}
+
+impl Request for RevealOutputRequest {
+    fn validate(&self) -> Result<(), IpcError> {
+        Ok(())
+    }
+}
+
 /// preset の ID はファイル名にも使うので、英数字と `.` `_` `-` だけにする。
 ///
 /// # Errors

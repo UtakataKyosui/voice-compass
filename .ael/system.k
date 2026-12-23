@@ -15,7 +15,7 @@ ael.Component("desktop_shell") {
     statement = "Tauri 2 アプリを起動し、プラグインの登録と IPC コマンドの提供を受け持つ Rust crate（voice-compass / voice_compass_lib）。"
     implements = [ref.interface("tauri_commands")]
     satisfies = [ref.requirement("ipc_contract_is_checked_on_both_sides")]
-    preserves = [ref.invariant("preset_files_are_never_silently_overwritten"), ref.invariant("one_render_job_and_no_partial_output")]
+    preserves = [ref.invariant("preset_files_are_never_silently_overwritten"), ref.invariant("one_render_job_and_no_partial_output"), ref.invariant("only_completed_outputs_are_revealed")]
     uses = [
         ael.Use(ref.component("live_audio")) {
             purpose = "Live の開始・停止と状態の event を UI に中継する（e05-desktop-ui、Issue #12）。"
@@ -150,6 +150,7 @@ impl.Bind(ref.component("desktop_shell")) {
 impl.Bind(ref.interface("tauri_commands")) {
     code = [
         impl.symbol("list_devices", file = "src-tauri/src/commands.rs")
+        impl.symbol("reveal_output", file = "src-tauri/src/commands.rs")
         impl.symbol("export_trajectory", file = "src-tauri/src/commands.rs")
         impl.symbol("start_live", file = "src-tauri/src/commands.rs")
         impl.symbol("stop_live", file = "src-tauri/src/commands.rs")
@@ -205,6 +206,19 @@ impl.Bind(ref.invariant("one_render_job_and_no_partial_output")) {
         impl.symbol("no_job_starts_while_live_is_running", "src-tauri/tests/render.rs")
         impl.symbol("failures_carry_their_code_and_create_no_output", "src-tauri/tests/render.rs")
         impl.symbol("an_app_without_hrtf_fails_instead_of_pretending", "src-tauri/tests/render.rs")
+    ]
+}
+
+ael.Invariant("only_completed_outputs_are_revealed") {
+    category = "safety"
+    title = "Finder で表示するのは書き出したファイルだけ"
+    statement = "表示するパスは完了した変換ジョブの出力から引き、UI からパスを受け取らない。"
+    scope = [ref.component("desktop_shell")]
+}
+
+impl.Bind(ref.invariant("only_completed_outputs_are_revealed")) {
+    verified_by = [
+        impl.symbol("only_the_output_of_a_completed_job_can_be_revealed", "src-tauri/tests/render.rs")
     ]
 }
 

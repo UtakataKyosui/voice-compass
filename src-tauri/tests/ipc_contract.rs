@@ -16,8 +16,8 @@ use voice_compass_lib::commands::Presets;
 use voice_compass_lib::dto::{
     CancelRenderRequest, DeletePresetRequest, DeviceList, EngineErrorEvent, EngineStateEvent,
     ExportTrajectoryRequest, LevelsEvent, PresetList, RenderProgressEvent, Request,
-    SavePresetRequest, SetParametersRequest, StartLiveRequest, StartRenderRequest,
-    StartRenderResponse, StopLiveRequest, decode,
+    RevealOutputRequest, SavePresetRequest, SetParametersRequest, StartLiveRequest,
+    StartRenderRequest, StartRenderResponse, StopLiveRequest, decode,
 };
 use voice_compass_lib::error::{ErrorCode, IpcError};
 use voice_compass_lib::presets::PresetStore;
@@ -61,6 +61,7 @@ fn validate(command: &str, request: Value) -> Result<(), IpcError> {
         "start_render" => check::<StartRenderRequest>(request),
         "cancel_render" => check::<CancelRenderRequest>(request),
         "export_trajectory" => check::<ExportTrajectoryRequest>(request),
+        "reveal_output" => check::<RevealOutputRequest>(request),
         "save_preset" => check::<SavePresetRequest>(request),
         "delete_preset" => check::<DeletePresetRequest>(request),
         // どの fixture の期待値とも違うので、テストは失敗する。
@@ -260,6 +261,9 @@ fn render_commands_return_a_job_id_and_reject_unknown_jobs() {
     assert_eq!(started, json!({ "job_id": 1 }), "job_id はすぐに返る");
     let cancel = json!({ "request": { "schema_version": 1, "job_id": 99 } });
     let error = invoke(&app, "cancel_render", cancel).expect_err("知らない job");
+    assert_eq!(error["code"], "unknown_job", "{error}");
+    let reveal = json!({ "request": { "schema_version": 1, "job_id": 99 } });
+    let error = invoke(&app, "reveal_output", reveal).expect_err("知らない job");
     assert_eq!(error["code"], "unknown_job", "{error}");
 }
 

@@ -44,6 +44,7 @@ const VALID: { [K in keyof Commands]?: Commands[K]["request"] } = {
     tone: null,
   },
   cancel_render: { schema_version: 1, job_id: 7 },
+  reveal_output: { schema_version: 1, job_id: 7 },
   export_trajectory: {
     schema_version: 1,
     path: "/audio/path.json",
