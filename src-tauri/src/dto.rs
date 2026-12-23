@@ -205,6 +205,22 @@ impl Request for SetParametersRequest {
     }
 }
 
+/// `set_live_muted` の引数。
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SetLiveMutedRequest {
+    /// DTO の版。
+    pub schema_version: u32,
+    /// ミュートするか。開始した直後はミュートしている。
+    pub muted: bool,
+}
+
+impl Request for SetLiveMutedRequest {
+    fn validate(&self) -> Result<(), IpcError> {
+        Ok(())
+    }
+}
+
 /// 変換する音源の位置の指定。
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -469,7 +485,7 @@ pub struct StreamConfigDto {
 pub struct DirectionDto {
     /// host の既定デバイスか。
     pub is_default: bool,
-    /// 対応する設定。
+    /// 開始に使える設定（48kHz かつ扱える sample 型）。画面はここから入力の ch 数を出す。
     pub configs: Vec<StreamConfigDto>,
     /// 設定を取得できない理由（権限の拒否など）。
     pub error: Option<IpcError>,

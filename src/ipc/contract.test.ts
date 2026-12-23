@@ -34,6 +34,7 @@ const VALID: { [K in keyof Commands]?: Commands[K]["request"] } = {
     position: right,
   },
   stop_live: { schema_version: 1 },
+  set_live_muted: { schema_version: 1, muted: false },
   set_parameters: { schema_version: 1, position: right },
   start_render: {
     schema_version: 1,

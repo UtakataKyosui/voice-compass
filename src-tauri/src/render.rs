@@ -51,12 +51,13 @@ struct State {
     worker: Option<JoinHandle<()>>,
     /// 完了した job の出力。Finder で表示できるのはここにあるファイルだけ。
     completed: HashMap<u64, PathBuf>,
+    /// Live がデバイスを使っている。変換の開始と同じロックで調べて立てる。
+    live_running: bool,
 }
 
 #[derive(Debug, Default)]
 struct Shared {
     state: Mutex<State>,
-    live_running: AtomicBool,
     /// アプリの終了中は event を送らない。
     closing: AtomicBool,
 }
@@ -64,6 +65,44 @@ struct Shared {
 impl Shared {
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Live と変換を同時に動かさないための口（[`RenderJobs::live_gate`]）。
+#[derive(Debug, Clone)]
+pub struct LiveGate(Arc<Shared>);
+
+impl LiveGate {
+    /// 変換がないことを確かめて、Live の実行中にする。確認と記録は 1 つのロックの中で行うので、
+    /// この間に変換は始まらない。返す値を drop すると解除する。
+    ///
+    /// # Errors
+    /// 変換の実行中は `render_busy`、別の Live が取っている間は `live_running`。
+    pub fn acquire(&self) -> Result<LiveHold, IpcError> {
+        let mut state = self.0.lock();
+        if let Some(running) = &state.running {
+            return Err(invalid(
+                ErrorCode::RenderBusy,
+                "変換の実行中は Live を始められません。変換の完了か取消を待ってください",
+            )
+            .with_details(json!({ "job_id": running.job_id })));
+        }
+        if state.live_running {
+            return Err(invalid(ErrorCode::LiveRunning, "Live は既に実行中です"));
+        }
+        state.live_running = true;
+        Ok(LiveHold(Arc::clone(&self.0)))
+    }
+}
+
+/// Live の実行中の間だけ持つ値。
+#[derive(Debug)]
+#[must_use = "drop すると変換を始められるようになる"]
+pub struct LiveHold(Arc<Shared>);
+
+impl Drop for LiveHold {
+    fn drop(&mut self) {
+        self.0.lock().live_running = false;
     }
 }
 
@@ -215,10 +254,10 @@ impl RenderJobs {
         }
     }
 
-    /// Live の実行状態を知らせる（Issue #86 の worker が呼ぶ）。実行中は変換を始めない。
-    #[expect(clippy::fn_params_excessive_bools, reason = "実行中かどうかの 1 値")]
-    pub fn set_live_running(&self, running: bool) {
-        self.shared.live_running.store(running, Ordering::SeqCst);
+    /// Live を始める側が変換との排他を取る口。
+    #[must_use]
+    pub fn live_gate(&self) -> LiveGate {
+        LiveGate(Arc::clone(&self.shared))
     }
 
     /// 変換を始めて、すぐに job の番号を返す。
@@ -232,7 +271,7 @@ impl RenderJobs {
     ) -> Result<u64, IpcError> {
         let (request, tone) = job_request(request, self.engine_policy)?;
         let mut state = self.shared.lock();
-        if self.shared.live_running.load(Ordering::SeqCst) {
+        if state.live_running {
             return Err(invalid(
                 ErrorCode::LiveRunning,
                 "Live の実行中は変換できません。Live を停止してください",

@@ -786,5 +786,41 @@
       "path": "/etc/passwd"
     },
     "error": "invalid_dto"
+  },
+  {
+    "command": "set_live_muted",
+    "case": "valid",
+    "request": {
+      "schema_version": 1,
+      "muted": false
+    },
+    "error": null
+  },
+  {
+    "command": "set_live_muted",
+    "case": "unknown_schema",
+    "request": {
+      "schema_version": 2,
+      "muted": false
+    },
+    "error": "unsupported_schema_version"
+  },
+  {
+    "command": "set_live_muted",
+    "case": "unknown_field",
+    "request": {
+      "schema_version": 1,
+      "muted": false,
+      "extra": 1
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "set_live_muted",
+    "case": "missing_schema",
+    "request": {
+      "muted": false
+    },
+    "error": "invalid_dto"
   }
 ]

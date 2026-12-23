@@ -32,7 +32,16 @@ const SECRETS = [
   "APPLE_API_KEY_ID",
   "APPLE_API_ISSUER_ID",
 ];
+// 手元や CI の環境の値で、テストの結果を変えない。
+const ISOLATED = [...SECRETS, "APP_ENTITLEMENTS"];
 const base64 = (text) => Buffer.from(text).toString("base64");
+const entitlements = fileURLToPath(
+  new URL("../../src-tauri/Entitlements.live.plist", import.meta.url),
+);
+const microphone = readFileSync(
+  new URL("../../src-tauri/Info.live.plist", import.meta.url),
+  "utf8",
+);
 const credentials = {
   MACOS_CERTIFICATE_P12_BASE64: base64("CERTIFICATE-BYTES"),
   MACOS_CERTIFICATE_PASSWORD: 'p@ss "word"\\',
@@ -73,7 +82,7 @@ function run({ app, cli, phonon, deps, out, env } = {}) {
       encoding: "utf8",
       env: {
         // 手元や CI の環境に資格情報があっても、テストの結果を変えない。
-        ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !SECRETS.includes(key))),
+        ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !ISOLATED.includes(key))),
         ...env,
         PATH: `${path.join(dir, "bin")}:${process.env.PATH}`,
         SIGN_LOG: path.join(dir, "sign.log"),
@@ -203,6 +212,30 @@ describe.skipIf(process.platform === "win32")("package-macos.sh", () => {
     ]);
     expect(signed[2]).toContain("voice-compass.app/Contents/Frameworks/libphonon.dylib");
     expect(log.some((line) => line.startsWith("--verify --deep --strict "))).toBe(true);
+  });
+
+  it("マイクを使うアプリは、entitlement を付けて署名する", () => {
+    write("voice-compass.app/Contents/Info.plist", microphone);
+    const result = run({ env: { APP_ENTITLEMENTS: entitlements } });
+    expect(result.stderr).toBe("");
+    expect(result.status).toBe(0);
+    const signed = readFileSync(path.join(dir, "sign.log"), "utf8")
+      .split("\n")
+      .filter((line) => line.includes("--entitlements"));
+    expect(signed).toHaveLength(1);
+    expect(signed[0]).toContain(`--entitlements ${entitlements} `);
+    expect(signed[0].endsWith("voice-compass.app")).toBe(true);
+  });
+
+  it("マイクの用途の説明と entitlement が片方だけなら、配布物を作らない", () => {
+    const missing = run({ env: { APP_ENTITLEMENTS: entitlements } });
+    expect(missing.status).toBe(1);
+    expect(missing.stderr).toContain("NSMicrophoneUsageDescription");
+    write("voice-compass.app/Contents/Info.plist", microphone);
+    const unsigned = run();
+    expect(unsigned.status).toBe(1);
+    expect(unsigned.stderr).toContain("APP_ENTITLEMENTS");
+    expect(() => readdirSync(path.join(dir, "out"))).toThrow();
   });
 
   it("notice の検査に失敗すると、署名の前に止まる", () => {

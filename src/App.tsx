@@ -4,6 +4,8 @@ import { flushSync } from "react-dom";
 import { PresetWarnings } from "@/components/preset-warnings";
 import { Button } from "@/components/ui/button";
 import { SCREENS, type ScreenId, START_SCREEN } from "@/screens";
+import { DevicesProvider } from "@/state/devices";
+import { LiveProvider } from "@/state/live";
 import { PresetsProvider } from "@/state/presets";
 import { RenderProvider } from "@/state/render";
 import { SoundProvider } from "@/state/sound";
@@ -64,11 +66,15 @@ function Shell() {
 function App() {
   return (
     <SoundProvider>
-      <PresetsProvider>
-        <RenderProvider>
-          <Shell />
-        </RenderProvider>
-      </PresetsProvider>
+      <DevicesProvider>
+        <LiveProvider>
+          <PresetsProvider>
+            <RenderProvider>
+              <Shell />
+            </RenderProvider>
+          </PresetsProvider>
+        </LiveProvider>
+      </DevicesProvider>
     </SoundProvider>
   );
 }

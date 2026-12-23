@@ -11,6 +11,13 @@ export const ERROR_CODES = [
   "not_implemented",
   "render_busy",
   "live_running",
+  "live_not_running",
+  "unsupported_device",
+  "permission_denied",
+  "device_lost",
+  "device_busy",
+  "stream_stalled",
+  "audio_backend",
   "unknown_job",
   "invalid_input",
   "invalid_trajectory",
@@ -150,6 +157,7 @@ export interface Commands {
     result: null;
   };
   stop_live: { request: { schema_version: number }; result: null };
+  set_live_muted: { request: { schema_version: number; muted: boolean }; result: null };
   set_parameters: { request: { schema_version: number; position: Position }; result: null };
   start_render: { request: StartRenderRequest; result: { job_id: number } };
   cancel_render: { request: { schema_version: number; job_id: number }; result: null };

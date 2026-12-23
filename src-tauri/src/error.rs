@@ -24,8 +24,22 @@ pub enum ErrorCode {
     NotImplemented,
     /// 別の変換が実行中。
     RenderBusy,
-    /// Live の実行中は変換できない。
+    /// Live の実行中なので、変換も次の Start もできない。
     LiveRunning,
+    /// Live が実行中でないと使えない操作。
+    LiveNotRunning,
+    /// デバイスが 48kHz、sample 型、ch 数のどれかに対応しない。
+    UnsupportedDevice,
+    /// OS が音声デバイスの権限を拒否した。
+    PermissionDenied,
+    /// デバイスの切断、経路の切り替え、構成の変更。
+    DeviceLost,
+    /// 他が使用中などで、デバイスを一時的に使えない。
+    DeviceBusy,
+    /// 音声の処理が進まないか、不足と超過が続いた。
+    StreamStalled,
+    /// その他の音声 API の失敗。
+    AudioBackend,
     /// 指定した job がない。
     UnknownJob,
     /// 入力ファイルの内容か指定が不正。
@@ -58,7 +72,7 @@ pub enum ErrorCode {
 
 impl ErrorCode {
     /// すべての code。
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 28] = [
         Self::InvalidDto,
         Self::UnsupportedSchemaVersion,
         Self::InvalidPosition,
@@ -66,6 +80,13 @@ impl ErrorCode {
         Self::NotImplemented,
         Self::RenderBusy,
         Self::LiveRunning,
+        Self::LiveNotRunning,
+        Self::UnsupportedDevice,
+        Self::PermissionDenied,
+        Self::DeviceLost,
+        Self::DeviceBusy,
+        Self::StreamStalled,
+        Self::AudioBackend,
         Self::UnknownJob,
         Self::InvalidInput,
         Self::InvalidTrajectory,
@@ -85,7 +106,10 @@ impl ErrorCode {
     /// 同じ操作をそのまま繰り返して成功しうるか。
     #[must_use]
     pub const fn retryable(self) -> bool {
-        matches!(self, Self::RenderBusy | Self::LiveRunning | Self::IoFailed)
+        matches!(
+            self,
+            Self::RenderBusy | Self::LiveRunning | Self::DeviceBusy | Self::IoFailed
+        )
     }
 }
 

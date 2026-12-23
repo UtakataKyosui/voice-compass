@@ -63,6 +63,9 @@ describe("仰角と距離", () => {
       mockIPC(
         (command, payload) => {
           const { request } = payload as { request: { position: { distance_m: number } } };
+          if (command === "list_devices") {
+            return { schema_version: 1, devices: [] };
+          }
           if (command === "set_parameters") {
             sent.push(request.position.distance_m);
             if (request.position.distance_m < 0.1 || request.position.distance_m > 10) {

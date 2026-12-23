@@ -234,13 +234,13 @@ fn shutdown_cancels_the_running_job_and_waits_for_it() {
 fn no_job_starts_while_live_is_running() {
     let dir = input(1000);
     let jobs = jobs();
-    jobs.set_live_running(true);
+    let hold = jobs.live_gate().acquire().expect("変換がなければ取れる");
     let (sink, _receiver) = events(None);
     let error = jobs.start(request(dir.path()), sink).expect_err("拒否する");
     assert_eq!(error.code, ErrorCode::LiveRunning, "{error}");
     assert_eq!(names(dir.path()), ["in.wav"], "何も作らない");
 
-    jobs.set_live_running(false);
+    drop(hold);
     let (sink, receiver) = events(None);
     jobs.start(request(dir.path()), sink)
         .expect("停止後は始められる");

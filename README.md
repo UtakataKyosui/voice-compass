@@ -72,6 +72,7 @@ GitHub Actions の参照はコミット SHA に固定し、Dependabot で更新�
 | --- | --- | --- | --- |
 | Rust のみ（`src-tauri/**`、`crates/**`、`Cargo.toml`、`Cargo.lock`、`clippy.toml`、`rust-toolchain.toml`） | 省略 | 実行 | 実行 |
 | フロントのみ（`src/**`、`public/**`） | 実行 | 省略 | 省略 |
+| `src-tauri/tests/fixtures/ipc/**`、`src-tauri/tauri*.json`、`src-tauri/*.plist` | 実行 | 実行 | 実行 |
 | `fixtures/**` のみ | 省略 | 実行 | 実行 |
 | 共通 workflow・設定（上記以外。例: `ci.yml`、`package.json`） | 実行 | 実行 | 実行 |
 | docs のみ（`README.md`、`LICENSE`、`docs/**`） | 省略 | 省略 | 省略 |

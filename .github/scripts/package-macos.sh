@@ -10,6 +10,8 @@
 #
 # 資格情報（macos-signing.sh を参照）があれば Developer ID で署名し、notarization と staple をする。
 # なければ名前に `unsigned` を付け、UNSIGNED.txt を添える。出力ディレクトリは空か未作成であること。
+# 環境変数 APP_ENTITLEMENTS があれば、アプリの署名にその entitlement を付ける（マイクを使う
+# Live を含むアプリ）。Info.plist のマイクの用途の説明と揃っていなければ失敗する。
 # どの段階の失敗も全体を失敗にする。GITHUB_OUTPUT があれば state=signed か unsigned を書く。
 # package.yml の macOS の run が使う。ditto、hdiutil、lipo、otool、codesign、security、xcrun、spctl は
 # macOS のコマンドで、テストは代役を使う。
@@ -43,6 +45,18 @@ main_binary="$app/Contents/MacOS/voice-compass"
 [[ -f "$cli" && -x "$cli" ]] || fail "CLI の実行ファイルがありません: $cli"
 [[ -f "$phonon" && "$(basename "$phonon")" == libphonon.dylib ]] || fail "libphonon.dylib がありません: $phonon"
 [[ -f "$deps" ]] || fail "依存の notice がありません: $deps"
+entitlements=${APP_ENTITLEMENTS:-}
+describes_microphone() {
+  grep -q NSMicrophoneUsageDescription "$app/Contents/Info.plist" 2>/dev/null
+}
+# 片方だけだと、起動後にマイクの要求で終了するか、音が届かないアプリになる。Live のない配布物には
+# どちらも付けない。
+if [[ -n "$entitlements" ]]; then
+  [[ -f "$entitlements" ]] || fail "entitlement のファイルがありません: $entitlements"
+  describes_microphone || fail "Info.plist に NSMicrophoneUsageDescription がありません: $app"
+elif describes_microphone; then
+  fail "Info.plist にマイクの用途の説明があるのに、APP_ENTITLEMENTS がありません: $app"
+fi
 if [[ -e "$out" && -n "$(ls -A "$out")" ]]; then
   fail "出力ディレクトリが空ではありません: $out"
 fi
@@ -128,7 +142,7 @@ mkdir -p "$bundle/Contents/Frameworks"
 cp "$phonon" "$bundle/Contents/Frameworks/libphonon.dylib"
 node "$repo/.github/scripts/license-notices.mjs" check-bundle "$work/dmg" --deps "$deps"
 sign "$bundle/Contents/Frameworks/libphonon.dylib"
-sign "$bundle"
+sign "$bundle" "$entitlements"
 codesign --verify --deep --strict "$bundle"
 if [[ "$state" == signed ]]; then
   # .app を先に staple してから zip と dmg に入れる。オフラインでも .app 単体で確かめられる。

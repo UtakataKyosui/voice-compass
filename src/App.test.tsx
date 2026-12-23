@@ -73,28 +73,14 @@ describe("キーボードでの移動", () => {
   });
 });
 
-describe("未対応の表示", () => {
-  it.each(["Live"])("%s 画面は未対応と示し、動くように見える操作を置かない", async (name) => {
-    const user = userEvent.setup();
-    render(<App />);
-    await user.click(navButton(name));
-
-    const main = screen.getByRole("main");
-    expect(within(main).getByText("未対応")).toBeTruthy();
-    expect(within(main).queryByRole("button")).toBeNull();
-  });
-});
-
 describe("Settings", () => {
-  it("デバイスの既定、診断コード、ログの場所の項目を未対応として持つ", async () => {
+  it("デバイスの既定を選べる項目と、未対応の診断の項目を持つ", async () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(navButton("Settings"));
 
     for (const name of ["既定の入力デバイス", "既定の出力デバイス"]) {
-      const select = screen.getByRole<HTMLSelectElement>("combobox", { name });
-      expect(select.disabled).toBe(true);
-      expect(select.selectedOptions[0]?.textContent).toBe("未対応");
+      expect(screen.getByRole<HTMLSelectElement>("combobox", { name })).toBeTruthy();
     }
     for (const term of ["SDK の診断コード", "ログの場所"]) {
       const value = screen.getByText(term).nextElementSibling;

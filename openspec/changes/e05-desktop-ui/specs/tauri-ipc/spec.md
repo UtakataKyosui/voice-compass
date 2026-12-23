@@ -14,11 +14,11 @@
 ### Requirement: 動かない機能の失敗
 システムは処理がまだない command を成功にしてはならない（MUST NOT）。引数を検証した後に `not_implemented` を返さなければならない（SHALL）。
 
-#### Scenario: Live が未実装
-- **WHEN** 正しい引数で start_live を呼ぶ
-- **THEN** code が `not_implemented` のエラーが返る
+#### Scenario: 実行していない Live の操作
+- **WHEN** Live が停止している状態で set_parameters を呼ぶ
+- **THEN** code が `live_not_running` のエラーが返り、成功にならない
 
-#### Scenario: 未実装でも引数は検証する
+#### Scenario: 引数は先に検証する
 - **WHEN** 距離 0m で start_live を呼ぶ
 - **THEN** code が `invalid_position` のエラーが返る
 

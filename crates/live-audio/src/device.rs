@@ -243,6 +243,16 @@ fn usable_ranges(
     Ok((info, usable))
 }
 
+/// 開始前の判定が受け付ける設定（48kHz かつ扱える sample 型）。この向きが使えないときは空。
+///
+/// ほかのサンプルレートだけの ch 数を UI が選ばせないために使う。
+#[must_use]
+pub fn usable_configs(device: &DeviceInfo, direction: Direction) -> Vec<&ConfigRange> {
+    usable_ranges(device, direction)
+        .map(|(_, usable)| usable.into_iter().map(|(config, _)| config).collect())
+        .unwrap_or_default()
+}
+
 /// 変換の少ない順（f32、i16、u16）。
 fn preference(sample_type: SampleType) -> u8 {
     match sample_type {
