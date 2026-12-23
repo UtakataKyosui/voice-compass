@@ -32,7 +32,11 @@
 読み出しは 1024 frames ずつ。最後のブロックは 0 で埋め、`flush` で tail を取り出す。trim は入力長で切る。長さの数え方は #17 の契約に合わせ、レンダリングのループ側でだけ計算する。
 
 ### D4. 出力は一時ファイル → rename
-同じディレクトリに一時ファイルを作り、`WavWriter::finalize` 成功後に rename する。失敗時は一時ファイルを消す。同一パスは正規化したパスで比べる。
+同じディレクトリに一時ファイルを作り、`WavWriter::finalize` 成功後に rename する。失敗時は一時ファイルを消す。同一パスは正規化したパスと、unix では device と inode で比べる。
+- 一時ファイルは `tempfile` で作る。`--overwrite` がないときの rename は、既存ファイルを置き換えない `persist_noclobber` を使う。
+- 親ディレクトリがなければ作る（README の `out/right.wav` の例が成り立つようにする）。
+- 出力は hound が書く `WAVE_FORMAT_EXTENSIBLE`（SubFormat は IEEE float）になる。
+- 実装時の判断（要レビュー）: 信号などで process が強制終了された場合は、一時ファイル（`.vc-render-*.wav.tmp`）が残ることがある。既存の出力は変わらない。却下: 信号 handler の追加。依存とコードが増え、SIGKILL には効かない。
 
 ### D5. エラーの分類
 `audio-io` は入力仕様の誤り（2）と IO（3）を区別するエラー型を返し、DSP の `AudioError` は 4 に写す。分類は CLI の 1 か所で終了コードに変換する。

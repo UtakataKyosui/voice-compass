@@ -4,9 +4,11 @@
 
 mod error;
 mod reader;
+mod writer;
 
 pub use error::{WavError, WavErrorKind};
 pub use reader::{InputFormat, WavReader};
+pub use writer::{Overwrite, WavWriter, WriteOptions};
 
 /// 対応する唯一のサンプルレート（Hz）。
 pub const SAMPLE_RATE_HZ: u32 = 48_000;
