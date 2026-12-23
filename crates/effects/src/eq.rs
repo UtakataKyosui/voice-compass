@@ -7,6 +7,8 @@ use core::f64::consts::{PI, SQRT_2};
 
 use audio_core::{AudioError, ErrorCode};
 
+use crate::gain::SMOOTHING_FRAMES;
+
 /// shelf のゲインの下限（dB）。
 pub const MIN_EQ_DB: f32 = -6.0;
 /// shelf のゲインの上限（dB）。
@@ -165,16 +167,73 @@ impl Shelves {
         Ok(self)
     }
 
-    /// 履歴を消す。
-    pub(crate) fn clear(&mut self) {
-        for section in [&mut self.low, &mut self.high] {
-            section.x = [0.0; 2];
-            section.y = [0.0; 2];
+    pub(crate) fn step(&mut self, input: f32) -> f32 {
+        narrow(self.high.step(self.low.step(f64::from(input))))
+    }
+}
+
+/// EQ の段。設定の変更は、旧/新フィルタの出力を [`SMOOTHING_FRAMES`] かけて混ぜ替える。
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct EqStage {
+    active: Shelves,
+    /// 移行先の filter と、混ぜ始めてからの frames。
+    fading: Option<(Shelves, u16)>,
+    /// 最後に受け取った設定。
+    requested: EqSettings,
+    /// `active` か、移行中なら移行先の設定。
+    applied: EqSettings,
+}
+
+impl EqStage {
+    pub(crate) fn new(settings: EqSettings) -> Result<Self, AudioError> {
+        Ok(Self {
+            active: Shelves::new(settings)?,
+            fading: None,
+            requested: settings,
+            applied: settings,
+        })
+    }
+
+    /// 設定を受け取る。移行中の場合は、終わってから次の移行を始める。
+    pub(crate) fn set(&mut self, settings: EqSettings) -> Result<(), AudioError> {
+        // 係数を検査できない設定は受け取らない。
+        Shelves::new(settings)?;
+        self.requested = settings;
+        self.start_fade();
+        Ok(())
+    }
+
+    fn start_fade(&mut self) {
+        if self.fading.is_none()
+            && self.requested != self.applied
+            && let Ok(next) = self.active.retuned(self.requested)
+        {
+            self.fading = Some((next, 0));
+            self.applied = self.requested;
+        }
+    }
+
+    /// 履歴を消して、最後に受け取った設定にする。
+    pub(crate) fn reset(&mut self) {
+        if let Ok(next) = Self::new(self.requested) {
+            *self = next;
         }
     }
 
     pub(crate) fn step(&mut self, input: f32) -> f32 {
-        narrow(self.high.step(self.low.step(f64::from(input))))
+        let old = self.active.step(input);
+        let Some((next, position)) = self.fading.as_mut() else {
+            return old;
+        };
+        let new = next.step(input);
+        *position += 1;
+        let weight = f32::from(*position) / f32::from(SMOOTHING_FRAMES);
+        if *position >= SMOOTHING_FRAMES {
+            self.active = *next;
+            self.fading = None;
+            self.start_fade();
+        }
+        old + (new - old) * weight
     }
 }
 

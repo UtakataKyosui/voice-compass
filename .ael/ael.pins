@@ -196,16 +196,39 @@
           "file": "crates/effects/src/chain.rs",
           "signature_hash": "cf8906862c2c6f54fde84fc12904bd02b58bbc21f19ab44d1186f79501a6983d"
         },
+        "crates::effects::src::chain::Chain::set_input_gain": {
+          "file": "crates/effects/src/chain.rs",
+          "signature_hash": "c8a9b80a66f8cec0e0946dc06d9d598d5e716f1cd0daa1f1a6ef7e7982fd28fe"
+        },
+        "crates::effects::src::chain::Chain::set_master_gain": {
+          "file": "crates/effects/src/chain.rs",
+          "signature_hash": "7a4be25a749d91caa59d20339e678a4d9ab93d8ef0d0b30f59456e13cfe57cb0"
+        },
         "crates::effects::src::eq::EqSettings::new": {
           "file": "crates/effects/src/eq.rs",
           "signature_hash": "163a8d4997d97e0c45837e45c32dbe2bf4f4575e6382298eb833faafe03e4e34"
         }
       },
       "verifier_symbols": {
+        "crates::effects::src::chain::tests::a_change_during_the_crossfade_is_applied_after_it": {
+          "file": "crates/effects/src/chain/tests.rs",
+          "signature_hash": "029ebda835be8571d11faabf06c46caa2dafad94d88f381caf7e0065f1dcaa5d",
+          "body_hash": "5357704916d9683d7321afc90368b9d743a763da4b568d98b677d884e7c44b2c"
+        },
         "crates::effects::src::chain::tests::block_size_does_not_change_the_output": {
           "file": "crates/effects/src/chain/tests.rs",
           "signature_hash": "6e375308d8a4234f74c624613788acf9a2b5df98c15d1a273345b6caa272ad21",
           "body_hash": "0bfb065492e37538eb05f91bef2cd9a7ae72eca4a9bfe89990ccaa4eb3c126a3"
+        },
+        "crates::effects::src::chain::tests::eq_switch_crossfades_without_clicks": {
+          "file": "crates/effects/src/chain/tests.rs",
+          "signature_hash": "9559d47d49c455d2c5d05d0664a21486c1ba5b319bb78486ee47b731a0e747e2",
+          "body_hash": "47dba3c55a1cf4b04d4953e5555dbdfb2d62185a70874fac4e5a20fb08613f41"
+        },
+        "crates::effects::src::chain::tests::gain_switch_ramps_without_clicks": {
+          "file": "crates/effects/src/chain/tests.rs",
+          "signature_hash": "b6d342ca7142f3f3b379df093d22b0c94a604039eef96fb022888df505de63d5",
+          "body_hash": "fb9c751a0f72c1f732212f8a8cf7a617316273778801e5e084d69c20d2988135"
         },
         "crates::effects::src::chain::tests::hrtf_output_is_fully_wet": {
           "file": "crates/effects/src/chain/tests.rs",

@@ -572,3 +572,167 @@ fn eq_changed_just_before_flush_is_drained() {
         });
     }
 }
+
+/// 隣接サンプル差の最大。
+fn max_step(x: &[f32]) -> f32 {
+    x.windows(2)
+        .fold(0.0, |max, w| max.max((w[1] - w[0]).abs()))
+}
+
+/// `input` を 256 frames ずつ処理し、`at` block 目の前に `change` を呼ぶ。
+fn run_with_change(
+    settings: ChainSettings,
+    input: &[f32],
+    at: usize,
+    change: impl Fn(&mut Chain),
+) -> Vec<f32> {
+    let mut chain = prepared(Mock::boxed(0, 0, (1.0, 1.0)), settings, 256);
+    let (mut l, mut r) = (vec![0.0; 256], vec![0.0; 256]);
+    let mut out = Vec::new();
+    for (block, mono) in input.as_chunks::<256>().0.iter().enumerate() {
+        if block == at {
+            change(&mut chain);
+        }
+        chain
+            .process(mono, &mut l, &mut r, &front())
+            .expect("process");
+        out.extend_from_slice(&l);
+    }
+    out
+}
+
+/// EQ を -6dB から +6dB に切り替える。960 frames で新しい設定の出力になり、隣接サンプル差は
+/// 切替なしの最大を超えない。
+#[test]
+fn eq_switch_crossfades_without_clicks() {
+    let low = ChainSettings {
+        eq: EqSettings::new(-6.0, -6.0).expect("範囲内"),
+        ..ChainSettings::default()
+    };
+    let high = ChainSettings {
+        eq: EqSettings::new(6.0, 6.0).expect("範囲内"),
+        ..ChainSettings::default()
+    };
+    for hz in [100.0, 1_000.0, 8_000.0] {
+        let input = sine(hz, 0.25);
+        let old = run_with_change(low, &input, usize::MAX, |_| {});
+        let new = run_with_change(high, &input, usize::MAX, |_| {});
+        let switched = run_with_change(low, &input, 20, |chain| {
+            chain.set_eq(high.eq).expect("安定");
+        });
+        let limit = max_step(&old).max(max_step(&new));
+        assert!(
+            max_step(&switched) <= limit,
+            "{hz} Hz: {} > {limit}",
+            max_step(&switched)
+        );
+        assert!(
+            switched
+                .iter()
+                .all(|v| v.is_finite() && v.abs() <= 0.891_252),
+            "{hz} Hz"
+        );
+        let change = 20 * 256;
+        assert_eq!(switched[..change], old[..change], "block 境界の前は旧設定");
+        let done = change + LOOKAHEAD_FRAMES + 960;
+        assert!(
+            switched[done..]
+                .iter()
+                .zip(&new[done..])
+                .all(|(&a, &b)| (a - b).abs() < 1e-4),
+            "{hz} Hz: 切替後は新しい設定"
+        );
+    }
+}
+
+/// ゲインを最小から最大に切り替える。
+#[test]
+fn gain_switch_ramps_without_clicks() {
+    let quiet = ChainSettings {
+        input_gain: GainDb::new(-60.0).expect("範囲内"),
+        master_gain: GainDb::new(-60.0).expect("範囲内"),
+        ..ChainSettings::default()
+    };
+    let input = sine(1_000.0, 0.8);
+    let loud = run_with_change(ChainSettings::default(), &input, usize::MAX, |_| {});
+    for which in [Which::Input, Which::Master] {
+        let start = match which {
+            Which::Input => ChainSettings {
+                master_gain: GainDb::UNITY,
+                ..quiet
+            },
+            Which::Master => ChainSettings {
+                input_gain: GainDb::UNITY,
+                ..quiet
+            },
+        };
+        let switched = run_with_change(start, &input, 20, |chain| match which {
+            Which::Input => chain.set_input_gain(GainDb::UNITY),
+            Which::Master => chain.set_master_gain(GainDb::UNITY),
+        });
+        assert!(
+            max_step(&switched) <= max_step(&loud),
+            "{which:?}: クリックしない"
+        );
+        assert!(
+            switched
+                .iter()
+                .all(|v| v.is_finite() && v.abs() <= 0.891_252),
+            "{which:?}"
+        );
+        let done = 20 * 256 + LOOKAHEAD_FRAMES + 960;
+        assert!(
+            switched[done..]
+                .iter()
+                .zip(&loud[done..])
+                .all(|(&a, &b)| (a - b).abs() < 1e-5),
+            "{which:?}: 960 frames で完了"
+        );
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Which {
+    Input,
+    Master,
+}
+
+/// 移行中の変更は、移行が終わってから最後の設定へ移る。
+#[test]
+fn a_change_during_the_crossfade_is_applied_after_it() {
+    let flat = ChainSettings::default();
+    let target = EqSettings::new(-6.0, 0.0).expect("範囲内");
+    let input = sine(100.0, 0.25);
+    let expected = run_with_change(
+        ChainSettings { eq: target, ..flat },
+        &input,
+        usize::MAX,
+        |_| {},
+    );
+    let mut chain = prepared(Mock::boxed(0, 0, (1.0, 1.0)), flat, 256);
+    let (mut l, mut r) = (vec![0.0; 256], vec![0.0; 256]);
+    let mut out = Vec::new();
+    for (block, mono) in input.as_chunks::<256>().0.iter().enumerate() {
+        let eq = match block {
+            10 => Some(EqSettings::new(6.0, 0.0).expect("範囲内")),
+            11 => Some(target),
+            _ => None,
+        };
+        if let Some(eq) = eq {
+            chain.set_eq(eq).expect("安定");
+        }
+        chain
+            .process(mono, &mut l, &mut r, &front())
+            .expect("process");
+        out.extend_from_slice(&l);
+    }
+    assert!(max_step(&out) < 0.01, "跳ばない: {}", max_step(&out));
+    let done = 30 * 256;
+    assert!(
+        out[done..]
+            .iter()
+            .zip(&expected[done..])
+            .all(|(&a, &b)| (a - b).abs() < 1e-4),
+        "最後の設定になる"
+    );
+}
