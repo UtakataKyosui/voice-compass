@@ -129,7 +129,7 @@ jobs:
           key: lint-test-sdk-${{ env.NATIVE_SDK_VERSION }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # ソースからビルドせず、ビルド済みのバイナリを入れる。
-      - uses: taiki-e/install-action@v2.91.3
+      - uses: taiki-e/install-action@v2.91.5
         with:
           tool: cargo-nextest@0.9.154
       - run: vp install --frozen-lockfile
@@ -236,7 +236,7 @@ jobs:
         with:
           key: coverage-sdk-${{ env.NATIVE_SDK_VERSION }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: taiki-e/install-action@v2.91.3
+      - uses: taiki-e/install-action@v2.91.5
         with:
           tool: cargo-nextest@0.9.154,cargo-llvm-cov@0.9.4
       - run: cargo llvm-cov nextest --locked --profile ci --lcov --output-path lcov.info
@@ -301,7 +301,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: taiki-e/install-action@v2.91.3
+      - uses: taiki-e/install-action@v2.91.5
         with:
           tool: cargo-deny@0.22.3
       - run: cargo deny --all-features check
@@ -313,7 +313,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: taiki-e/install-action@v2.91.3
+      - uses: taiki-e/install-action@v2.91.5
         with:
           tool: cargo-machete@0.9.1
       - run: cargo machete
