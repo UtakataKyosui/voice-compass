@@ -711,6 +711,7 @@ ael.Component("live_audio") {
     uses = [ael.Use(ref.component("dsp_core")) {
         purpose = "DSP worker で AudioProcessor を block 単位で呼び、マイク入力に HRTF を掛ける。"
     }]
+    preserves = [ref.invariant("live_audio_loopback_judged_by_observation")]
     forbids = [
         ael.Forbid(ref.component("desktop_shell")) {
             reason = "Issue #10（e03-realtime-audio の D1）: UI なしで合成クロック差の試験と測定ができるよう、リアルタイム経路は Tauri に依存しない。"
@@ -850,6 +851,24 @@ impl.Bind(ref.invariant("live_audio_muted_until_unmute")) {
         impl.symbol("the_ramp_is_relative_to_the_configured_gain", "crates/live-audio/tests/session.rs")
     ]
     unverified = [impl.Gap { reason = "聞こえ方は試聴していない" }]
+}
+
+ael.Invariant("live_audio_loopback_judged_by_observation") {
+    title = "仮想デバイスは観測で判定する"
+    statement = "live_audio の往復の確認は、デバイスの名前ではなく、48kHz 2ch で開けたこと、両方の callback の進行、送った側にだけ信号が届くことで判定し、欠ければ問題を返す（e06-record-routing の audio-routing、Issue #97）。"
+    category = "consistency"
+    scope = [ref.component("live_audio")]
+}
+
+impl.Bind(ref.invariant("live_audio_loopback_judged_by_observation")) {
+    verified_by = [
+        impl.symbol("a_silent_loop_is_reported_even_though_the_device_opened", "crates/live-audio/tests/loopback.rs")
+        impl.symbol("swapped_channels_are_reported", "crates/live-audio/tests/loopback.rs")
+        impl.symbol("a_mono_mix_is_reported_as_leak_on_both_sides", "crates/live-audio/tests/loopback.rs")
+        impl.symbol("callbacks_that_never_run_are_reported_and_signals_are_not_judged", "crates/live-audio/tests/loopback.rs")
+        impl.symbol("only_48khz_stereo_devices_are_opened_whatever_the_name", "crates/live-audio/tests/loopback.rs")
+    ]
+    unverified = [impl.Gap { reason = "BlackHole と macOS の実機では実行していない（docs/spikes/blackhole-2ch.md）" }]
 }
 
 ael.Invariant("live_audio_output_peak_ceiling") {

@@ -14,6 +14,25 @@
 - **WHEN** 入力と出力に同じ BlackHole 2ch を選ぶ
 - **THEN** `output_loop` エラーが返り、Live は始まらない
 
+### Requirement: 仮想デバイスの往復の確認
+システムは仮想ループバックデバイスの確認を、デバイスの名前ではなく観測で判定しなければならない（SHALL）。指定した ID の入力と出力を 48kHz、2ch で開き、無音、左だけ、右だけを順に送って、両方の callback が進むことと、送った側にだけ信号が届くことを確かめる。どれかを満たさないときは、正常と表示してはならない（MUST NOT）。
+
+#### Scenario: 開けたが音が戻らない
+- **WHEN** 名前が BlackHole 2ch のデバイスを開けるが、送った信号が入力に届かない
+- **THEN** 左右とも届かないことが問題として報告される
+
+#### Scenario: 左右の入れ替わりと混合
+- **WHEN** 左へ送った信号が右に届くか、左右の両方に届く
+- **THEN** 届かなかった側と、漏れた向きが報告される
+
+#### Scenario: callback が進まない
+- **WHEN** 入力か出力の callback が呼ばれない
+- **THEN** 進まないことが報告され、信号の有無からは正常と判定しない
+
+#### Scenario: 2ch で開けないデバイス
+- **WHEN** 入力か出力が 48kHz の 2ch で開けない
+- **THEN** stream を使わずに理由を返す
+
 ### Requirement: OBS の手順書
 `docs/OBS.md` は Voice Compass output → BlackHole 2ch → OBS Audio Input Capture の経路、48kHz と stereo の設定、OBS のモニタを有線ヘッドホンへ出すこと、二重モニタを OFF にすること、検証した BlackHole/OBS/macOS の版と設定画面、未導入時の案内を含まなければならない（SHALL）。アプリは BlackHole を同梱・自動導入してはならない（MUST NOT）。
 

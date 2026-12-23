@@ -181,6 +181,35 @@
         }
       }
     },
+    "invariant.live_audio_loopback_judged_by_observation": {
+      "verifier_symbols": {
+        "crates::live-audio::tests::loopback::a_mono_mix_is_reported_as_leak_on_both_sides": {
+          "file": "crates/live-audio/tests/loopback.rs",
+          "signature_hash": "2a803766678af9c81321add12e4c4fdd99fdd7e5cc43a8e7bd29ddd1e949fed2",
+          "body_hash": "30c5dfa3decc6c9bfd4cc4ba2668e13d3a819e8c1694335491f2de7612fd4834"
+        },
+        "crates::live-audio::tests::loopback::a_silent_loop_is_reported_even_though_the_device_opened": {
+          "file": "crates/live-audio/tests/loopback.rs",
+          "signature_hash": "580873f242f80f9f44f54e7f60f5caafd4fd8390e26ac2a1b4552ab336b2f8a5",
+          "body_hash": "5c396d0b1daa183895e3606f8504b77e7a07557b3f49556fb28313a6e9ee7132"
+        },
+        "crates::live-audio::tests::loopback::callbacks_that_never_run_are_reported_and_signals_are_not_judged": {
+          "file": "crates/live-audio/tests/loopback.rs",
+          "signature_hash": "f377e950656ed5fb64d36f6fba150fded4a596c0267b9e4a308018bafbaa25de",
+          "body_hash": "5070a1b2b9ed029620c6438d7152f14e65579d4ce6860ebd0c37eab580313452"
+        },
+        "crates::live-audio::tests::loopback::only_48khz_stereo_devices_are_opened_whatever_the_name": {
+          "file": "crates/live-audio/tests/loopback.rs",
+          "signature_hash": "b1d7e58b697049ebad27b8dab14f4c35b075bee038f4bb5f5a7b871ffcf03ae0",
+          "body_hash": "2031965940d19683ec6a7444cecb043fffa9f07319d43f40ac40868ec6db1079"
+        },
+        "crates::live-audio::tests::loopback::swapped_channels_are_reported": {
+          "file": "crates/live-audio/tests/loopback.rs",
+          "signature_hash": "703ba9d1ad596996f411805af08b84b74c9bb6eda54444475ba90a2b280beee7",
+          "body_hash": "b279fc3214ccbc644a5412cca2dee1bbb0270fe034668ac9699b098afd70aacb"
+        }
+      }
+    },
     "invariant.live_audio_muted_until_unmute": {
       "verifier_symbols": {
         "crates::live-audio::tests::session::output_is_silent_until_unmute_and_reaches_the_target_after_960_frames": {
