@@ -99,15 +99,20 @@ signing_cleanup() {
   [[ -z "$signing_keychain" ]] || security delete-keychain "$signing_keychain" >/dev/null 2>&1 || true
 }
 
-# sign <path>: Developer ID があれば hardened runtime と timestamp を付け、なければ ad-hoc 署名する。
+# sign <path> [entitlements]: Developer ID があれば hardened runtime と timestamp を付け、なければ
+# ad-hoc 署名する。--force は前の署名の entitlement を引き継がないので、必要なものは毎回渡す。
+# macOS の bash 3.2 は空の配列の展開を `set -u` で失敗にするので、位置引数で組み立てる。
 sign() {
+  local target=$1 entitlements=${2:-}
+  set --
+  [[ -z "$entitlements" ]] || set -- --entitlements "$entitlements"
   if [[ -n "$signing_keychain" ]]; then
     codesign --force --options runtime --timestamp --keychain "$signing_keychain" \
-      --sign "$signing_identity" "$1"
+      --sign "$signing_identity" "$@" "$target"
   else
-    codesign --force --sign - "$1"
+    codesign --force --sign - "$@" "$target"
   fi
-  codesign --verify --strict "$1"
+  codesign --verify --strict "$target"
 }
 
 # notarize <zip か dmg>: Apple に送って結果を待つ。Accepted 以外は失敗にする。

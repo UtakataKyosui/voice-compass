@@ -1,6 +1,6 @@
 // package.yml の約束を照合する。SDK の版と hash が ci.yml と同じことと、署名の secret を
 // 手動実行の packaging の step にだけ渡すこと。macOS のアプリを HRTF 有効で作ること。
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 
 function pinned(workflow) {
@@ -60,5 +60,24 @@ describe("package.yml の HRTF", () => {
     const build = steps[index("Build (experimental)")];
     expect(build).toContain("if: runner.os != 'macOS'");
     expect(build.split("run: ")[1]).not.toContain("steam-audio");
+  });
+});
+
+describe("package.yml のマイクの権限", () => {
+  const text = readFileSync(new URL("../workflows/package.yml", import.meta.url), "utf8");
+  const config = JSON.parse(
+    readFileSync(new URL("../../src-tauri/tauri.live.conf.json", import.meta.url), "utf8"),
+  );
+
+  it("用途の説明を足すビルドと、同じ entitlement の署名を対にする", () => {
+    expect(text).toContain("--config src-tauri/tauri.live.conf.json");
+    expect(text).toContain(`APP_ENTITLEMENTS: src-tauri/${config.bundle.macOS.entitlements}\n`);
+  });
+
+  it("Live の設定にだけマイクの権限を書き、共通の設定には書かない", () => {
+    const base = readFileSync(new URL("../../src-tauri/tauri.conf.json", import.meta.url), "utf8");
+    expect(base).not.toMatch(/infoPlist|entitlements/);
+    // 同じディレクトリの Info.plist は、設定に書かなくてもすべてのビルドに入る。
+    expect(existsSync(new URL("../../src-tauri/Info.plist", import.meta.url))).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 //! UI が invoke する command（e05-desktop-ui の tauri-ipc）。
 //!
-//! 引数は検証してから使う。まだ動かない command は、検証の後に `not_implemented` を返し、
-//! 成功に見せない。
+//! 引数は検証してから使う。Live の command は制御 thread の結果を待つので、UI の thread を
+//! 止めないように async にする。
 
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -10,19 +10,40 @@ use audio_io::Overwrite;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter as _, Runtime, State};
 
+use crate::devices::DeviceSource;
 use crate::dto::{
-    CancelRenderRequest, DeletePresetRequest, DeviceList, ExportTrajectoryRequest, PresetList,
-    RenderProgressEvent, RevealOutputRequest, SavePresetRequest, SetParametersRequest,
-    StartLiveRequest, StartRenderRequest, StartRenderResponse, StopLiveRequest, decode,
+    CancelRenderRequest, DeletePresetRequest, DeviceList, EngineErrorEvent, EngineStateEvent,
+    ExportTrajectoryRequest, PresetList, RenderProgressEvent, RevealOutputRequest,
+    SavePresetRequest, SetLiveMutedRequest, SetParametersRequest, StartLiveRequest,
+    StartRenderRequest, StartRenderResponse, StopLiveRequest, decode,
 };
 use crate::error::IpcError;
 use crate::export::write_trajectory;
+use crate::live::{LiveEvents, LiveHandle};
 use crate::presets::PresetStore;
 use crate::render::{RenderEvents, RenderJobs};
 use crate::reveal::in_finder;
 
-/// `render_progress` を `WebView` に送る。
-struct WebviewEvents<R: Runtime>(AppHandle<R>);
+/// event を `WebView` に送る。
+#[derive(Debug)]
+pub(crate) struct WebviewEvents<R: Runtime>(AppHandle<R>);
+
+impl<R: Runtime> WebviewEvents<R> {
+    pub(crate) const fn new(app: AppHandle<R>) -> Self {
+        Self(app)
+    }
+}
+
+impl<R: Runtime> LiveEvents for WebviewEvents<R> {
+    fn engine_state(&self, event: EngineStateEvent) {
+        // 送れないのはアプリの終了中だけで、知らせる先がない。
+        drop(self.0.emit("engine_state", event));
+    }
+
+    fn engine_error(&self, event: EngineErrorEvent) {
+        drop(self.0.emit("engine_error", event));
+    }
+}
 
 impl<R: Runtime> RenderEvents for WebviewEvents<R> {
     fn render_progress(&self, event: RenderProgressEvent) {
@@ -48,46 +69,72 @@ impl Presets {
     }
 }
 
-/// 検証を通った場合に `not_implemented` を返す。
-fn pending<T: crate::dto::Request, R>(command: &str, request: Value) -> Result<R, IpcError> {
-    decode::<T>(request)?;
-    Err(IpcError::not_implemented(command))
-}
-
 /// 音声デバイスの一覧。
 ///
 /// # Errors
-/// この版では `not_implemented`。引数があれば先に検証する。
-#[tauri::command]
-pub fn list_devices() -> Result<DeviceList, IpcError> {
-    Err(IpcError::not_implemented("list_devices"))
+/// どの host の一覧も取得できないとき。
+#[tauri::command(async)]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri の command は State を値で受ける"
+)]
+pub fn list_devices(devices: State<'_, DeviceSource>) -> Result<DeviceList, IpcError> {
+    devices.list()
 }
 
-/// Live を開始する。
+/// Live を開始する。出力はミュートで始まる。
 ///
 /// # Errors
-/// この版では `not_implemented`。引数があれば先に検証する。
-#[tauri::command]
-pub fn start_live(request: Value) -> Result<(), IpcError> {
-    pending::<StartLiveRequest, _>("start_live", request)
+/// 引数の不正と、[`LiveHandle::start`] の失敗。
+#[tauri::command(async)]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri の command は State を値で受ける"
+)]
+pub fn start_live(request: Value, live: State<'_, LiveHandle>) -> Result<(), IpcError> {
+    live.start(decode::<StartLiveRequest>(request)?)
 }
 
 /// Live を停止する。
 ///
 /// # Errors
-/// この版では `not_implemented`。引数があれば先に検証する。
-#[tauri::command]
-pub fn stop_live(request: Value) -> Result<(), IpcError> {
-    pending::<StopLiveRequest, _>("stop_live", request)
+/// 引数の不正と、[`LiveHandle::stop`] の失敗。
+#[tauri::command(async)]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri の command は State を値で受ける"
+)]
+pub fn stop_live(request: Value, live: State<'_, LiveHandle>) -> Result<(), IpcError> {
+    decode::<StopLiveRequest>(request)?;
+    live.stop()
 }
 
 /// Live の位置を変える。
 ///
 /// # Errors
-/// この版では `not_implemented`。引数があれば先に検証する。
-#[tauri::command]
-pub fn set_parameters(request: Value) -> Result<(), IpcError> {
-    pending::<SetParametersRequest, _>("set_parameters", request)
+/// 引数の不正と、[`LiveHandle::set_position`] の失敗。
+#[tauri::command(async)]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri の command は State を値で受ける"
+)]
+pub fn set_parameters(request: Value, live: State<'_, LiveHandle>) -> Result<(), IpcError> {
+    let request = decode::<SetParametersRequest>(request)?;
+    live.set_position(request.position.params()?)
+}
+
+/// Live のミュートを掛ける、または解く。
+///
+/// # Errors
+/// 引数の不正と、[`LiveHandle::set_muted`] の失敗。
+#[tauri::command(async)]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri の command は State を値で受ける"
+)]
+pub fn set_live_muted(request: Value, live: State<'_, LiveHandle>) -> Result<(), IpcError> {
+    let request = decode::<SetLiveMutedRequest>(request)?;
+    live.set_muted(request.muted)
 }
 
 /// 変換を始めて、job の番号をすぐに返す。
@@ -105,7 +152,7 @@ pub fn start_render<R: Runtime>(
     jobs: State<'_, RenderJobs>,
 ) -> Result<StartRenderResponse, IpcError> {
     let request = decode::<StartRenderRequest>(request)?;
-    let job_id = jobs.start(request, Arc::new(WebviewEvents(app)))?;
+    let job_id = jobs.start(request, Arc::new(WebviewEvents::new(app)))?;
     Ok(StartRenderResponse { job_id })
 }
 

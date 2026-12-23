@@ -17,9 +17,9 @@ name = "voice_compass_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [features]
-# 既定はオフ。オンにすると変換に HRTF（Steam Audio）を使う。STEAM_AUDIO_SDK_DIR が必要。
-# オフのビルドでは変換が hrtf_unavailable で失敗する。
-steam-audio = ["offline-render/steam-audio"]
+# 既定はオフ。オンにすると変換と Live に HRTF（Steam Audio）を使う。STEAM_AUDIO_SDK_DIR が必要。
+# オフのビルドでは変換と Live の開始が hrtf_unavailable で失敗する。
+steam-audio = ["offline-render/steam-audio", "live-audio/steam-audio"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -28,6 +28,8 @@ tauri-build = { version = "2", features = [] }
 audio-core.workspace = true
 audio-io.workspace = true
 effects.workspace = true
+# Linux のビルドには ALSA の開発ファイル（libasound2-dev）が要る。
+live-audio.workspace = true
 offline-render.workspace = true
 preset.workspace = true
 tempfile.workspace = true
@@ -40,6 +42,7 @@ tauri-plugin-process = "2"
 tauri-plugin-notification = "2"
 
 [dev-dependencies]
+# Live の制御のテストは live-audio の fake の backend を使う。
 hound = "3.5.1"
 # command の登録と引数の名前を、WebView なしの mock runtime で確かめる。
 tauri = { version = "2", features = ["test"] }

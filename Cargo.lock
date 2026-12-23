@@ -4196,6 +4196,7 @@ dependencies = [
  "audio-io",
  "effects",
  "hound",
+ "live-audio",
  "offline-render",
  "preset",
  "serde",

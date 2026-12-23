@@ -7,12 +7,49 @@
 - **WHEN** 48kHz に対応しない出力デバイスを選ぶ
 - **THEN** Start できず、理由が表示される
 
+#### Scenario: サンプルレートで ch 数が違う入力
+- **WHEN** 44.1kHz では 8ch、48kHz では 2ch の入力デバイスを選ぶ
+- **THEN** 選べるのは ch1 と ch2 だけである
+
+#### Scenario: 選んだデバイスがなくなる
+- **WHEN** 開始に使ったデバイスが一覧からなくなる
+- **THEN** 別のデバイスに置き換えず、選び直すまで Start できない
+
 ### Requirement: Live の開始と停止
 システムは UI から Live を開始・停止できなければならない（SHALL）。二重の Start でストリームを重ねてはならない（MUST NOT）。アプリ終了時は処理を止めなければならない（SHALL）。
 
 #### Scenario: 二重 Start
 - **WHEN** Running 中に start_live を呼ぶ
 - **THEN** エラーが返り、ストリームは 1 つのまま
+
+#### Scenario: アプリの終了
+- **WHEN** Live 中にアプリを終了する
+- **THEN** 入力と出力の stream と DSP worker が止まる
+
+### Requirement: 開始時のミュート
+システムは Live の開始直後の出力をミュートし、利用者の明示の操作でだけ解除しなければならない（SHALL）。
+
+#### Scenario: 解除
+- **WHEN** Running 中に「ミュートを解除」を押す
+- **THEN** set_live_muted が呼ばれ、解除まで無音だった出力に音が出る
+
+### Requirement: 変換との排他
+システムは変換の実行中に Live を始めてはならず、Live の実行中に変換を始めてはならない（MUST NOT）。確認と記録の間に他方が始まってはならない（MUST NOT）。
+
+#### Scenario: Live 中の変換
+- **WHEN** Live の開始中か実行中に start_render を呼ぶ
+- **THEN** code が `live_running` のエラーが返る
+
+#### Scenario: 変換中の Live
+- **WHEN** 変換の実行中に start_live を呼ぶ
+- **THEN** code が `render_busy` のエラーが返り、stream は開かれない
+
+### Requirement: HRTF のない Live
+システムは HRTF エンジンのないビルドで、代替の処理で Live を動かしてはならない（MUST NOT）。`hrtf_unavailable` で失敗しなければならない（SHALL）。
+
+#### Scenario: HRTF がない
+- **WHEN** steam-audio feature なしのアプリで start_live を呼ぶ
+- **THEN** code が `hrtf_unavailable` のエラーが返り、stream は開かれない
 
 ### Requirement: 位置・仰角・距離の操作
 システムは上面図と角度の数値入力、仰角と距離のスライダーを提供しなければならない（SHALL）。矢印キーで 1°、Shift で 10°、距離は 0.1m 刻みで動かなければならない（SHALL）。検証は #9 と同じ範囲でなければならない（SHALL）。

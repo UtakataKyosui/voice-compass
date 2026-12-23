@@ -1,23 +1,65 @@
+import { DeviceFields } from "@/components/device-fields";
 import { ErrorNotice } from "@/components/error-notice";
 import { PositionControl } from "@/components/position-control";
+import { Button } from "@/components/ui/button";
 import { UnsupportedNotice } from "@/components/unsupported-notice";
+import type { EngineState } from "@/ipc/types";
+import { useDevices } from "@/state/devices";
+import { useLive } from "@/state/live";
 import { useSound } from "@/state/sound";
+
+const STATE_TEXT: Record<EngineState, string> = {
+  stopped: "停止しています",
+  starting: "開始しています",
+  running: "実行中です",
+  reconnect_required: "停止しました。デバイスを選び直して、開始してください",
+  failed: "停止しました",
+};
 
 export function LiveScreen() {
   const { position, setPosition, engineState, liveError } = useSound();
+  const { input, output } = useDevices();
+  const { muted, pending, error, engineError, start, stop, setMuted } = useLive();
+  const active = engineState === "starting" || engineState === "running";
+  const running = engineState === "running";
+  const usable = Boolean(
+    input?.input && !input.input.error && output?.output && !output.output.error,
+  );
+  const status = running && muted ? "実行中です（ミュート中）" : STATE_TEXT[engineState];
 
   return (
     <div className="flex flex-col gap-6">
-      <UnsupportedNotice>
-        Live の開始と停止、入出力デバイスの選択、レベル表示はまだ使えません。位置の操作は Live
-        の実行中だけ使えます。
-      </UnsupportedNotice>
-      <PositionControl
-        position={position}
-        disabled={engineState !== "running"}
-        onChange={setPosition}
-      />
-      {liveError && <ErrorNotice error={liveError} />}
+      <DeviceFields disabled={active} />
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button disabled={active || pending || !usable} onClick={() => void start()}>
+            開始
+          </Button>
+          <Button variant="outline" onClick={() => void stop()}>
+            停止
+          </Button>
+          {running && (
+            <Button variant="outline" onClick={() => void setMuted(!muted)}>
+              {muted ? "ミュートを解除" : "ミュート"}
+            </Button>
+          )}
+        </div>
+        <p role="status" className="text-sm">
+          {status}
+        </p>
+        {!(active || usable) && (
+          <p className="text-sm">開始するには、使える入力と出力のデバイスを選んでください。</p>
+        )}
+        {error && <ErrorNotice error={error} />}
+        {engineError && <ErrorNotice error={engineError} />}
+      </div>
+      <UnsupportedNotice>レベル表示はまだ使えません。</UnsupportedNotice>
+      <p className="text-sm text-muted-foreground">
+        Live に反映するのは位置だけです。preset の
+        EQ、reverb、音量は反映しません。位置の操作は実行中だけ使えます。
+      </p>
+      <PositionControl position={position} disabled={!running} onChange={setPosition} />
+      {running && liveError && <ErrorNotice error={liveError} />}
     </div>
   );
 }

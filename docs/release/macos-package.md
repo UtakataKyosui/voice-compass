@@ -80,8 +80,21 @@ Apple Developer Program への登録が必要です。リポジトリの Setting
 
 ### 4.4 制限
 
-- `.app` は entitlement なしの hardened runtime です。アプリがマイクを使うようになったら、`com.apple.security.device.audio-input` の entitlement と `NSMicrophoneUsageDescription` が要ります。
+- `.app` の entitlement は `com.apple.security.device.audio-input` だけです（次の 4.5）。
 - 署名に成功しても、v1.0 のほかの条件（license の未確認の解消、実機の確認など）を満たしたことにはなりません。
+
+### 4.5 マイクの権限（Live）
+
+Live はマイクを使うので、配布物に次の 2 つを付けます。ビルドに `--config src-tauri/tauri.live.conf.json` を足し、packaging に `APP_ENTITLEMENTS` を渡します。
+
+| 項目 | ファイル | 内容 |
+| --- | --- | --- |
+| `NSMicrophoneUsageDescription` | `src-tauri/Info.live.plist` | 権限を求める画面に出る説明。ないと、マイクの要求でアプリが終了する |
+| `com.apple.security.device.audio-input` | `src-tauri/Entitlements.live.plist` | hardened runtime のアプリがマイクを使うための entitlement |
+
+`package-macos.sh` は `.app` を署名し直すので、entitlement をここで付けます。片方だけがある `.app` は配布物にしません。
+`tauri dev` の実行ファイルは、起動した terminal の権限で動くと見込んでいます（未確認）。
+権限を拒否したときの macOS の挙動（エラーになるか、無音になるか）は未実測です（`docs/benchmarks/e03-live-device-checks.md`）。
 
 ## 5. 未実測
 
@@ -90,4 +103,5 @@ Apple Developer Program への登録が必要です。リポジトリの Setting
 - 資格情報を使う署名、notarization、staple、`spctl`、`codesign` の実行すべて（Linux では代役のコマンドで分岐と失敗の扱いだけを確かめています）
 - 未署名（ad-hoc 署名）の `.app` と `vc-render` が、Apple Silicon で起動できるか
 - macOS の `otool -L` と rpath、別の Mac へコピーした `.app` と CLI archive での読み込みと変換
+- マイクの権限を求める画面、entitlement を付けた署名と notarization、Live の実行
 - `.app` の起動と、File 画面からの変換（`.app` の中の `libphonon.dylib` の読み込みを含む）

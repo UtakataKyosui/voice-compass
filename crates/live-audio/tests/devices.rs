@@ -1,6 +1,6 @@
 //! デバイスの列挙と開始前の判定（Issue #61）。実機の代わりに fake backend を使う。
 
-use live_audio::device::{negotiate_input, negotiate_output, select_device};
+use live_audio::device::{negotiate_input, negotiate_output, select_device, usable_configs};
 use live_audio::fake::{FakeBackend, device, range_48k};
 use live_audio::{
     AudioBackend, ConfigRange, DeviceInfo, Direction, InputChannel, LiveError, SampleKind,
@@ -139,6 +139,40 @@ fn range_containing_48khz_is_accepted_and_boundaries_count() {
             "{min}-{max}Hz の判定"
         );
     }
+}
+
+#[test]
+fn usable_configs_match_what_negotiation_accepts() {
+    let int32 = ConfigRange {
+        sample_kind: SampleKind::Other("i32".to_owned()),
+        ..range_48k(4, SampleType::F32)
+    };
+    let device = device(
+        "interface",
+        Direction::Input,
+        vec![
+            range(8, 44_100, SampleType::F32),
+            int32,
+            range_48k(2, SampleType::F32),
+        ],
+    );
+    assert_eq!(
+        usable_configs(&device, Direction::Input),
+        [&range_48k(2, SampleType::F32)],
+        "48kHz で扱える型の設定だけを残す"
+    );
+    assert!(
+        usable_configs(&device, Direction::Output).is_empty(),
+        "ない向きは空"
+    );
+    assert_eq!(
+        negotiate_input(&device, InputChannel::new(3).unwrap()).unwrap_err(),
+        LiveError::InvalidChannel {
+            requested: 3,
+            available: 2
+        },
+        "一覧に出さない ch は開始できない"
+    );
 }
 
 #[test]

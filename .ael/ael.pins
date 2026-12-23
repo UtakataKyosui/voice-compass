@@ -3,7 +3,7 @@
     "requirement.ipc_contract_is_checked_on_both_sides": {
       "verifier_files": {
         "src/ipc/contract.test.ts": {
-          "content_hash": "ee9de6c9de2aaec828f3f1bd9d45e814f186dfb4590da13393ee5bb615b5535d"
+          "content_hash": "ce82667d93b480c5ed013d3e8790f62eb455d2a5b2c5c77240b93c9c4557a004"
         }
       },
       "verifier_symbols": {
@@ -22,7 +22,7 @@
     "requirement.web_ui_elevation_distance": {
       "verifier_files": {
         "src/components/range-field.test.tsx": {
-          "content_hash": "2a1b4403d24111ee868fa61130d4eaefa2f832087755dd4a28ed5766beae62d3"
+          "content_hash": "003e42b4ef213820984d92724abf70973753de438078bccd1ccd3ab19c8b5098"
         }
       }
     },
@@ -36,7 +36,14 @@
     "requirement.web_ui_keyboard_navigation": {
       "verifier_files": {
         "src/App.test.tsx": {
-          "content_hash": "aea3ec1e13a36a2d52c5c264f40deb770efe382bc8a396e05269dfbfa383a233"
+          "content_hash": "93abf65ada79a0bc5d38bbb58c1a8a8910256a72598a983e707d6be201a82619"
+        }
+      }
+    },
+    "requirement.web_ui_live_control": {
+      "verifier_files": {
+        "src/screens/live.test.tsx": {
+          "content_hash": "9a8ebf2d01689af0aacb1bf4b9ad41c3c9fa4cd21b06283829928395d7dbc6b4"
         }
       }
     },
@@ -86,10 +93,10 @@
     "invariant.bundled_libphonon_resolves_by_rpath": {
       "verifier_files": {
         ".github/scripts/package-macos.test.mjs": {
-          "content_hash": "d3edd4afb22356e04dc286e805aeae3adb62df155f639a64ff9175f71eb75e31"
+          "content_hash": "7e0ed0da34108840e6ecb6549a39db963a799fa623a12ee8fc223f3e389a9bed"
         },
         ".github/scripts/package-workflow.test.mjs": {
-          "content_hash": "b4fe46d951ea35b49fe68917431836438277831a46c86487f5aff7d962253adf"
+          "content_hash": "9e15bebfdfe0af6f424c1e78e91b1dea8ba3564347cc1be5484a584e1a76b9c9"
         }
       }
     },
@@ -435,6 +442,16 @@
         }
       }
     },
+    "invariant.microphone_permission_matches_usage_description": {
+      "verifier_files": {
+        ".github/scripts/package-macos.test.mjs": {
+          "content_hash": "7e0ed0da34108840e6ecb6549a39db963a799fa623a12ee8fc223f3e389a9bed"
+        },
+        ".github/scripts/package-workflow.test.mjs": {
+          "content_hash": "9e15bebfdfe0af6f424c1e78e91b1dea8ba3564347cc1be5484a584e1a76b9c9"
+        }
+      }
+    },
     "invariant.monitor_and_record_are_independent": {
       "verifier_symbols": {
         "crates::live-capture::tests::capture::a_muted_monitor_records_the_same_sound_as_an_unmuted_one": {
@@ -468,6 +485,45 @@
         }
       }
     },
+    "invariant.one_muted_live_session_exclusive_with_render": {
+      "verifier_symbols": {
+        "src-tauri::tests::live::a_disconnect_stops_releases_the_gate_and_needs_an_explicit_start": {
+          "file": "src-tauri/tests/live.rs",
+          "signature_hash": "2749b6a3791d0d918241b8d7dc120dc59692a549c723403b80c00317173f2cd9",
+          "body_hash": "66a66438775c8f7697bee21676da7ce577abb92fb9b4b50f04545fb1a87544fe"
+        },
+        "src-tauri::tests::live::a_second_start_fails_and_keeps_the_one_stream": {
+          "file": "src-tauri/tests/live.rs",
+          "signature_hash": "6c7ea3f3359034e52e4116f7e84ad807413298046c5e19ee330ca8a6bda4020e",
+          "body_hash": "b16ad499297365192a78a3ab97181407324c324cc847e8a6658448a8c4d0e649"
+        },
+        "src-tauri::tests::live::an_app_without_hrtf_does_not_start_live": {
+          "file": "src-tauri/tests/live.rs",
+          "signature_hash": "ce05442384b4dff672df4b6dbd3ae6bbad50f9e0c8b87141d2d8858726aa9042",
+          "body_hash": "0cbbb1a3f225d1e9228e17f242665ada062ad2e484f732c7539f1df180254f90"
+        },
+        "src-tauri::tests::live::live_does_not_start_while_a_render_job_holds_the_gate": {
+          "file": "src-tauri/tests/live.rs",
+          "signature_hash": "bbd6727ebf680528ff90c172b91058988dcc6cd20b00c38d6558f567eb0186b6",
+          "body_hash": "9a9ca6cbf45f529ff80f88bc17901d2f3ed9e30e0269afd6335b7f7dc1733f1d"
+        },
+        "src-tauri::tests::live::shutdown_stops_the_streams": {
+          "file": "src-tauri/tests/live.rs",
+          "signature_hash": "fa0a057ea6b75110eaf2901ce66fa7ac078a28714c47fe6ecb887ecbd43648b7",
+          "body_hash": "85c9638ff31dc2015578dbe3e9ebe29e13300b82f6bcec7141e23ea8891fc2b3"
+        },
+        "src-tauri::tests::live::start_reaches_running_muted_and_stop_returns_to_stopped": {
+          "file": "src-tauri/tests/live.rs",
+          "signature_hash": "744eae22cea8098ce82e5e177c0c1bf747419cfb4bc290841612523de28cdbb5",
+          "body_hash": "cf76872461d0afd2bb03eab6e3ddf0f2d799684c40721c42c3d42a98890bb40b"
+        },
+        "src-tauri::tests::render::no_job_starts_while_live_is_running": {
+          "file": "src-tauri/tests/render.rs",
+          "signature_hash": "3eb4fc2e3f8ce270b65c745ccf839a1ae729e2d6e4b554c04971f823706e19a9",
+          "body_hash": "abea606b61f2ad0515b89905a2102d0b7e3d88bd2832972fd985a5308dbfa2e0"
+        }
+      }
+    },
     "invariant.one_render_job_and_no_partial_output": {
       "verifier_symbols": {
         "src-tauri::tests::render::an_app_with_hrtf_renders_with_the_deny_policy": {
@@ -488,7 +544,7 @@
         "src-tauri::tests::render::no_job_starts_while_live_is_running": {
           "file": "src-tauri/tests/render.rs",
           "signature_hash": "3eb4fc2e3f8ce270b65c745ccf839a1ae729e2d6e4b554c04971f823706e19a9",
-          "body_hash": "1df9e15a054a2302d79c79e56e6d859fd03db79a1cde827d759ab06c58934ccc"
+          "body_hash": "abea606b61f2ad0515b89905a2102d0b7e3d88bd2832972fd985a5308dbfa2e0"
         },
         "src-tauri::tests::render::shutdown_cancels_the_running_job_and_waits_for_it": {
           "file": "src-tauri/tests/render.rs",
@@ -629,17 +685,17 @@
     "invariant.signing_secrets_stay_private": {
       "verifier_files": {
         ".github/scripts/package-macos.test.mjs": {
-          "content_hash": "d3edd4afb22356e04dc286e805aeae3adb62df155f639a64ff9175f71eb75e31"
+          "content_hash": "7e0ed0da34108840e6ecb6549a39db963a799fa623a12ee8fc223f3e389a9bed"
         },
         ".github/scripts/package-workflow.test.mjs": {
-          "content_hash": "b4fe46d951ea35b49fe68917431836438277831a46c86487f5aff7d962253adf"
+          "content_hash": "9e15bebfdfe0af6f424c1e78e91b1dea8ba3564347cc1be5484a584e1a76b9c9"
         }
       }
     },
     "invariant.unsigned_package_is_labelled": {
       "verifier_files": {
         ".github/scripts/package-macos.test.mjs": {
-          "content_hash": "d3edd4afb22356e04dc286e805aeae3adb62df155f639a64ff9175f71eb75e31"
+          "content_hash": "7e0ed0da34108840e6ecb6549a39db963a799fa623a12ee8fc223f3e389a9bed"
         }
       }
     },
@@ -648,6 +704,14 @@
         "src-tauri::src::lib::run": {
           "file": "src-tauri/src/lib.rs",
           "signature_hash": "9c5461eb9974b2628347a510547c22f8342f0b2d64f84994c2960a7405537819"
+        },
+        "src-tauri::src::live::LiveController": {
+          "file": "src-tauri/src/live.rs",
+          "signature_hash": "cdc9c087602cc61b06d4dd46bda9684ce3f6f4ec6e451f7892b3006539e940c3"
+        },
+        "src-tauri::src::render::LiveGate": {
+          "file": "src-tauri/src/render.rs",
+          "signature_hash": "7e3b44807c5cf9a5a41069011a880a0328b8f193f0f8038ddc884198de72e6d8"
         }
       }
     },
@@ -669,9 +733,21 @@
           "file": "src/App.tsx",
           "signature_hash": "89a0d7ea3cb0e2476a5cd70ddd748c32c3578d2c6c49060ccfb3015783fdf189"
         },
+        "src::components::device-fields::DeviceFields": {
+          "file": "src/components/device-fields.tsx",
+          "signature_hash": "d38a7b79d71a44b7dbb5c8e811a2bd4727933fa11205ba31378ba2f2e3ed021b"
+        },
         "src::screens::SCREENS": {
           "file": "src/screens.ts",
           "signature_hash": "3b794b85b2de9c92f3474839abb8e681c535046af135be41b26ab675d55d2bae"
+        },
+        "src::screens::live::LiveScreen": {
+          "file": "src/screens/live.tsx",
+          "signature_hash": "793d3eeb85c8520046d1db504ee4f77eae3c57c0bf8c9e0c81840cb62151348a"
+        },
+        "src::state::live::LiveProvider": {
+          "file": "src/state/live.tsx",
+          "signature_hash": "b16386e947f9c11b563b481bda81b680844dbebc893ad63b5f1a3a754af07d2e"
         }
       }
     },
@@ -691,7 +767,7 @@
         },
         "src-tauri::src::commands::list_devices": {
           "file": "src-tauri/src/commands.rs",
-          "signature_hash": "0204e2de1c8c2858d3c94dc55caae07aa4825fd53e104035171b0478cd4c50e5"
+          "signature_hash": "60b85025620d75718d06d590b1ea1bb726a88eab7ce4d82f1a61a2d4c3c291c7"
         },
         "src-tauri::src::commands::list_presets": {
           "file": "src-tauri/src/commands.rs",
@@ -705,13 +781,17 @@
           "file": "src-tauri/src/commands.rs",
           "signature_hash": "a3bef576a5fef571ed8f587b8b1000415c38ff288c6c9484705402b98d7195c4"
         },
+        "src-tauri::src::commands::set_live_muted": {
+          "file": "src-tauri/src/commands.rs",
+          "signature_hash": "397b71b3a97f8ec31a2b7afe9c2a5b766023767a067ae3a3618ed8dac24f6fae"
+        },
         "src-tauri::src::commands::set_parameters": {
           "file": "src-tauri/src/commands.rs",
-          "signature_hash": "dd14fcf6d1ed7d6c513b9376a064120979be322a7360faba4203143d23f6e6d9"
+          "signature_hash": "d9102ae51b3df27090f241b2e1d777788cb9b6a53db28bbb34b1d635bfbeb336"
         },
         "src-tauri::src::commands::start_live": {
           "file": "src-tauri/src/commands.rs",
-          "signature_hash": "9c07a647a7be224e17f629314d0d4c3dcb6b5fe274b1b309aa1e53d47181fc09"
+          "signature_hash": "fa01dbc8edfb0b2631c2643defc8a4b3031d35989864ae6d4027f1aa9fb4b021"
         },
         "src-tauri::src::commands::start_render": {
           "file": "src-tauri/src/commands.rs",
@@ -719,7 +799,7 @@
         },
         "src-tauri::src::commands::stop_live": {
           "file": "src-tauri/src/commands.rs",
-          "signature_hash": "1132127dc7e3e8c16933d6e7cf0c26ff4542b2dc584882f041941aad7ead2884"
+          "signature_hash": "f6498e8b4608ae3ab3c24cfba397cf3bcb398188f4b22c341cdebe640d4fb122"
         }
       }
     },

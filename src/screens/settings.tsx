@@ -1,25 +1,12 @@
 import { useId } from "react";
+import { DeviceFields } from "@/components/device-fields";
 import { UnsupportedNotice } from "@/components/unsupported-notice";
-import { Label } from "@/components/ui/label";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-
-/** デバイスの一覧を取得できるまで、選べない状態で項目だけを示す。 */
-function DeviceSelect({ label, describedBy }: { label: string; describedBy: string }) {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      <NativeSelect id={id} aria-describedby={describedBy} disabled>
-        <NativeSelectOption>未対応</NativeSelectOption>
-      </NativeSelect>
-    </div>
-  );
-}
+import { useSound } from "@/state/sound";
 
 export function SettingsScreen() {
   const devicesHeadingId = useId();
-  const devicesNoteId = useId();
   const diagnosticsHeadingId = useId();
+  const { engineState } = useSound();
 
   return (
     <div className="flex flex-col gap-8">
@@ -27,13 +14,10 @@ export function SettingsScreen() {
         <h2 id={devicesHeadingId} className="text-base font-medium">
           オーディオデバイス
         </h2>
-        <div id={devicesNoteId}>
-          <UnsupportedNotice>
-            デバイスの一覧をまだ取得できないため、既定のデバイスは選べません。
-          </UnsupportedNotice>
-        </div>
-        <DeviceSelect label="既定の入力デバイス" describedBy={devicesNoteId} />
-        <DeviceSelect label="既定の出力デバイス" describedBy={devicesNoteId} />
+        <DeviceFields
+          prefix="既定の"
+          disabled={engineState === "starting" || engineState === "running"}
+        />
       </section>
 
       <section aria-labelledby={diagnosticsHeadingId} className="flex flex-col gap-4">

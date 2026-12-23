@@ -4,6 +4,10 @@
 //! ことで、Rust の DTO と TypeScript の型がずれないようにする。
 
 use offline_render::engine::TestEnginePolicy;
+use std::sync::Arc;
+
+use live_audio::fake::{FakeBackend, device, range_48k};
+use live_audio::{DeviceInfo, Direction, SampleType, ThreadRunner};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -13,15 +17,33 @@ use tauri::webview::InvokeRequest;
 use tauri::{WebviewWindow, WebviewWindowBuilder};
 use tempfile::TempDir;
 use voice_compass_lib::commands::Presets;
+use voice_compass_lib::devices::DeviceSource;
 use voice_compass_lib::dto::{
     CancelRenderRequest, DeletePresetRequest, DeviceList, EngineErrorEvent, EngineStateEvent,
     ExportTrajectoryRequest, LevelsEvent, PresetList, RenderProgressEvent, Request,
-    RevealOutputRequest, SavePresetRequest, SetParametersRequest, StartLiveRequest,
-    StartRenderRequest, StartRenderResponse, StopLiveRequest, decode,
+    RevealOutputRequest, SavePresetRequest, SetLiveMutedRequest, SetParametersRequest,
+    StartLiveRequest, StartRenderRequest, StartRenderResponse, StopLiveRequest, decode,
 };
 use voice_compass_lib::error::{ErrorCode, IpcError};
+use voice_compass_lib::live::{LiveController, LiveEvents, LiveHandle, NoHrtf};
 use voice_compass_lib::presets::PresetStore;
 use voice_compass_lib::render::RenderJobs;
+
+/// 48kHz の 2ch の出力だけを持つ fake のデバイス。
+fn fake_headphones() -> DeviceInfo {
+    device(
+        "out-1",
+        Direction::Output,
+        vec![range_48k(2, SampleType::F32)],
+    )
+}
+
+struct Silent;
+
+impl LiveEvents for Silent {
+    fn engine_state(&self, _event: EngineStateEvent) {}
+    fn engine_error(&self, _event: EngineErrorEvent) {}
+}
 
 fn fixture(text: &str) -> Value {
     serde_json::from_str(text).expect("fixture は JSON")
@@ -57,6 +79,7 @@ fn validate(command: &str, request: Value) -> Result<(), IpcError> {
     match command {
         "start_live" => check::<StartLiveRequest>(request),
         "stop_live" => check::<StopLiveRequest>(request),
+        "set_live_muted" => check::<SetLiveMutedRequest>(request),
         "set_parameters" => check::<SetParametersRequest>(request),
         "start_render" => check::<StartRenderRequest>(request),
         "cancel_render" => check::<CancelRenderRequest>(request),
@@ -136,7 +159,17 @@ fn app() -> App {
     app.manage(Presets::new(PresetStore::new(
         directory.path().to_path_buf(),
     )));
-    app.manage(RenderJobs::new(TestEnginePolicy::Deny));
+    let jobs = RenderJobs::new(TestEnginePolicy::Deny);
+    let gate = jobs.live_gate();
+    app.manage(jobs);
+    // 実機の音声デバイスは使わない。
+    app.manage(DeviceSource::new(|| Ok(vec![fake_headphones()])));
+    app.manage(
+        LiveHandle::spawn(move || {
+            LiveController::<FakeBackend, ThreadRunner, NoHrtf>::new(None, gate, Arc::new(Silent))
+        })
+        .expect("thread を作れる"),
+    );
     let window = WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default())
         .build()
         .expect("window を作れる");
@@ -165,30 +198,51 @@ fn invoke(app: &App, command: &str, body: Value) -> Result<Value, Value> {
     .map(|body| body.deserialize().expect("JSON の応答"))
 }
 
-/// まだ処理がない command。
-const PENDING: [&str; 4] = ["list_devices", "start_live", "stop_live", "set_parameters"];
-
 #[test]
-fn every_command_is_registered_and_pending_ones_never_report_false_success() {
+fn every_command_rejects_its_bad_requests_with_the_fixture_code() {
     let app = app();
     for case in cases() {
-        // 処理がある command の正常系は、別のテストで確かめる。
-        if case.error.is_null() && !PENDING.contains(&case.command.as_str()) {
+        // 正常系は、別のテストで確かめる。
+        if case.error.is_null() {
             continue;
         }
         let body = json!({ "request": case.request });
         let error = invoke(&app, &case.command, body).expect_err("失敗を返す");
-        let expected = match case.error {
-            Value::Null => json!("not_implemented"),
-            code => code,
-        };
-        assert_eq!(error["code"], expected, "{} {}", case.command, case.name);
+        assert_eq!(error["code"], case.error, "{} {}", case.command, case.name);
         assert!(error["message"].is_string(), "message: {error}");
         assert!(error["retryable"].is_boolean(), "retryable: {error}");
         assert!(error.get("details").is_some(), "details: {error}");
     }
-    let error = invoke(&app, "list_devices", json!({})).expect_err("未実装");
-    assert_eq!(error["code"], "not_implemented", "list_devices");
+}
+
+/// HRTF のないアプリの Live は、成功に見せずに失敗する。
+#[test]
+fn live_commands_never_report_success_without_a_live_engine() {
+    let app = app();
+    let request = |command: &str| {
+        let case = cases()
+            .into_iter()
+            .find(|case| case.command == command && case.name == "valid")
+            .expect("正常系の fixture");
+        json!({ "request": case.request })
+    };
+    for (command, code) in [
+        ("start_live", "hrtf_unavailable"),
+        ("set_parameters", "live_not_running"),
+        ("set_live_muted", "live_not_running"),
+    ] {
+        let error = invoke(&app, command, request(command)).expect_err("失敗を返す");
+        assert_eq!(error["code"], code, "{command}");
+    }
+    invoke(&app, "stop_live", request("stop_live")).expect("停止中の停止は何もしない");
+}
+
+#[test]
+fn list_devices_returns_the_enumerated_devices() {
+    let list = invoke(&app(), "list_devices", json!({})).expect("一覧");
+    assert_eq!(list["schema_version"], 1, "{list}");
+    assert_eq!(list["devices"][0]["id"], "out-1", "{list}");
+    assert_eq!(list["devices"][0]["output"]["error"], Value::Null, "{list}");
 }
 
 #[test]

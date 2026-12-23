@@ -15,7 +15,7 @@ ael.Component("desktop_shell") {
     statement = "Tauri 2 アプリを起動し、プラグインの登録と IPC コマンドの提供を受け持つ Rust crate（voice-compass / voice_compass_lib）。"
     implements = [ref.interface("tauri_commands")]
     satisfies = [ref.requirement("ipc_contract_is_checked_on_both_sides")]
-    preserves = [ref.invariant("preset_files_are_never_silently_overwritten"), ref.invariant("one_render_job_and_no_partial_output"), ref.invariant("only_completed_outputs_are_revealed"), ref.invariant("bundled_libphonon_resolves_by_rpath")]
+    preserves = [ref.invariant("preset_files_are_never_silently_overwritten"), ref.invariant("one_render_job_and_no_partial_output"), ref.invariant("only_completed_outputs_are_revealed"), ref.invariant("bundled_libphonon_resolves_by_rpath"), ref.invariant("one_muted_live_session_exclusive_with_render")]
     uses = [
         ael.Use(ref.component("live_audio")) {
             purpose = "Live の開始・停止と状態の event を UI に中継する（e05-desktop-ui、Issue #12）。"
@@ -43,7 +43,7 @@ ael.Component("web_ui") {
     title = "Web UI"
     statement = "Vite+ でビルドし Tauri の WebView で動く React の画面。Rust 側の機能には Tauri コマンド経由でだけ触れる。"
     consumes = [ref.interface("tauri_commands")]
-    satisfies = [ref.requirement("web_ui_keyboard_navigation"), ref.requirement("web_ui_position_control"), ref.requirement("web_ui_elevation_distance"), ref.requirement("web_ui_preset_manager"), ref.requirement("web_ui_file_render"), ref.requirement("web_ui_movement_templates")]
+    satisfies = [ref.requirement("web_ui_keyboard_navigation"), ref.requirement("web_ui_position_control"), ref.requirement("web_ui_elevation_distance"), ref.requirement("web_ui_preset_manager"), ref.requirement("web_ui_file_render"), ref.requirement("web_ui_movement_templates"), ref.requirement("web_ui_live_control")]
     forbids = [ael.Forbid(ref.component("desktop_shell")) {
         reason = "UI から Rust 実装や DSP/SDK を直接参照しない（Epic #7 のレビュー観点）。境界は tauri_commands の IPC だけにする。"
     }]
@@ -58,6 +58,7 @@ ael.Component("repo_automation") {
         ref.invariant("unsigned_package_is_labelled")
         ref.invariant("bundled_libphonon_resolves_by_rpath")
         ref.invariant("signing_secrets_stay_private")
+        ref.invariant("microphone_permission_matches_usage_description")
     ]
 }
 
@@ -147,7 +148,11 @@ ael.Decision("plugin_pr_auto_merge") {
 
 impl.Bind(ref.component("desktop_shell")) {
     owns = [impl.glob("src-tauri/src/**"), impl.glob("src-tauri/build.rs")]
-    code = [impl.symbol("run")]
+    code = [
+        impl.symbol("run")
+        impl.symbol("LiveController", file = "src-tauri/src/live.rs")
+        impl.symbol("LiveGate", file = "src-tauri/src/render.rs")
+    ]
 }
 
 impl.Bind(ref.interface("tauri_commands")) {
@@ -158,6 +163,7 @@ impl.Bind(ref.interface("tauri_commands")) {
         impl.symbol("start_live", file = "src-tauri/src/commands.rs")
         impl.symbol("stop_live", file = "src-tauri/src/commands.rs")
         impl.symbol("set_parameters", file = "src-tauri/src/commands.rs")
+        impl.symbol("set_live_muted", file = "src-tauri/src/commands.rs")
         impl.symbol("start_render", file = "src-tauri/src/commands.rs")
         impl.symbol("cancel_render", file = "src-tauri/src/commands.rs")
         impl.symbol("list_presets", file = "src-tauri/src/commands.rs")
@@ -226,9 +232,58 @@ impl.Bind(ref.invariant("only_completed_outputs_are_revealed")) {
     ]
 }
 
+ael.Invariant("one_muted_live_session_exclusive_with_render") {
+    category = "safety"
+    title = "Live は 1 つで、ミュートで始まる"
+    statement = "Live の stream は重ねず、出力はミュートで始まり、変換と同時に動かさない。HRTF のないアプリは開始に失敗する。"
+    description = "session は制御 thread が持つ。排他は変換の開始と同じロックで取る。異常の後は自動で再開せず、アプリの終了では stream を閉じる。"
+    scope = [ref.component("desktop_shell")]
+}
+
+impl.Bind(ref.invariant("one_muted_live_session_exclusive_with_render")) {
+    verified_by = [
+        impl.symbol("start_reaches_running_muted_and_stop_returns_to_stopped", "src-tauri/tests/live.rs")
+        impl.symbol("a_second_start_fails_and_keeps_the_one_stream", "src-tauri/tests/live.rs")
+        impl.symbol("live_does_not_start_while_a_render_job_holds_the_gate", "src-tauri/tests/live.rs")
+        impl.symbol("a_disconnect_stops_releases_the_gate_and_needs_an_explicit_start", "src-tauri/tests/live.rs")
+        impl.symbol("shutdown_stops_the_streams", "src-tauri/tests/live.rs")
+        impl.symbol("an_app_without_hrtf_does_not_start_live", "src-tauri/tests/live.rs")
+        impl.symbol("no_job_starts_while_live_is_running", "src-tauri/tests/render.rs")
+    ]
+}
+
+ael.Invariant("microphone_permission_matches_usage_description") {
+    category = "security"
+    title = "マイク権限と用途の説明を揃える"
+    statement = "Live を含む配布物だけがマイクの entitlement と用途の説明を両方持ち、片方だけなら配布物を作らない。"
+    scope = [ref.component("repo_automation")]
+}
+
+impl.Bind(ref.invariant("microphone_permission_matches_usage_description")) {
+    verified_by = [
+        impl.file(".github/scripts/package-macos.test.mjs")
+        impl.file(".github/scripts/package-workflow.test.mjs")
+    ]
+}
+
+ael.Requirement("web_ui_live_control") {
+    title = "Live の開始と停止の操作"
+    statement = "web_ui は対応外のデバイスの理由を示し、Live の開始、停止、ミュート解除を操作でき、切断の後は自動で開始しない。"
+}
+
+impl.Bind(ref.requirement("web_ui_live_control")) {
+    verified_by = [impl.file("src/screens/live.test.tsx")]
+}
+
 impl.Bind(ref.component("web_ui")) {
     owns = [impl.glob("src/**")]
-    code = [impl.symbol("App"), impl.symbol("SCREENS", file = "src/screens.ts")]
+    code = [
+        impl.symbol("App")
+        impl.symbol("SCREENS", file = "src/screens.ts")
+        impl.symbol("LiveScreen", file = "src/screens/live.tsx")
+        impl.symbol("LiveProvider", file = "src/state/live.tsx")
+        impl.symbol("DeviceFields", file = "src/components/device-fields.tsx")
+    ]
 }
 
 ael.Requirement("web_ui_keyboard_navigation") {

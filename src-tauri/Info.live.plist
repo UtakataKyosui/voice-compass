@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Live を含むアプリの Info.plist に足す（tauri.live.conf.json）。Live のない配布物には付けない。 -->
+<plist version="1.0">
+<dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>マイクの音を立体音響にして、ヘッドホンへ出力するために使います。</string>
+</dict>
+</plist>
