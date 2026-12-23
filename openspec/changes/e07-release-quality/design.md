@@ -38,6 +38,11 @@
 - macOS の CLI は `steam-audio` を有効にして作り、`voice-compass-cli/build.rs` が rpath `@executable_path` を入れる。アプリ本体は現状 `spatial-dsp` に依存せず libphonon に link しないので、dylib を `Contents/Frameworks` に入れて rpath だけを用意する。アプリが HRTF を使うようになるまで、アプリでの変換は確かめられない。
 - Developer ID がない間も、dylib、`vc-render`、`.app` は ad-hoc 署名する。台帳の hash は署名前の値なので、照合は署名の前に行う。
 
+- 署名は Tauri の環境変数ではなく `macos-signing.sh` で行う。Tauri に任せる案は、CLI archive と同梱した dylib を含めた順序を扱えず、certificate の password をコマンドの引数に渡すので採らない。
+- notarization は App Store Connect の API key だけに対応する。Apple ID と app 用 password の案は、password が `notarytool` の引数になるので採らない。
+- 資格情報が一部だけのときは失敗にする。未署名で続行する案は、設定の誤りに気づけないので採らない。
+- `.app` は notarization と staple をしてから zip と `.dmg` に入れ、`.dmg` も署名、notarization、staple する。CLI は staple できないので notarization だけにする。
+
 ### D5. 公開と version
 GitHub Releases へ手動承認付きで公開する。アプリと CLI の version を揃え、雛形の 0.1.0 を機能完成の証拠にしない（#14）。
 

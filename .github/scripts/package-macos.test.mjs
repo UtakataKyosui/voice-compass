@@ -2,6 +2,7 @@
 // 引数の検査、未署名の名前、otool の出力の解釈、署名の順、archive の中身を Linux でも確かめる。
 // 実際の .app と .dmg は作らない。notice の検査は実物の license-notices.mjs を使うので、
 // libphonon の代役は台帳の hash に合わない。hash の照合を通す検査は node の代役で切り替える。
+import { Buffer } from "node:buffer";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -23,6 +24,23 @@ const script = fileURLToPath(new URL("./package-macos.sh", import.meta.url));
 const version = JSON.parse(
   readFileSync(new URL("../../src-tauri/tauri.conf.json", import.meta.url), "utf8"),
 ).version;
+
+const SECRETS = [
+  "MACOS_CERTIFICATE_P12_BASE64",
+  "MACOS_CERTIFICATE_PASSWORD",
+  "APPLE_API_KEY_P8_BASE64",
+  "APPLE_API_KEY_ID",
+  "APPLE_API_ISSUER_ID",
+];
+const base64 = (text) => Buffer.from(text).toString("base64");
+const credentials = {
+  MACOS_CERTIFICATE_P12_BASE64: base64("CERTIFICATE-BYTES"),
+  MACOS_CERTIFICATE_PASSWORD: 'p@ss "word"\\',
+  APPLE_API_KEY_P8_BASE64: base64("PRIVATE-KEY-BYTES"),
+  APPLE_API_KEY_ID: "KEYID12345",
+  APPLE_API_ISSUER_ID: "issuer-uuid",
+};
+const IDENTITY = "A".repeat(40);
 
 let dir;
 
@@ -54,7 +72,8 @@ function run({ app, cli, phonon, deps, out, env } = {}) {
     {
       encoding: "utf8",
       env: {
-        ...process.env,
+        // 手元や CI の環境に資格情報があっても、テストの結果を変えない。
+        ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !SECRETS.includes(key))),
         ...env,
         PATH: `${path.join(dir, "bin")}:${process.env.PATH}`,
         SIGN_LOG: path.join(dir, "sign.log"),
@@ -89,6 +108,28 @@ else
 fi`,
   );
   stub("codesign", 'echo "$*" >>"$SIGN_LOG"');
+  // 署名の代役。呼び出しと、受け取った環境変数を記録する。security -i の標準入力は別に残す。
+  stub(
+    "security",
+    `echo "security $*" >>"$SIGN_LOG"
+env >>"$SIGN_LOG.env"
+case $1 in
+  -i) cat >"$SIGN_LOG.stdin" ;;
+  list-keychains) echo '    "/Users/runner/Library/Keychains/login.keychain-db"' ;;
+  find-identity)
+    [[ -n \${NO_IDENTITY-} ]] || echo '  1) ${IDENTITY} "Developer ID Application: Test (TEAM)"'
+    echo "     valid identities found" ;;
+esac`,
+  );
+  stub(
+    "xcrun",
+    `echo "xcrun $*" >>"$SIGN_LOG"
+env >>"$SIGN_LOG.env"
+if [[ $2 == submit ]]; then
+  echo "{\\"id\\":\\"sub-1\\",\\"status\\":\\"\${NOTARY_STATUS:-Accepted}\\"}"
+fi`,
+  );
+  stub("spctl", 'echo "spctl $*" >>"$SIGN_LOG"; exit "${SPCTL_STATUS:-0}"');
   // license-notices.mjs check-bundle は呼び出しだけを記録する。中身の検査は license-notices.test.mjs。
   stub("node", `if [[ $1 == -p ]]; then exec ${process.execPath} "$@"; fi
 echo "$*" >>"$NOTICE_LOG"; exit "\${NOTICE_STATUS:-0}"`);
@@ -189,6 +230,107 @@ describe.skipIf(process.platform === "win32")("package-macos.sh", () => {
   it("dmg の作成に失敗すると全体が失敗し、SHA256SUMS を作らない", () => {
     stub("hdiutil", "exit 1");
     const result = run();
+    expect(result.status).not.toBe(0);
+    expect(readdirSync(path.join(dir, "out"))).not.toContain("SHA256SUMS");
+  });
+});
+
+describe.skipIf(process.platform === "win32")("package-macos.sh の署名と notarization", () => {
+  const log = () => readFileSync(path.join(dir, "sign.log"), "utf8").trim().split("\n");
+
+  it("資格情報がなければ、keychain と Apple のコマンドを呼ばずに unsigned にする", () => {
+    const output = path.join(dir, "github-output");
+    const result = run({ env: { GITHUB_OUTPUT: output } });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("（unsigned）");
+    expect(readFileSync(output, "utf8")).toBe("state=unsigned\n");
+    expect(log().filter((line) => /^(security|xcrun|spctl) /.test(line))).toEqual([]);
+  });
+
+  it("資格情報があれば署名、notarization、staple、検証をして、unsigned を付けない", () => {
+    const output = path.join(dir, "github-output");
+    const result = run({ env: { ...credentials, GITHUB_OUTPUT: output } });
+    expect(result.stderr).toBe("");
+    expect(result.status).toBe(0);
+    expect(readFileSync(output, "utf8")).toBe("state=signed\n");
+    const files = readdirSync(path.join(dir, "out"));
+    expect(files.filter((name) => /unsigned/i.test(name))).toEqual([]);
+    expect(files).toContain(`voice-compass-${version}-macos-arm64.dmg`);
+
+    const lines = log();
+    const signed = lines.filter((line) => line.startsWith("--force "));
+    expect(signed).toHaveLength(5);
+    for (const line of signed) {
+      expect(line).toContain(`--options runtime --timestamp --keychain`);
+      expect(line).toContain(`--sign ${IDENTITY}`);
+    }
+    expect(lines.filter((line) => line.startsWith("xcrun notarytool submit"))).toHaveLength(3);
+    // CLI の単体の binary には staple できないので、.app と .dmg だけ。
+    expect(lines.filter((line) => line.startsWith("xcrun stapler staple"))).toHaveLength(2);
+    expect(lines.filter((line) => line.startsWith("spctl --assess"))).toHaveLength(2);
+    expect(lines.some((line) => line.includes("--check-notarization"))).toBe(true);
+    expect(lines.at(-1)).toContain("security delete-keychain");
+  });
+
+  it("秘密を出力、コマンドライン、子 process の環境、配布物に出さない", () => {
+    const result = run({ env: credentials });
+    expect(result.status).toBe(0);
+    const visible = [
+      result.stdout,
+      result.stderr,
+      log().join("\n"),
+      readFileSync(path.join(dir, "sign.log.env"), "utf8"),
+      ...readdirSync(path.join(dir, "out")).map((name) =>
+        readFileSync(path.join(dir, "out", name), "latin1"),
+      ),
+    ].join("\n");
+    for (const secret of [
+      credentials.MACOS_CERTIFICATE_P12_BASE64,
+      credentials.MACOS_CERTIFICATE_PASSWORD,
+      credentials.APPLE_API_KEY_P8_BASE64,
+      "CERTIFICATE-BYTES",
+      "PRIVATE-KEY-BYTES",
+    ]) {
+      expect(visible).not.toContain(secret);
+    }
+    // password は security -i の標準入力にだけ、quote と escape をして渡る。
+    expect(readFileSync(path.join(dir, "sign.log.stdin"), "utf8")).toContain(
+      '-P "p@ss \\"word\\"\\\\"',
+    );
+  });
+
+  it("一時 keychain を、今の検索リストを残したまま先頭に足す", () => {
+    expect(run({ env: credentials }).status).toBe(0);
+    expect(readFileSync(path.join(dir, "sign.log.stdin"), "utf8")).toMatch(
+      /^list-keychains -d user -s "[^"]+signing\.keychain-db" "\/Users\/runner\/Library\/Keychains\/login\.keychain-db"$/m,
+    );
+  });
+
+  it("一部の secret だけなら、未署名に落とさず失敗し、ない名前を示す", () => {
+    const result = run({ env: { APPLE_API_KEY_ID: "KEYID12345" } });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("MACOS_CERTIFICATE_P12_BASE64");
+    expect(result.stderr).not.toContain("KEYID12345");
+    expect(() => readdirSync(path.join(dir, "out"))).toThrow();
+  });
+
+  it("identity が取れなければ失敗し、keychain を消す", () => {
+    const result = run({ env: { ...credentials, NO_IDENTITY: "1" } });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("identity が 1 つではありません");
+    expect(log().at(-1)).toContain("security delete-keychain");
+  });
+
+  it("notarization が Accepted でなければ失敗し、log を取る", () => {
+    const result = run({ env: { ...credentials, NOTARY_STATUS: "Invalid" } });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("notarization が通りませんでした");
+    expect(log().some((line) => line.startsWith("xcrun notarytool log sub-1"))).toBe(true);
+    expect(readdirSync(path.join(dir, "out"))).not.toContain("SHA256SUMS");
+  });
+
+  it("spctl の評価に失敗すると全体が失敗する", () => {
+    const result = run({ env: { ...credentials, SPCTL_STATUS: "3" } });
     expect(result.status).not.toBe(0);
     expect(readdirSync(path.join(dir, "out"))).not.toContain("SHA256SUMS");
   });

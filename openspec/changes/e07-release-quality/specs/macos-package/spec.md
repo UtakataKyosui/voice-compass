@@ -37,6 +37,22 @@ v1.0 の配布物は Developer ID 署名と notarization に成功しなけれ�
 - **WHEN** secrets がない状態で Package を実行する
 - **THEN** 未署名の artifact ができ、名前か説明で未署名と分かる
 
+#### Scenario: 一部だけの資格情報
+- **WHEN** 署名に要る secret の一部だけがある状態で Package を実行する
+- **THEN** 未署名に切り替えず、ない secret の名前を示して失敗する
+
+#### Scenario: 署名か notarization の失敗
+- **WHEN** 資格情報があり、署名、notarization、staple、検証のどれかが失敗する
+- **THEN** 配布物の作成が失敗する
+
+#### Scenario: CLI archive の notarization
+- **WHEN** 資格情報がある状態で CLI archive を作る
+- **THEN** `vc-render` と `libphonon.dylib` は署名して notarization に送り、staple はしない（単体の実行ファイルには埋め込めない）
+
+#### Scenario: fork の pull request
+- **WHEN** fork から pull request を作る
+- **THEN** Package は実行されず、署名の secret は渡らない
+
 ### Requirement: 音声 capability の無効化
 SDK が使えない OS では音声 capability を無効にし、無音の偽成功を返してはならない（MUST NOT）。
 
