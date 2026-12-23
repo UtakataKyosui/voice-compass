@@ -3,17 +3,20 @@
 //! 引数は検証してから使う。まだ動かない command は、検証の後に `not_implemented` を返し、
 //! 成功に見せない。
 
+use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use audio_io::Overwrite;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter as _, Runtime, State};
 
 use crate::dto::{
-    CancelRenderRequest, DeletePresetRequest, DeviceList, PresetList, RenderProgressEvent,
-    SavePresetRequest, SetParametersRequest, StartLiveRequest, StartRenderRequest,
-    StartRenderResponse, StopLiveRequest, decode,
+    CancelRenderRequest, DeletePresetRequest, DeviceList, ExportTrajectoryRequest, PresetList,
+    RenderProgressEvent, SavePresetRequest, SetParametersRequest, StartLiveRequest,
+    StartRenderRequest, StartRenderResponse, StopLiveRequest, decode,
 };
 use crate::error::IpcError;
+use crate::export::write_trajectory;
 use crate::presets::PresetStore;
 use crate::render::{RenderEvents, RenderJobs};
 
@@ -117,6 +120,21 @@ pub fn start_render<R: Runtime>(
 pub fn cancel_render(request: Value, jobs: State<'_, RenderJobs>) -> Result<(), IpcError> {
     let request = decode::<CancelRenderRequest>(request)?;
     jobs.cancel(request.job_id)
+}
+
+/// 画面で作った軌跡を、dialog で選んだ `.json` に書き出す。
+///
+/// # Errors
+/// 引数か軌跡の不正と、[`write_trajectory`] の失敗。
+#[tauri::command]
+pub fn export_trajectory(request: Value) -> Result<(), IpcError> {
+    let request = decode::<ExportTrajectoryRequest>(request)?;
+    let overwrite = if request.overwrite {
+        Overwrite::Replace
+    } else {
+        Overwrite::Deny
+    };
+    write_trajectory(Path::new(&request.path), &request.json, overwrite)
 }
 
 /// preset の一覧。

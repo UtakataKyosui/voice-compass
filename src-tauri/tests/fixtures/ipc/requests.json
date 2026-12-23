@@ -675,5 +675,71 @@
       "id": "a/b"
     },
     "error": "invalid_preset"
+  },
+  {
+    "command": "export_trajectory",
+    "case": "valid",
+    "request": {
+      "schema_version": 1,
+      "path": "/audio/path.json",
+      "json": "{\"schema_version\":1,\"keyframes\":[{\"time_s\":0,\"azimuth_deg\":0,\"elevation_deg\":0,\"distance_m\":1}]}",
+      "overwrite": false
+    },
+    "error": null
+  },
+  {
+    "command": "export_trajectory",
+    "case": "unknown_schema",
+    "request": {
+      "schema_version": 2,
+      "path": "/audio/path.json",
+      "json": "{\"schema_version\":1,\"keyframes\":[{\"time_s\":0,\"azimuth_deg\":0,\"elevation_deg\":0,\"distance_m\":1}]}",
+      "overwrite": false
+    },
+    "error": "unsupported_schema_version"
+  },
+  {
+    "command": "export_trajectory",
+    "case": "unknown_field",
+    "request": {
+      "schema_version": 1,
+      "path": "/audio/path.json",
+      "json": "{\"schema_version\":1,\"keyframes\":[{\"time_s\":0,\"azimuth_deg\":0,\"elevation_deg\":0,\"distance_m\":1}]}",
+      "overwrite": false,
+      "extra": 1
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "export_trajectory",
+    "case": "missing_schema",
+    "request": {
+      "path": "/audio/path.json",
+      "json": "{\"schema_version\":1,\"keyframes\":[{\"time_s\":0,\"azimuth_deg\":0,\"elevation_deg\":0,\"distance_m\":1}]}",
+      "overwrite": false
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "export_trajectory",
+    "case": "not_a_json_path",
+    "request": {
+      "schema_version": 1,
+      "path": "/audio/in.wav",
+      "json": "{\"schema_version\":1,\"keyframes\":[{\"time_s\":0,\"azimuth_deg\":0,\"elevation_deg\":0,\"distance_m\":1}]}",
+      "overwrite": false
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "export_trajectory",
+    "case": "invalid_trajectory",
+    "request": {
+      "schema_version": 1,
+      "path": "/audio/path.json",
+      "json": "{}",
+      "overwrite": false
+    },
+    "error": "invalid_trajectory"
   }
 ]

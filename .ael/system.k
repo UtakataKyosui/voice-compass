@@ -32,6 +32,9 @@ ael.Component("desktop_shell") {
         ael.Use(ref.component("audio_io")) {
             purpose = "変換と書き出しの上書きの指定と、WAV のエラーの分類を使う（Issue #92）。"
         }
+        ael.Use(ref.component("trajectory")) {
+            purpose = "書き出す軌跡の検証と、軌跡のエラーの code を使う（Issue #113）。"
+        }
     ]
 }
 
@@ -40,7 +43,7 @@ ael.Component("web_ui") {
     title = "Web UI"
     statement = "Vite+ でビルドし Tauri の WebView で動く React の画面。Rust 側の機能には Tauri コマンド経由でだけ触れる。"
     consumes = [ref.interface("tauri_commands")]
-    satisfies = [ref.requirement("web_ui_keyboard_navigation"), ref.requirement("web_ui_position_control"), ref.requirement("web_ui_elevation_distance"), ref.requirement("web_ui_preset_manager"), ref.requirement("web_ui_file_render")]
+    satisfies = [ref.requirement("web_ui_keyboard_navigation"), ref.requirement("web_ui_position_control"), ref.requirement("web_ui_elevation_distance"), ref.requirement("web_ui_preset_manager"), ref.requirement("web_ui_file_render"), ref.requirement("web_ui_movement_templates")]
     forbids = [ael.Forbid(ref.component("desktop_shell")) {
         reason = "UI から Rust 実装や DSP/SDK を直接参照しない（Epic #7 のレビュー観点）。境界は tauri_commands の IPC だけにする。"
     }]
@@ -147,6 +150,7 @@ impl.Bind(ref.component("desktop_shell")) {
 impl.Bind(ref.interface("tauri_commands")) {
     code = [
         impl.symbol("list_devices", file = "src-tauri/src/commands.rs")
+        impl.symbol("export_trajectory", file = "src-tauri/src/commands.rs")
         impl.symbol("start_live", file = "src-tauri/src/commands.rs")
         impl.symbol("stop_live", file = "src-tauri/src/commands.rs")
         impl.symbol("set_parameters", file = "src-tauri/src/commands.rs")
@@ -259,6 +263,20 @@ ael.Requirement("web_ui_file_render") {
 impl.Bind(ref.requirement("web_ui_file_render")) {
     verified_by = [
         impl.file("src/screens/file.test.tsx")
+    ]
+}
+
+ael.Requirement("web_ui_movement_templates") {
+    title = "移動テンプレート"
+    statement = "web_ui は 4 種の移動テンプレートから軌跡 schema v1 の JSON を作り、変換ジョブに渡し、書き出せる。"
+}
+
+impl.Bind(ref.requirement("web_ui_movement_templates")) {
+    verified_by = [
+        impl.file("src/templates.test.ts")
+        impl.file("src/screens/file.test.tsx")
+        impl.symbol("the_orbit_turns_right_all_the_way_round", "src-tauri/tests/templates.rs")
+        impl.symbol("export_trajectory_writes_the_json_and_never_overwrites_silently", "src-tauri/tests/ipc_contract.rs")
     ]
 }
 

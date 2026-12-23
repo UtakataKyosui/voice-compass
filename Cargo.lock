@@ -4192,6 +4192,7 @@ dependencies = [
  "tauri-plugin-notification",
  "tauri-plugin-process",
  "tempfile",
+ "trajectory",
 ]
 
 [[package]]

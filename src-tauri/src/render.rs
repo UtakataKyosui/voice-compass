@@ -24,6 +24,7 @@ use serde_json::json;
 
 use crate::dto::{
     PlacementDto, RenderProgressEvent, RenderState, SCHEMA_VERSION, StartRenderRequest, ToneDto,
+    invalid_trajectory,
 };
 use crate::error::{ErrorCode, IpcError};
 use crate::throttle::{RENDER_PROGRESS_INTERVAL, Throttle};
@@ -111,13 +112,9 @@ fn job_error(error: &JobError) -> IpcError {
         | JobError::Render(RenderError::PositionLog(_)) => ErrorCode::IoFailed,
         JobError::Render(RenderError::Cancelled) => ErrorCode::Internal,
     };
-    let ipc = invalid(code, error.to_string());
     match error {
-        JobError::Trajectory(trajectory) => ipc.with_details(json!({
-            "field": trajectory.field,
-            "reason": trajectory.reason.code(),
-        })),
-        _ => ipc,
+        JobError::Trajectory(trajectory) => invalid_trajectory(trajectory),
+        _ => invalid(code, error.to_string()),
     }
 }
 

@@ -15,8 +15,9 @@ use tempfile::TempDir;
 use voice_compass_lib::commands::Presets;
 use voice_compass_lib::dto::{
     CancelRenderRequest, DeletePresetRequest, DeviceList, EngineErrorEvent, EngineStateEvent,
-    LevelsEvent, PresetList, RenderProgressEvent, Request, SavePresetRequest, SetParametersRequest,
-    StartLiveRequest, StartRenderRequest, StartRenderResponse, StopLiveRequest, decode,
+    ExportTrajectoryRequest, LevelsEvent, PresetList, RenderProgressEvent, Request,
+    SavePresetRequest, SetParametersRequest, StartLiveRequest, StartRenderRequest,
+    StartRenderResponse, StopLiveRequest, decode,
 };
 use voice_compass_lib::error::{ErrorCode, IpcError};
 use voice_compass_lib::presets::PresetStore;
@@ -59,6 +60,7 @@ fn validate(command: &str, request: Value) -> Result<(), IpcError> {
         "set_parameters" => check::<SetParametersRequest>(request),
         "start_render" => check::<StartRenderRequest>(request),
         "cancel_render" => check::<CancelRenderRequest>(request),
+        "export_trajectory" => check::<ExportTrajectoryRequest>(request),
         "save_preset" => check::<SavePresetRequest>(request),
         "delete_preset" => check::<DeletePresetRequest>(request),
         // どの fixture の期待値とも違うので、テストは失敗する。
@@ -259,4 +261,45 @@ fn render_commands_return_a_job_id_and_reject_unknown_jobs() {
     let cancel = json!({ "request": { "schema_version": 1, "job_id": 99 } });
     let error = invoke(&app, "cancel_render", cancel).expect_err("知らない job");
     assert_eq!(error["code"], "unknown_job", "{error}");
+}
+
+#[test]
+fn export_trajectory_writes_the_json_and_never_overwrites_silently() {
+    let app = app();
+    let path = app.directory.path().join("path.json");
+    let json = include_str!("fixtures/ipc/templates/orbit.json");
+    let export = |json: &str, overwrite: bool| {
+        let request = json!({ "request": {
+            "schema_version": 1, "path": path, "json": json, "overwrite": overwrite,
+        } });
+        invoke(&app, "export_trajectory", request)
+    };
+
+    export(json, false).expect("書き出せる");
+    assert_eq!(
+        std::fs::read_to_string(&path).expect("読める"),
+        json,
+        "内容"
+    );
+    let other = include_str!("fixtures/ipc/templates/left_to_right.json");
+    let error = export(other, false).expect_err("上書きしない");
+    assert_eq!(error["code"], "output_exists", "{error}");
+    assert_eq!(
+        std::fs::read_to_string(&path).expect("読める"),
+        json,
+        "不変"
+    );
+    let error = export("{}", true).expect_err("不正な軌跡");
+    assert_eq!(error["code"], "invalid_trajectory", "{error}");
+    assert_eq!(
+        std::fs::read_to_string(&path).expect("読める"),
+        json,
+        "不変"
+    );
+    export(other, true).expect("上書きの指定があれば置き換える");
+    let names: Vec<_> = std::fs::read_dir(app.directory.path())
+        .expect("読める")
+        .map(|entry| entry.expect("entry").file_name())
+        .collect();
+    assert_eq!(names, ["path.json"], "一時ファイルは残らない");
 }
