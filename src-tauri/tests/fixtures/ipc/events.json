@@ -1,0 +1,89 @@
+{
+  "engine_state": [
+    {
+      "schema_version": 1,
+      "state": "stopped"
+    },
+    {
+      "schema_version": 1,
+      "state": "starting"
+    },
+    {
+      "schema_version": 1,
+      "state": "running"
+    },
+    {
+      "schema_version": 1,
+      "state": "reconnect_required"
+    },
+    {
+      "schema_version": 1,
+      "state": "failed"
+    }
+  ],
+  "render_progress": [
+    {
+      "schema_version": 1,
+      "job_id": 7,
+      "state": "running",
+      "processed_frames": 1024,
+      "total_frames": 48000,
+      "error": null
+    },
+    {
+      "schema_version": 1,
+      "job_id": 7,
+      "state": "completed",
+      "processed_frames": 48000,
+      "total_frames": 48000,
+      "error": null
+    },
+    {
+      "schema_version": 1,
+      "job_id": 7,
+      "state": "cancelled",
+      "processed_frames": 2048,
+      "total_frames": 48000,
+      "error": null
+    },
+    {
+      "schema_version": 1,
+      "job_id": 7,
+      "state": "failed",
+      "processed_frames": 0,
+      "total_frames": 48000,
+      "error": {
+        "code": "hrtf_unavailable",
+        "message": "このビルドには HRTF がありません",
+        "retryable": false,
+        "details": null
+      }
+    }
+  ],
+  "levels": [
+    {
+      "schema_version": 1,
+      "input": {
+        "rms_dbfs": -18.5,
+        "peak_dbfs": -6.0,
+        "clipped": false
+      },
+      "output": {
+        "rms_dbfs": null,
+        "peak_dbfs": null,
+        "clipped": false
+      }
+    }
+  ],
+  "engine_error": [
+    {
+      "schema_version": 1,
+      "error": {
+        "code": "internal",
+        "message": "停止しました",
+        "retryable": false,
+        "details": null
+      }
+    }
+  ]
+}

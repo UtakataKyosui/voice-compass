@@ -7,10 +7,6 @@ edition.workspace = true
 rust-version.workspace = true
 publish = false
 
-# Existing unused dependencies; remove these exceptions when used or removed.
-[package.metadata.cargo-machete]
-ignored = ["serde", "serde_json"]
-
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [lib]
@@ -24,14 +20,18 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+audio-core.workspace = true
+effects.workspace = true
 tauri = { version = "2", features = [] }
-tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri-plugin-dialog = "2"
 tauri-plugin-process = "2"
-tauri-plugin-shell = "2"
 tauri-plugin-notification = "2"
+
+[dev-dependencies]
+# command の登録と引数の名前を、WebView なしの mock runtime で確かめる。
+tauri = { version = "2", features = ["test"] }
 
 [lints]
 workspace = true

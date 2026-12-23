@@ -14,6 +14,7 @@ ael.Component("desktop_shell") {
     title = "デスクトップシェル"
     statement = "Tauri 2 アプリを起動し、プラグインの登録と IPC コマンドの提供を受け持つ Rust crate（voice-compass / voice_compass_lib）。"
     implements = [ref.interface("tauri_commands")]
+    satisfies = [ref.requirement("ipc_contract_is_checked_on_both_sides")]
     uses = [
         ael.Use(ref.component("live_audio")) {
             purpose = "Live の開始・停止と状態の event を UI に中継する（e05-desktop-ui、Issue #12）。"
@@ -23,6 +24,9 @@ ael.Component("desktop_shell") {
         }
         ael.Use(ref.component("offline_render")) {
             purpose = "変換ジョブを worker で動かし、進捗と取消を UI に中継する（e05-desktop-ui の D10、Issue #12）。"
+        }
+        ael.Use(ref.component("dsp_core")) {
+            purpose = "位置と音の設定の範囲の検査を DSP の型と揃える（e05-desktop-ui、Issue #85）。"
         }
     ]
 }
@@ -137,7 +141,30 @@ impl.Bind(ref.component("desktop_shell")) {
 }
 
 impl.Bind(ref.interface("tauri_commands")) {
-    code = [impl.symbol("greet", file = "src-tauri/src/lib.rs")]
+    code = [
+        impl.symbol("list_devices", file = "src-tauri/src/commands.rs")
+        impl.symbol("start_live", file = "src-tauri/src/commands.rs")
+        impl.symbol("stop_live", file = "src-tauri/src/commands.rs")
+        impl.symbol("set_parameters", file = "src-tauri/src/commands.rs")
+        impl.symbol("start_render", file = "src-tauri/src/commands.rs")
+        impl.symbol("cancel_render", file = "src-tauri/src/commands.rs")
+        impl.symbol("list_presets", file = "src-tauri/src/commands.rs")
+        impl.symbol("save_preset", file = "src-tauri/src/commands.rs")
+        impl.symbol("delete_preset", file = "src-tauri/src/commands.rs")
+    ]
+}
+
+ael.Requirement("ipc_contract_is_checked_on_both_sides") {
+    title = "IPC の契約を両側で検査する"
+    statement = "command の引数は検証してから使い、失敗は {code, message, retryable, details} で返す。Rust と TypeScript の契約テストは同じ fixture を読む。"
+}
+
+impl.Bind(ref.requirement("ipc_contract_is_checked_on_both_sides")) {
+    verified_by = [
+        impl.symbol("every_request_fixture_is_accepted_or_rejected_with_its_code", "src-tauri/tests/ipc_contract.rs")
+        impl.symbol("event_fixtures_match_the_dto", "src-tauri/tests/ipc_contract.rs")
+        impl.file("src/ipc/contract.test.ts")
+    ]
 }
 
 impl.Bind(ref.component("web_ui")) {

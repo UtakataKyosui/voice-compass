@@ -1,7 +1,25 @@
-// Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-#[tauri::command]
-fn greet(name: &str) -> String {
-    format!("Hello, {name}! You've been greeted from Rust!")
+//! Voice Compass のデスクトップシェル。UI（`src/`）との境界は [`commands`] と [`dto`] の IPC だけ。
+
+pub mod commands;
+pub mod dto;
+pub mod error;
+pub mod throttle;
+
+use tauri::{Builder, Runtime};
+
+/// command を登録する。テストの mock runtime でも同じ登録を使う。
+pub fn register_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
+    builder.invoke_handler(tauri::generate_handler![
+        commands::list_devices,
+        commands::start_live,
+        commands::stop_live,
+        commands::set_parameters,
+        commands::start_render,
+        commands::cancel_render,
+        commands::list_presets,
+        commands::save_preset,
+        commands::delete_preset,
+    ])
 }
 
 /// Tauri アプリを起動する。
@@ -11,13 +29,10 @@ fn greet(name: &str) -> String {
 /// Tauri アプリケーションの実行に失敗したときに panic する。
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    register_commands(tauri::Builder::default())
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![greet])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
