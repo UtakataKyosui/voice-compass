@@ -716,6 +716,7 @@ impl.Bind(ref.component("dsp_core").operation("process_chain")) {
         impl.symbol("Chain::set_master_gain", "crates/effects/src/chain.rs")
         impl.symbol("EqSettings::new", "crates/effects/src/eq.rs")
         impl.symbol("Limiter::process", "crates/effects/src/limiter.rs")
+        impl.symbol("Reverb::process", "crates/effects/src/reverb.rs")
     ]
     verified_by = [
         impl.symbol("stages_run_in_the_fixed_order", "crates/effects/src/chain/tests.rs")
@@ -732,6 +733,9 @@ impl.Bind(ref.component("dsp_core").operation("process_chain")) {
         impl.symbol("gain_recovers_with_a_50_ms_time_constant", "crates/effects/src/limiter/tests.rs")
         impl.symbol("both_channels_share_one_gain", "crates/effects/src/limiter/tests.rs")
         impl.symbol("silence_and_full_scale_impulses_stay_below_the_ceiling", "crates/effects/src/limiter/tests.rs")
+        impl.symbol("tail_fades_out_over_the_last_200_ms_and_is_zero_after_2_s", "crates/effects/src/reverb.rs")
+        impl.symbol("reverb_adds_its_tail_only_when_enabled", "crates/effects/src/chain/tests.rs")
+        impl.symbol("reverb_tail_is_rendered_to_the_end", "crates/voice-compass-cli/tests/chain.rs")
         impl.symbol("maximum_eq_stays_finite_and_below_the_ceiling", "crates/effects/src/chain/tests.rs")
         impl.symbol("rejected_eq_keeps_the_previous_setting", "crates/effects/src/chain/tests.rs")
         impl.symbol("non_finite_and_unstable_coefficients_are_rejected", "crates/effects/src/eq/tests.rs")

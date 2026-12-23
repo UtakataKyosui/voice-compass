@@ -234,6 +234,7 @@ process(mono[1024]) → left[1024], right[1024]
 - tail は振幅 threshold で打ち切らない。SDK の状態、または定義済みの長さ T を使う。
 - 空入力（N = 0）は tail として出力しない。renderer が `InvalidParameter` にする。
 - HRTF のみの構成では、flush 上限を 2 秒（96,000 frames）とする。この範囲で `Complete` にならなければ `BackendFailure` として DSP エラーにする。
+- 共通 DSP chain（`crates/effects` の `Chain`、E-04）は、`latency_frames` を HRTF の L に limiter の lookahead 240 を足した値、`tail_frames` を HRTF の T に reverb が ON なら 2 秒（96,000 frames）を足した値にする。offline の flush の上限は 200,000 frames。
 
 ### 具体例
 

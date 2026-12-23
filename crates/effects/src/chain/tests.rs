@@ -9,6 +9,7 @@ use super::{Chain, ChainSettings};
 use crate::eq::EqSettings;
 use crate::gain::GainDb;
 use crate::limiter::LOOKAHEAD_FRAMES;
+use crate::reverb::{REVERB_TAIL_FRAMES, ReverbWet};
 
 /// HRTF の代わり。`latency` frames 遅らせて、左右に倍率を掛ける。
 struct Mock {
@@ -288,6 +289,7 @@ fn block_size_does_not_change_the_output() {
         input_gain: GainDb::new(-3.0).expect("範囲内"),
         master_gain: GainDb::new(-12.0).expect("範囲内"),
         eq: EqSettings::new(6.0, -6.0).expect("範囲内"),
+        reverb: ReverbWet::new(0.1).expect("範囲内"),
     };
     let run = |block| {
         let mut chain = prepared(Mock::boxed(64, 100, (0.9, 0.3)), settings, block);
@@ -295,7 +297,7 @@ fn block_size_does_not_change_the_output() {
     };
     let (offline_l, offline_r) = run(1024);
     let (live_l, live_r) = run(256);
-    let len = input.len() + 64 + LOOKAHEAD_FRAMES + 100;
+    let len = input.len() + 64 + LOOKAHEAD_FRAMES + 100 + REVERB_TAIL_FRAMES;
     for (a, b) in [(&offline_l, &live_l), (&offline_r, &live_r)] {
         assert!(
             a[..len].iter().zip(&b[..len]).all(|(&x, &y)| close(x, y)),
@@ -501,13 +503,30 @@ fn assert_flush_matches_silence(
     change(&mut reference);
     let rest = continued_with_silence(&mut reference, &[], block, out.len() + 4_096 - processed);
     let expected: Vec<f32> = head.into_iter().chain(rest).collect();
-    for (i, (&a, &b)) in out.iter().zip(&expected).enumerate() {
+    // reverb は入力が完全な 0 になってから打ち切る。基準の側は EQ がごく小さい値を出し続けて
+    // 打ち切りが遅れるので、reverb が ON なら fade（最後の 200ms）の手前までを比べる。
+    let reverb = settings.reverb != ReverbWet::OFF;
+    let compared = if reverb {
+        processed + REVERB_TAIL_FRAMES - 9_600
+    } else {
+        out.len()
+    };
+    for (i, (&a, &b)) in out.iter().zip(&expected).take(compared).enumerate() {
         assert!(close(a, b), "{block}: {i} frame 目 {a} != {b}");
     }
-    assert!(
-        expected[out.len()..].iter().all(|v| v.abs() <= 1e-6),
-        "{block}: 打ち切った後に応答が残らない"
-    );
+    if reverb {
+        // HRTF の応答は、EQ の tail と mock の遅延 64 frames で終わる。
+        let end = processed + 1_044 + 64 + LOOKAHEAD_FRAMES + REVERB_TAIL_FRAMES;
+        assert!(
+            out.iter().skip(end).all(|v| v.to_bits() == 0),
+            "{block}: reverb を打ち切る"
+        );
+    } else {
+        assert!(
+            expected[out.len()..].iter().all(|v| v.abs() <= 1e-6),
+            "{block}: 打ち切った後に応答が残らない"
+        );
+    }
 }
 
 /// 最後の frame まで音があっても、EQ の応答を捨てない（`timing` の tail に含める）。
@@ -735,4 +754,142 @@ fn a_change_during_the_crossfade_is_applied_after_it() {
             .all(|(&a, &b)| (a - b).abs() < 1e-4),
         "最後の設定になる"
     );
+}
+
+/// reverb は既定で OFF で、tail に含めない。ON なら tail に 2 秒を足し、flush はそこまで出す。
+#[test]
+fn reverb_adds_its_tail_only_when_enabled() {
+    let off = prepared(
+        Mock::boxed(0, 100, (1.0, 1.0)),
+        ChainSettings::default(),
+        256,
+    );
+    assert_eq!(off.timing().tail_frames, 100, "OFF");
+
+    let settings = ChainSettings {
+        reverb: ReverbWet::new(0.05).expect("範囲内"),
+        ..ChainSettings::default()
+    };
+    let mut on = prepared(Mock::boxed(0, 100, (1.0, 1.0)), settings, 256);
+    assert_eq!(on.timing().tail_frames, 100 + REVERB_TAIL_FRAMES, "ON");
+    let (left, _) = stream(&mut on, &impulse(256, 0.5), 256);
+    assert_eq!(
+        left.len(),
+        256 + LOOKAHEAD_FRAMES + 100 + REVERB_TAIL_FRAMES,
+        "L + P + T"
+    );
+    // 入力のインパルスは limiter の遅延の後にあるので、そこから 2 秒後以降は 0。
+    let end = LOOKAHEAD_FRAMES + REVERB_TAIL_FRAMES;
+    assert!(left[end..].iter().all(|v| v.to_bits() == 0), "打ち切る");
+    assert!(
+        left[end - 48_000..end].iter().any(|v| v.to_bits() != 0),
+        "それまで残響がある"
+    );
+}
+
+/// 最大の EQ と reverb でも ceiling を超えない。
+#[test]
+fn maximum_reverb_and_eq_stay_below_the_ceiling() {
+    let settings = ChainSettings {
+        eq: EqSettings::new(6.0, 6.0).expect("範囲内"),
+        reverb: ReverbWet::new(0.15).expect("範囲内"),
+        ..ChainSettings::default()
+    };
+    let mut chain = prepared(Mock::boxed(0, 0, (1.0, 1.0)), settings, 256);
+    let (left, right) = stream(&mut chain, &sine(100.0, 1.0), 256);
+    assert!(
+        left.iter()
+            .chain(&right)
+            .all(|v| v.is_finite() && v.abs() <= 0.891_252),
+        "finite かつ ceiling 以下"
+    );
+}
+
+/// EQ の切替（crossfade）の途中、次の切替が待っている状態で flush しても同じ。reverb が ON でも同じ。
+#[test]
+fn eq_crossfade_and_reverb_are_flushed_to_the_end() {
+    let boost = EqSettings::new(6.0, 6.0).expect("範囲内");
+    let cut = EqSettings::new(-6.0, -6.0).expect("範囲内");
+    let input = sine(100.0, 1.0);
+    for wet in [0.0, 0.15] {
+        for eq in [EqSettings::default(), boost] {
+            let settings = ChainSettings {
+                eq,
+                reverb: ReverbWet::new(wet).expect("範囲内"),
+                ..ChainSettings::default()
+            };
+            assert_flush_matches_silence(settings, &input, 256, |chain| {
+                chain.set_eq(cut).expect("安定");
+            });
+            assert_flush_matches_silence(settings, &input, 256, |chain| {
+                chain.set_eq(cut).expect("安定");
+                chain.set_eq(boost).expect("安定");
+            });
+        }
+    }
+}
+
+/// flush を始めた後の `set_eq` は、出力の長さを変えない。
+#[test]
+fn eq_change_during_flush_keeps_the_length() {
+    for eq in [
+        EqSettings::default(),
+        EqSettings::new(6.0, 0.0).expect("範囲内"),
+    ] {
+        let settings = ChainSettings {
+            eq,
+            ..ChainSettings::default()
+        };
+        let mut chain = prepared(Mock::boxed(64, 300, (1.0, 1.0)), settings, 128);
+        let (mut l, mut r) = (vec![0.0; 128], vec![0.0; 128]);
+        chain
+            .process(&[0.5; 128], &mut l, &mut r, &front())
+            .expect("process");
+        let timing = chain.timing();
+        let mut frames = 0;
+        loop {
+            let result = chain.flush(&mut l, &mut r).expect("flush");
+            frames += result.valid_frames;
+            chain
+                .set_eq(EqSettings::new(-6.0, 6.0).expect("範囲内"))
+                .expect("安定");
+            if result.status == FlushStatus::Complete {
+                break;
+            }
+        }
+        assert_eq!(chain.timing(), timing, "{eq:?}");
+        assert_eq!(frames, timing.latency_frames + timing.tail_frames, "{eq:?}");
+    }
+}
+
+/// `process` していない stream は、何度 flush しても何も出さない。`reset` の後も同じ。
+#[test]
+fn flush_without_input_stays_empty_however_often_it_is_called() {
+    let flat = ChainSettings::default();
+    let eq = EqSettings::new(6.0, -6.0).expect("範囲内");
+    let reverb = ReverbWet::new(0.15).expect("範囲内");
+    for settings in [
+        flat,
+        ChainSettings { eq, ..flat },
+        ChainSettings { reverb, ..flat },
+        ChainSettings { eq, reverb, ..flat },
+    ] {
+        let mut chain = prepared(Mock::boxed(64, 300, (1.0, 1.0)), settings, 128);
+        let (mut l, mut r) = (vec![0.0; 128], vec![0.0; 128]);
+        for round in ["prepare の後", "reset の後"] {
+            for call in 0..3 {
+                let result = chain.flush(&mut l, &mut r).expect("flush");
+                assert_eq!(
+                    (result.valid_frames, result.status),
+                    (0, FlushStatus::Complete),
+                    "{settings:?} {round} {call} 回目"
+                );
+            }
+            chain.reset().expect("reset");
+            chain
+                .process(&[0.5; 128], &mut l, &mut r, &front())
+                .expect("process");
+            chain.reset().expect("reset");
+        }
+    }
 }

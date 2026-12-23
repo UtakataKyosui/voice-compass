@@ -59,6 +59,11 @@ EQ の tail（実装時の判断、要レビュー）: #11 は EQ の tail に�
 ### D7. reverb は軽量なアルゴリズムで、tail を打ち切る
 静的な初期反射パターン 1 種と残響 tail を分け、tail は上限 2 秒、最後の 200ms を fade して打ち切る（#11）。初期 OFF。IR の追加配布はしない。
 残響 tail は 4〜8 本の FDN（Feedback Delay Network）、初期反射は別の tap delay で作る。
+実装時の判断（要レビュー。値は試聴していない）:
+- 出力は dry に wet の量を足す。dry は下げない
+- 初期反射は左右 4 本ずつの tap（約 7〜42ms）。FDN は 4 本（1433、1601、1867、2053 frames）を Hadamard 行列で混ぜる。60dB の減衰は 1.2 秒
+- 打ち切りは「reverb への入力が完全な 0 になってから 2 秒」で、最後の 200ms を直線で fade する。offline の tail は 2 秒ちょうど。live でマイクの雑音がある間は、打ち切らずに減衰を続ける
+- 却下: 応答を常に 2 秒で打ち切る案。IIR の FDN では入力ごとの応答を分けて切れず、FIR の畳み込みは費用が大きい
 - 却下: Schroeder/Freeverb 型（金属的な響きが出やすい）
 
 ### D8. preset schema v1

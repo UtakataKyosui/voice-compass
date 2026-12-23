@@ -3,8 +3,6 @@
 //! 順序は input gain → mono EQ → 距離 gain → HRTF → 任意 stereo reverb → master gain →
 //! stereo-linked limiter → sample-peak guard で、呼び出し側は並べ替えられない。
 //! 距離 gain は chain に持たない。HRTF の processor が位置（[`Params`]）から掛ける（E-02、#9）。
-//! reverb は後の Issue（#79）で同じ順序の位置に足す。
-//!
 //! EQ のブーストで mono が 1 を超えると HRTF の入力の契約（`[-1, 1]`）を外れるので、
 //! HRTF に渡す前に 1/8 にして、後で 8 倍に戻す。HRTF は線形なので結果は変わらない。
 //!
@@ -21,6 +19,7 @@ use audio_core::{
 use crate::eq::{EQ_TAIL_FRAMES, EqSettings, EqStage};
 use crate::gain::{GainDb, Ramp};
 use crate::limiter::{LOOKAHEAD_FRAMES, Limiter};
+use crate::reverb::{REVERB_TAIL_FRAMES, Reverb, ReverbWet};
 
 /// 内部のサンプルレート（Hz）。
 const SAMPLE_RATE_HZ: u32 = 48_000;
@@ -34,16 +33,19 @@ pub struct ChainSettings {
     pub input_gain: GainDb,
     /// mono の shelf EQ。
     pub eq: EqSettings,
+    /// stereo reverb の wet。0 は OFF。chain を作った後は変えない。
+    pub reverb: ReverbWet,
     /// limiter の直前に掛けるゲイン。
     pub master_gain: GainDb,
 }
 
 impl Default for ChainSettings {
-    /// input、master とも 0 dB で、EQ は平坦。
+    /// input、master とも 0 dB で、EQ は平坦、reverb は OFF。
     fn default() -> Self {
         Self {
             input_gain: GainDb::UNITY,
             eq: EqSettings::default(),
+            reverb: ReverbWet::OFF,
             master_gain: GainDb::UNITY,
         }
     }
@@ -70,6 +72,8 @@ pub struct Chain {
     eq: Option<EqStage>,
     input_gain: Ramp,
     master_gain: Ramp,
+    /// reverb が ON なら `prepare` で作る。
+    reverb: Option<Reverb>,
     limiter: Limiter,
     /// `reset` の後に `process` が成功したか。状態は flush で `Flushed` に変わるので別に持つ。
     has_input: bool,
@@ -107,6 +111,7 @@ impl Chain {
             eq: None,
             input_gain: Ramp::steady(settings.input_gain.linear()),
             master_gain: Ramp::steady(settings.master_gain.linear()),
+            reverb: None,
             limiter: Limiter::new(),
             has_input: false,
             eq_tail_frames: 0,
@@ -161,8 +166,11 @@ impl Chain {
         }
     }
 
-    /// HRTF より後の段。master gain、limiter、guard の順。
+    /// HRTF より後の段。reverb、master gain、limiter、guard の順。
     fn post(&mut self, left: &mut [f32], right: &mut [f32]) -> Result<(), AudioError> {
+        if let Some(reverb) = self.reverb.as_mut() {
+            reverb.process(left, right);
+        }
         for (l, r) in left.iter_mut().zip(right.iter_mut()) {
             let gain = self.master_gain.step() * HRTF_HEADROOM;
             *l *= gain;
@@ -262,7 +270,7 @@ impl Chain {
 
 impl AudioProcessor for Chain {
     /// 遅延は HRTF の L と limiter の先読みの和。tail は HRTF の T に、EQ が平坦でなければ
-    /// [`EQ_TAIL_FRAMES`] を足す。`prepare` 前は 0。
+    /// [`EQ_TAIL_FRAMES`] を、reverb が ON なら [`REVERB_TAIL_FRAMES`] を足す。`prepare` 前は 0。
     fn timing(&self) -> Timing {
         if self.state == State::Created {
             return Timing {
@@ -273,7 +281,9 @@ impl AudioProcessor for Chain {
         let hrtf = self.hrtf.timing();
         Timing {
             latency_frames: hrtf.latency_frames + LOOKAHEAD_FRAMES,
-            tail_frames: hrtf.tail_frames + self.eq_tail_frames,
+            tail_frames: hrtf.tail_frames
+                + self.eq_tail_frames
+                + self.reverb.as_ref().map_or(0, |_| REVERB_TAIL_FRAMES),
         }
     }
 
@@ -291,6 +301,8 @@ impl AudioProcessor for Chain {
         self.hrtf.prepare(sample_rate, block_frames)?;
         self.eq = Some(eq);
         self.eq_tail_frames = eq_tail_frames(self.settings.eq);
+        let reverb = self.settings.reverb;
+        self.reverb = (reverb != ReverbWet::OFF).then(|| Reverb::new(reverb));
         self.block_frames = block_frames;
         self.mono = vec![0.0; block_frames];
         self.state = State::Prepared;
@@ -373,10 +385,13 @@ impl AudioProcessor for Chain {
         }
         self.input_gain = Ramp::steady(self.settings.input_gain.linear());
         self.master_gain = Ramp::steady(self.settings.master_gain.linear());
+        if let Some(reverb) = self.reverb.as_mut() {
+            reverb.reset();
+        }
         self.limiter.reset();
-        self.has_input = false;
         self.eq_tail_frames = eq_tail_frames(self.settings.eq);
         self.eq_drained_frames = 0;
+        self.has_input = false;
         self.flushed_frames = 0;
         self.hrtf_drained = false;
         self.state = State::Prepared;

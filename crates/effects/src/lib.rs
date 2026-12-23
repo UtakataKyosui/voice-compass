@@ -13,4 +13,4 @@ pub use chain::{Chain, ChainSettings};
 pub use eq::{EqSettings, MAX_EQ_DB, MIN_EQ_DB};
 pub use gain::{GainDb, MAX_GAIN_DB, MIN_GAIN_DB, SMOOTHING_FRAMES};
 pub use limiter::LOOKAHEAD_FRAMES;
-pub use reverb::{MAX_REVERB_WET, ReverbWet};
+pub use reverb::{MAX_REVERB_WET, REVERB_TAIL_FRAMES, ReverbWet};
