@@ -221,6 +221,130 @@ impl Request for SetLiveMutedRequest {
     }
 }
 
+/// `start_recording` の引数。
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StartRecordingRequest {
+    /// DTO の版。
+    pub schema_version: u32,
+    /// dialog で選んだ録音先。拡張子は `.wav`。
+    pub path: String,
+    /// 録音先に既にあるファイルを、録音が失敗なく確定した後に置き換える。
+    pub overwrite: bool,
+}
+
+impl Request for StartRecordingRequest {
+    fn validate(&self) -> Result<(), IpcError> {
+        let is_wav = Path::new(&self.path)
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("wav"));
+        if !is_wav {
+            return Err(invalid_dto("path の拡張子は .wav です"));
+        }
+        Ok(())
+    }
+}
+
+/// `stop_recording` の引数。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StopRecordingRequest {
+    /// DTO の版。
+    pub schema_version: u32,
+}
+
+impl Request for StopRecordingRequest {
+    fn validate(&self) -> Result<(), IpcError> {
+        Ok(())
+    }
+}
+
+/// 録音の状態。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RecordingState {
+    /// 録音を始めて、まだ結果がない。
+    Recording,
+    /// 録音が終わった。成否は `result` にある。
+    Finished,
+}
+
+/// 録音で残ったファイルの状態。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RecordedFileState {
+    /// 確定して目的の名前になった。
+    Complete,
+    /// 録音は失敗したが、header は確定した。
+    Partial,
+    /// header を確定できなかった。読める保証はない。
+    Unfinalized,
+}
+
+/// 録音で残った 1 つのファイル。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecordedFile {
+    /// 実際に残っている path。
+    pub path: String,
+    /// 書けた frames。`unfinalized` では header に反映されていない。
+    pub frames: u64,
+    /// 状態。
+    pub state: RecordedFileState,
+}
+
+/// 録音が途中で失敗した原因の分類。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RecordingFailureCause {
+    /// 録音の queue が満杯になった。
+    QueueOverrun,
+    /// ディスクが満杯。
+    DiskFull,
+    /// 書き込む権限がない。
+    PermissionDenied,
+    /// ライブ経路の異常で止まった。
+    Interrupted,
+    /// 確定先や分割先に、録音中に別のファイルができた。
+    OutputExists,
+    /// ほかの読み書きの失敗。
+    Io,
+    /// 録音の thread が異常終了した。保存の状態は分からない。
+    WriterPanicked,
+}
+
+/// 録音の失敗。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecordingFailure {
+    /// 分類。
+    pub cause: RecordingFailureCause,
+    /// 利用者向けの説明。
+    pub message: String,
+}
+
+/// 録音の結果。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecordingResult {
+    /// 録音の順。
+    pub files: Vec<RecordedFile>,
+    /// header を確定できたファイルの frames の合計。
+    pub saved_frames: u64,
+    /// 失敗していれば、最初の原因。
+    pub failure: Option<RecordingFailure>,
+}
+
+/// event `recording_state`。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecordingStateEvent {
+    /// DTO の版。
+    pub schema_version: u32,
+    /// 状態。
+    pub state: RecordingState,
+    /// 利用者が選んだ録音先。
+    pub path: String,
+    /// `finished` の結果。`recording` では `null`。
+    pub result: Option<RecordingResult>,
+}
+
 /// `get_diagnostics` の結果。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Diagnostics {

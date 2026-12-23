@@ -8,6 +8,7 @@ import { DevicesProvider } from "@/state/devices";
 import { FeaturesProvider, useFeatures } from "@/state/features";
 import { LiveProvider } from "@/state/live";
 import { PresetsProvider } from "@/state/presets";
+import { RecordingProvider } from "@/state/recording";
 import { RenderProvider } from "@/state/render";
 import { SoundProvider } from "@/state/sound";
 import "./App.css";
@@ -71,11 +72,13 @@ function App() {
       <SoundProvider>
         <DevicesProvider>
           <LiveProvider>
-            <PresetsProvider>
-              <RenderProvider>
-                <Shell />
-              </RenderProvider>
-            </PresetsProvider>
+            <RecordingProvider>
+              <PresetsProvider>
+                <RenderProvider>
+                  <Shell />
+                </RenderProvider>
+              </PresetsProvider>
+            </RecordingProvider>
           </LiveProvider>
         </DevicesProvider>
       </SoundProvider>

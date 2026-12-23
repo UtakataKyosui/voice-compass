@@ -18,8 +18,9 @@ use crate::dto::{
 };
 #[cfg(feature = "live")]
 use crate::dto::{
-    EngineErrorEvent, EngineStateEvent, LevelsEvent, SetLiveMutedRequest, SetParametersRequest,
-    StartLiveRequest, StopLiveRequest,
+    EngineErrorEvent, EngineStateEvent, LevelsEvent, RecordingStateEvent, SetLiveMutedRequest,
+    SetParametersRequest, StartLiveRequest, StartRecordingRequest, StopLiveRequest,
+    StopRecordingRequest,
 };
 use crate::error::IpcError;
 use crate::export::write_trajectory;
@@ -52,6 +53,10 @@ impl<R: Runtime> LiveEvents for WebviewEvents<R> {
 
     fn levels(&self, event: LevelsEvent) {
         drop(self.0.emit("levels", event));
+    }
+
+    fn recording_state(&self, event: RecordingStateEvent) {
+        drop(self.0.emit("recording_state", event));
     }
 }
 
@@ -166,6 +171,35 @@ pub fn set_parameters(request: Value, live: State<'_, LiveHandle>) -> Result<(),
 pub fn set_live_muted(request: Value, live: State<'_, LiveHandle>) -> Result<(), IpcError> {
     let request = decode::<SetLiveMutedRequest>(request)?;
     live.set_muted(request.muted)
+}
+
+#[cfg(feature = "live")]
+/// Live の録音を始める。
+///
+/// # Errors
+/// 引数の不正と、[`LiveHandle::start_recording`] の失敗。
+#[tauri::command(async)]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri の command は State を値で受ける"
+)]
+pub fn start_recording(request: Value, live: State<'_, LiveHandle>) -> Result<(), IpcError> {
+    live.start_recording(decode::<StartRecordingRequest>(request)?)
+}
+
+#[cfg(feature = "live")]
+/// Live の録音を止める。結果は event `recording_state` で届く。
+///
+/// # Errors
+/// 引数の不正と、[`LiveHandle::stop_recording`] の失敗。
+#[tauri::command(async)]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri の command は State を値で受ける"
+)]
+pub fn stop_recording(request: Value, live: State<'_, LiveHandle>) -> Result<(), IpcError> {
+    decode::<StopRecordingRequest>(request)?;
+    live.stop_recording()
 }
 
 /// 変換を始めて、job の番号をすぐに返す。

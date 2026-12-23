@@ -6,7 +6,8 @@
 //!
 //! ファイル名は、書込中が `<name>.part.wav`、停止して確定すると `<name>.wav`、失敗して確定すると
 //! `<name>.partial.wav`。[`SPLIT_FRAMES`] を超えると `<name>_002.wav` … に分ける。
-//! 既存のファイルは置き換えない（上書きの指定は Issue #96）。
+//! 既存のファイルは既定で置き換えない。[`RecordOptions::overwrite`] を指定すると、開始の時点で
+//! あった出力先だけを、録音全体が失敗なく確定した後に置き換える。それまで元のファイルは変えない。
 //!
 //! # 停止
 //!
@@ -27,6 +28,7 @@ mod writer;
 use std::num::{NonZeroU64, NonZeroUsize};
 use std::path::PathBuf;
 
+pub use audio_io::Overwrite;
 pub use files::{FileStorage, Storage};
 pub use queue::{PushOutcome, RecordProducer};
 pub use report::{FailureCause, FileState, RecordError, RecordReport, SavedFile};
@@ -49,6 +51,9 @@ pub struct RecordOptions {
     pub queue_frames: NonZeroUsize,
     /// 1 ファイルの data chunk の上限（bytes）。RIFF の上限より大きい値は切り詰める。
     pub max_data_bytes: u64,
+    /// 開始の時点で出力先にあるファイルの扱い。`.part.wav`、`.partial.wav`、連番の名前の
+    /// ファイルは、指定にかかわらず置き換えない。
+    pub overwrite: Overwrite,
 }
 
 impl RecordOptions {
@@ -60,6 +65,7 @@ impl RecordOptions {
             split_frames: NonZeroU64::new(SPLIT_FRAMES).unwrap_or(NonZeroU64::MAX),
             queue_frames: NonZeroUsize::new(QUEUE_CAPACITY_FRAMES).unwrap_or(NonZeroUsize::MIN),
             max_data_bytes: u64::MAX,
+            overwrite: Overwrite::Deny,
         }
     }
 }

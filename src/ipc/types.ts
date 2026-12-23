@@ -12,6 +12,7 @@ export const ERROR_CODES = [
   "render_busy",
   "live_running",
   "live_not_running",
+  "recording_busy",
   "unsupported_device",
   "permission_denied",
   "device_lost",
@@ -156,6 +157,45 @@ export interface Diagnostics {
   hrtf: IpcError | null;
 }
 
+export type RecordingState = "recording" | "finished";
+
+export type RecordedFileState = "complete" | "partial" | "unfinalized";
+
+export type RecordingFailureCause =
+  | "queue_overrun"
+  | "disk_full"
+  | "permission_denied"
+  | "interrupted"
+  | "output_exists"
+  | "io"
+  | "writer_panicked";
+
+export interface RecordedFile {
+  path: string;
+  frames: number;
+  state: RecordedFileState;
+}
+
+export interface RecordingFailure {
+  cause: RecordingFailureCause;
+  message: string;
+}
+
+export interface RecordingResult {
+  files: RecordedFile[];
+  /** header を確定できたファイルの frames の合計。 */
+  saved_frames: number;
+  failure: RecordingFailure | null;
+}
+
+export interface RecordingStateEvent {
+  schema_version: number;
+  state: RecordingState;
+  /** 利用者が選んだ録音先。 */
+  path: string;
+  result: RecordingResult | null;
+}
+
 /** command ごとの引数（`request`）と結果。引数のない command は `undefined`。 */
 export interface Commands {
   app_features: { request: undefined; result: AppFeatures };
@@ -174,6 +214,11 @@ export interface Commands {
   stop_live: { request: { schema_version: number }; result: null };
   set_live_muted: { request: { schema_version: number; muted: boolean }; result: null };
   set_parameters: { request: { schema_version: number; position: Position }; result: null };
+  start_recording: {
+    request: { schema_version: number; path: string; overwrite: boolean };
+    result: null;
+  };
+  stop_recording: { request: { schema_version: number }; result: null };
   start_render: { request: StartRenderRequest; result: { job_id: number } };
   cancel_render: { request: { schema_version: number; job_id: number }; result: null };
   export_trajectory: {
@@ -191,4 +236,5 @@ export interface Events {
   render_progress: RenderProgressEvent;
   levels: { schema_version: number; input: Meter; output: Meter };
   engine_error: { schema_version: number; error: IpcError };
+  recording_state: RecordingStateEvent;
 }

@@ -15,8 +15,14 @@ ael.Component("desktop_shell") {
     statement = "Tauri 2 アプリを起動し、プラグインの登録と IPC コマンドの提供を受け持つ Rust crate（voice-compass / voice_compass_lib）。"
     implements = [ref.interface("tauri_commands")]
     satisfies = [ref.requirement("ipc_contract_is_checked_on_both_sides")]
-    preserves = [ref.invariant("preset_files_are_never_silently_overwritten"), ref.invariant("one_render_job_and_no_partial_output"), ref.invariant("only_completed_outputs_are_revealed"), ref.invariant("bundled_libphonon_resolves_by_rpath"), ref.invariant("one_muted_live_session_exclusive_with_render"), ref.invariant("level_meters_never_block_audio"), ref.invariant("builds_without_live_expose_no_live_surface")]
+    preserves = [ref.invariant("preset_files_are_never_silently_overwritten"), ref.invariant("one_render_job_and_no_partial_output"), ref.invariant("only_completed_outputs_are_revealed"), ref.invariant("bundled_libphonon_resolves_by_rpath"), ref.invariant("one_muted_live_session_exclusive_with_render"), ref.invariant("level_meters_never_block_audio"), ref.invariant("builds_without_live_expose_no_live_surface"), ref.invariant("recording_result_reaches_the_ui_once")]
     uses = [
+        ael.Use(ref.component("live_capture")) {
+            purpose = "Live の制御 thread で Recorder を持ち、録音を始めて止め、結果を UI に中継する（e06-record-routing の D11、Issue #96）。"
+        }
+        ael.Use(ref.component("live_record")) {
+            purpose = "録音の指定と結果の型を使い、結果を DTO にする（e06-record-routing の D11、Issue #96）。"
+        }
         ael.Use(ref.component("live_audio")) {
             purpose = "Live の開始・停止と状態の event を UI に中継する（e05-desktop-ui、Issue #12）。"
         }
@@ -43,7 +49,7 @@ ael.Component("web_ui") {
     title = "Web UI"
     statement = "Vite+ でビルドし Tauri の WebView で動く React の画面。Rust 側の機能には Tauri コマンド経由でだけ触れる。"
     consumes = [ref.interface("tauri_commands")]
-    satisfies = [ref.requirement("web_ui_keyboard_navigation"), ref.requirement("web_ui_position_control"), ref.requirement("web_ui_elevation_distance"), ref.requirement("web_ui_preset_manager"), ref.requirement("web_ui_file_render"), ref.requirement("web_ui_movement_templates"), ref.requirement("web_ui_live_control"), ref.requirement("web_ui_level_meters"), ref.requirement("web_ui_error_guidance")]
+    satisfies = [ref.requirement("web_ui_keyboard_navigation"), ref.requirement("web_ui_position_control"), ref.requirement("web_ui_elevation_distance"), ref.requirement("web_ui_preset_manager"), ref.requirement("web_ui_file_render"), ref.requirement("web_ui_movement_templates"), ref.requirement("web_ui_live_control"), ref.requirement("web_ui_level_meters"), ref.requirement("web_ui_error_guidance"), ref.requirement("web_ui_recording")]
     forbids = [ael.Forbid(ref.component("desktop_shell")) {
         reason = "UI から Rust 実装や DSP/SDK を直接参照しない（Epic #7 のレビュー観点）。境界は tauri_commands の IPC だけにする。"
     }]
@@ -277,6 +283,34 @@ impl.Bind(ref.requirement("web_ui_live_control")) {
     verified_by = [impl.file("src/screens/live.test.tsx")]
 }
 
+ael.Requirement("web_ui_recording") {
+    title = "録音の操作と結果の表示"
+    statement = "web_ui は録音先を dialog で選び、上書きの指定を明示させ、録音の開始と停止を操作でき、結果のファイルと frames を表示する。保存形式の選択肢は出さない（e06-record-routing の record-export、Issue #96）。"
+}
+
+impl.Bind(ref.requirement("web_ui_recording")) {
+    verified_by = [impl.file("src/screens/record.test.tsx")]
+}
+
+ael.Invariant("recording_result_reaches_the_ui_once") {
+    category = "consistency"
+    title = "録音の結果は 1 回だけ届く"
+    statement = "desktop_shell は録音の結果を Live の停止、Faulted、再開始のどの順序でも 1 回だけ送り、アプリの終了では送らずに録音を確定する（e06-record-routing の live-record、D11、Issue #96）。"
+    scope = [ref.component("desktop_shell")]
+}
+
+impl.Bind(ref.invariant("recording_result_reaches_the_ui_once")) {
+    verified_by = [
+        impl.symbol("a_recording_reports_its_start_and_one_result_that_matches_the_file", "src-tauri/tests/record.rs")
+        impl.symbol("stopping_live_finishes_the_recording_and_reports_it_once", "src-tauri/tests/record.rs")
+        impl.symbol("a_fault_saves_a_partial_file_and_reports_it_once", "src-tauri/tests/record.rs")
+        impl.symbol("a_restart_while_the_writer_is_busy_keeps_the_result", "src-tauri/tests/record.rs")
+        impl.symbol("shutdown_finalizes_the_recording_without_events", "src-tauri/tests/record.rs")
+        impl.symbol("shutdown_after_a_fault_waits_for_the_partial_file", "src-tauri/tests/record.rs")
+    ]
+    unverified = [impl.Gap { reason = "実機とアプリの終了操作では確かめていない" }]
+}
+
 ael.Invariant("level_meters_never_block_audio") {
     category = "safety"
     title = "レベル表示は音声を止めない"
@@ -343,6 +377,8 @@ impl.Bind(ref.component("web_ui")) {
         impl.symbol("LevelMeters", file = "src/components/level-meters.tsx")
         impl.symbol("ErrorNotice", file = "src/components/error-notice.tsx")
         impl.symbol("SdkDiagnostics", file = "src/components/sdk-diagnostics.tsx")
+        impl.symbol("RecordPanel", file = "src/components/record-panel.tsx")
+        impl.symbol("RecordingProvider", file = "src/state/recording.tsx")
     ]
 }
 
@@ -1453,6 +1489,7 @@ ael.Component("live_record") {
         ref.invariant("recording_has_no_hidden_gap")
         ref.invariant("record_push_never_waits")
         ref.invariant("recording_never_replaces_a_file")
+        ref.invariant("overwrite_keeps_the_original_until_complete")
     ]
 }
 
@@ -1474,7 +1511,7 @@ impl.Bind(ref.component("live_record").operation("record")) {
         impl.symbol("a_denied_start_creates_no_file", "crates/live-record/tests/failures.rs")
     ]
     unverified = [impl.Gap {
-        reason = "上書き指定（#96）、UI の通知（#100）は未実装。実際のディスク満杯と権限拒否は差し替えた書き込み先でだけ確かめた"
+        reason = "失敗の UI の通知（#100）は未実装。実際のディスク満杯と権限拒否は差し替えた書き込み先でだけ確かめた"
     }]
 }
 
@@ -1516,6 +1553,23 @@ impl.Bind(ref.invariant("recording_never_replaces_a_file")) {
     verified_by = [
         impl.symbol("existing_files_are_never_replaced", "crates/live-record/tests/record.rs")
         impl.symbol("a_target_created_during_the_recording_is_not_clobbered", "crates/live-record/tests/record.rs")
+    ]
+}
+
+ael.Invariant("overwrite_keeps_the_original_until_complete") {
+    category = "safety"
+    title = "上書きは録音全体が成功するまで元のファイルを変えない"
+    statement = "上書きを指定した録音は、開始の時点にあった出力先だけを、録音全体が失敗なく確定した後に置き換え、途中ファイルと連番は置き換えない（e06-record-routing の record-export、D6、Issue #96）。"
+    scope = [ref.component("live_record")]
+}
+
+impl.Bind(ref.invariant("overwrite_keeps_the_original_until_complete")) {
+    verified_by = [
+        impl.symbol("the_original_is_unchanged_until_the_recording_is_finalized", "crates/live-record/tests/overwrite.rs")
+        impl.symbol("an_interrupted_overwrite_keeps_the_original_and_saves_a_partial_file", "crates/live-record/tests/overwrite.rs")
+        impl.symbol("a_failure_after_the_split_keeps_the_original", "crates/live-record/tests/overwrite.rs")
+        impl.symbol("overwrite_applies_to_the_chosen_file_only", "crates/live-record/tests/overwrite.rs")
+        impl.symbol("a_file_created_during_the_recording_is_not_replaced", "crates/live-record/tests/overwrite.rs")
     ]
 }
 
@@ -1589,7 +1643,7 @@ impl.Bind(ref.invariant("monitor_and_record_are_independent")) {
         impl.symbol("a_muted_monitor_records_the_same_sound_as_an_unmuted_one", "crates/live-capture/tests/capture.rs")
         impl.symbol("starting_and_stopping_a_recording_does_not_change_the_monitor", "crates/live-capture/tests/capture.rs")
     ]
-    unverified = [impl.Gap { reason = "実機の音では確かめていない。画面からの操作は #96" }]
+    unverified = [impl.Gap { reason = "実機の音では確かめていない" }]
 }
 
 ael.Invariant("recording_finalized_on_stop_and_fault") {
@@ -1606,7 +1660,7 @@ impl.Bind(ref.invariant("recording_finalized_on_stop_and_fault")) {
         impl.symbol("a_fault_does_not_wait_for_a_stalled_writer", "crates/live-capture/tests/capture.rs")
         impl.symbol("dropping_the_session_completes_the_recording", "crates/live-capture/tests/capture.rs")
     ]
-    unverified = [impl.Gap { reason = "desktop_shell の停止の操作とはまだつないでいない。実機の切断では確かめていない" }]
+    unverified = [impl.Gap { reason = "実機の切断では確かめていない" }]
 }
 
 # ---- E-07 品質保証・配布・ドキュメント（OpenSpec change: e07-release-quality、Issue #14）----

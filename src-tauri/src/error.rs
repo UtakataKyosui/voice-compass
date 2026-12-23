@@ -28,6 +28,8 @@ pub enum ErrorCode {
     LiveRunning,
     /// Live が実行中でないと使えない操作。
     LiveNotRunning,
+    /// 録音中か、直前の録音の保存が終わっていない。
+    RecordingBusy,
     /// デバイスが 48kHz、sample 型、ch 数のどれかに対応しない。
     UnsupportedDevice,
     /// OS が音声デバイスの権限を拒否した。
@@ -74,7 +76,7 @@ pub enum ErrorCode {
 
 impl ErrorCode {
     /// すべての code。
-    pub const ALL: [Self; 29] = [
+    pub const ALL: [Self; 30] = [
         Self::InvalidDto,
         Self::UnsupportedSchemaVersion,
         Self::InvalidPosition,
@@ -83,6 +85,7 @@ impl ErrorCode {
         Self::RenderBusy,
         Self::LiveRunning,
         Self::LiveNotRunning,
+        Self::RecordingBusy,
         Self::UnsupportedDevice,
         Self::PermissionDenied,
         Self::DeviceLost,
@@ -111,7 +114,11 @@ impl ErrorCode {
     pub const fn retryable(self) -> bool {
         matches!(
             self,
-            Self::RenderBusy | Self::LiveRunning | Self::DeviceBusy | Self::IoFailed
+            Self::RenderBusy
+                | Self::LiveRunning
+                | Self::RecordingBusy
+                | Self::DeviceBusy
+                | Self::IoFailed
         )
     }
 }

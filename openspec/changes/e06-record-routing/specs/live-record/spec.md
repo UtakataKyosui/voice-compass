@@ -58,3 +58,18 @@
 #### Scenario: writer が止まっている間の中断
 - **WHEN** writer が書き込みで止まっている間にライブ経路が Faulted になる
 - **THEN** ライブ経路は待たずに Faulted になり、録音は writer が戻った後に確定する
+
+### Requirement: 録音の操作と結果の通知
+システムは Live の画面から録音の開始と停止を操作でき、録音ごとの結果（残ったファイル、frames、状態、失敗の原因）を 1 回だけ画面へ通知しなければならない（SHALL）。停止の指示は writer の IO を待ってはならない（MUST NOT）。feature `live` のないビルドは、録音の command と event を持ってはならない（MUST NOT）。
+
+#### Scenario: 開始と停止
+- **WHEN** Running で録音を開始し、停止する
+- **THEN** 開始の通知の後に、ファイルと frames が一致する結果が 1 回だけ届く
+
+#### Scenario: Live の停止と再開始
+- **WHEN** 録音中に Live を停止し、writer が終わる前に Live を始め直す
+- **THEN** 前の録音の結果が 1 回だけ届き、届くまで次の録音は `recording_busy` になる
+
+#### Scenario: アプリの終了
+- **WHEN** 録音中にアプリを終了する
+- **THEN** 録音は確定してから終了し、通知は送らない

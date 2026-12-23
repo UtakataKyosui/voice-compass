@@ -9,9 +9,26 @@ const GUIDANCE: Partial<Record<ErrorCode, string>> = {
     "入力と出力に別のデバイスを選んでください。OBS へ送る場合は、入力にマイク、出力に BlackHole 2ch を選びます。",
 };
 
+/** 録音の開始の失敗（`details.operation` が `record`）の案内。同じ code でも次の操作が違う。 */
+const RECORDING_GUIDANCE: Partial<Record<ErrorCode, string>> = {
+  output_exists:
+    "別の名前を選ぶか、上書きを指定してください。上書きできるのは選んだファイルだけで、途中のファイル（.part.wav、.partial.wav）と連番のファイルは置き換えません。",
+  permission_denied: "録音先に書き込めません。書き込める場所を選んでください。",
+  io_failed: "録音先の空き容量と接続を確かめてください。",
+};
+
+function isRecording({ details }: IpcError): boolean {
+  return (
+    typeof details === "object" &&
+    details !== null &&
+    "operation" in details &&
+    details.operation === "record"
+  );
+}
+
 /** command の失敗を、説明と診断コードと次の操作で示す。 */
 export function ErrorNotice({ error }: { error: IpcError }) {
-  const guidance = GUIDANCE[error.code];
+  const guidance = (isRecording(error) ? RECORDING_GUIDANCE : GUIDANCE)[error.code];
   return (
     <div role="alert" className="text-sm text-destructive">
       <p>

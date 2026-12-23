@@ -35,6 +35,10 @@ pub fn register_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::set_parameters,
         #[cfg(feature = "live")]
         commands::set_live_muted,
+        #[cfg(feature = "live")]
+        commands::start_recording,
+        #[cfg(feature = "live")]
+        commands::stop_recording,
         commands::start_render,
         commands::cancel_render,
         commands::reveal_output,

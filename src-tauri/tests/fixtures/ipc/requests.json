@@ -822,5 +822,73 @@
       "muted": false
     },
     "error": "invalid_dto"
+  },
+  {
+    "command": "start_recording",
+    "case": "valid",
+    "request": {
+      "schema_version": 1,
+      "path": "/audio/take.wav",
+      "overwrite": false
+    },
+    "error": null
+  },
+  {
+    "command": "start_recording",
+    "case": "unknown_schema",
+    "request": {
+      "schema_version": 2,
+      "path": "/audio/take.wav",
+      "overwrite": false
+    },
+    "error": "unsupported_schema_version"
+  },
+  {
+    "command": "start_recording",
+    "case": "unknown_field",
+    "request": {
+      "schema_version": 1,
+      "path": "/audio/take.wav",
+      "overwrite": false,
+      "format": "int16"
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "start_recording",
+    "case": "not_wav",
+    "request": {
+      "schema_version": 1,
+      "path": "/audio/take.mp3",
+      "overwrite": false
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "start_recording",
+    "case": "empty_path",
+    "request": {
+      "schema_version": 1,
+      "path": "",
+      "overwrite": false
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "stop_recording",
+    "case": "valid",
+    "request": {
+      "schema_version": 1
+    },
+    "error": null
+  },
+  {
+    "command": "stop_recording",
+    "case": "unknown_field",
+    "request": {
+      "schema_version": 1,
+      "path": "/audio/take.wav"
+    },
+    "error": "invalid_dto"
   }
 ]

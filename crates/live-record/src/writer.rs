@@ -13,7 +13,7 @@ use ringbuf::traits::{Consumer, Observer, Split};
 use ringbuf::{HeapCons, HeapRb};
 
 use crate::RecordOptions;
-use crate::files::{Names, Segment, Storage};
+use crate::files::{Names, Segment, Storage, TargetRule};
 use crate::queue::{RecordProducer, Shared};
 use crate::report::{FailureCause, FileState, RecordError, RecordReport, SavedFile};
 
@@ -40,6 +40,16 @@ struct Writer<S: Storage> {
     number: u32,
     current: Option<Open<S>>,
     files: Vec<SavedFile>,
+    /// 1 本目を目的の名前にするときの扱い。
+    rule: TargetRule,
+    /// 上書きする 1 本目が分割で閉じた後、録音全体の成否が決まるまで `.part.wav` に残す。
+    held: Option<Closed>,
+}
+
+/// header を確定して、まだ名前を変えていない 1 本。
+struct Closed {
+    names: Segment,
+    frames: u64,
 }
 
 /// part を作って header を書く。失敗したら、作ったファイルを消す。
@@ -82,22 +92,39 @@ enum Ending {
     Partial,
 }
 
-/// header を確定して名前を変える。
-fn close<S: Storage>(open: Open<S>, ending: Ending) -> (SavedFile, Option<FailureCause>) {
+/// header を確定する。失敗した 1 本は `.part.wav` のまま返す。
+fn finish_header<S: Storage>(open: Open<S>) -> Result<Closed, (SavedFile, FailureCause)> {
     let Open { wav, names } = open;
     let frames = wav.frames();
+    match wav.finish() {
+        Ok(()) => Ok(Closed { names, frames }),
+        Err(error) => {
+            let file = SavedFile {
+                path: names.part,
+                frames,
+                state: FileState::Unfinalized,
+            };
+            Err((file, FailureCause::from(&error)))
+        }
+    }
+}
+
+/// header を確定した 1 本の名前を変える。
+fn place(closed: Closed, ending: Ending, rule: TargetRule) -> (SavedFile, Option<FailureCause>) {
+    let Closed { names, frames } = closed;
     let saved = |path, state| SavedFile {
         path,
         frames,
         state,
     };
-    if let Err(error) = wav.finish() {
-        let cause = FailureCause::from(&error);
-        return (saved(names.part, FileState::Unfinalized), Some(cause));
-    }
     let mut cause = None;
     if ending == Ending::Complete {
-        match rename_without_clobber(&names.part, &names.target) {
+        let renamed = match rule {
+            TargetRule::Keep => rename_without_clobber(&names.part, &names.target),
+            // 同じディレクトリの rename なので、元のファイルは丸ごと入れ替わるか、変わらない。
+            TargetRule::Replace => fs::rename(&names.part, &names.target),
+        };
+        match renamed {
             Ok(()) => return (saved(names.target, FileState::Complete), None),
             Err(error) => cause = Some(FailureCause::from(&error)),
         }
@@ -108,6 +135,18 @@ fn close<S: Storage>(open: Open<S>, ending: Ending) -> (SavedFile, Option<Failur
             let cause = cause.unwrap_or_else(|| FailureCause::from(&error));
             (saved(names.part, FileState::Partial), Some(cause))
         }
+    }
+}
+
+/// header を確定して名前を変える。
+fn close<S: Storage>(
+    open: Open<S>,
+    ending: Ending,
+    rule: TargetRule,
+) -> (SavedFile, Option<FailureCause>) {
+    match finish_header(open) {
+        Ok(closed) => place(closed, ending, rule),
+        Err((file, cause)) => (file, Some(cause)),
     }
 }
 
@@ -161,14 +200,41 @@ impl<S: Storage> Writer<S> {
             if open.wav.frames() < limit {
                 self.current = Some(open);
             } else {
-                let (file, cause) = close(open, Ending::Complete);
-                self.files.push(file);
-                if let Some(cause) = cause {
-                    return Err(cause);
-                }
+                self.roll_over(open)?;
             }
         }
         Ok(())
+    }
+
+    /// 分割の上限まで書いた 1 本を閉じる。上書きする 1 本目は、ここでは名前を変えない。
+    fn roll_over(&mut self, open: Open<S>) -> Result<(), FailureCause> {
+        let rule = self.rule_of_current();
+        let cause = if rule == TargetRule::Replace {
+            match finish_header(open) {
+                Ok(closed) => {
+                    self.held = Some(closed);
+                    None
+                }
+                Err((file, cause)) => {
+                    self.files.push(file);
+                    Some(cause)
+                }
+            }
+        } else {
+            let (file, cause) = close(open, Ending::Complete, rule);
+            self.files.push(file);
+            cause
+        };
+        cause.map_or(Ok(()), Err)
+    }
+
+    /// いま開いている番号の 1 本の扱い。出力先を置き換えるのは 1 本目だけである。
+    fn rule_of_current(&self) -> TargetRule {
+        if self.number == 1 {
+            self.rule
+        } else {
+            TargetRule::Keep
+        }
     }
 
     fn open_next(&mut self) -> Result<Open<S>, FailureCause> {
@@ -185,8 +251,19 @@ impl<S: Storage> Writer<S> {
             } else {
                 Ending::Complete
             };
-            let (file, cause) = close(open, ending);
+            let (file, cause) = close(open, ending, self.rule_of_current());
             self.files.push(file);
+            failure = failure.or(cause);
+        }
+        if let Some(closed) = self.held.take() {
+            let ending = if failure.is_some() {
+                Ending::Partial
+            } else {
+                Ending::Complete
+            };
+            let (file, cause) = place(closed, ending, self.rule);
+            // 録音の順を保つため、1 本目は先頭に入れる。
+            self.files.insert(0, file);
             failure = failure.or(cause);
         }
         if failure.is_some() {
@@ -292,7 +369,7 @@ pub(crate) fn start<S: Storage>(
 ) -> Result<(RecordProducer, Recording), RecordError> {
     let names = Names::new(&options.path)?;
     fs::create_dir_all(names.directory())?;
-    names.ensure_unused()?;
+    let rule = names.check_unused(options.overwrite)?;
     let first = names.segment(1);
     let part = first.part.clone();
     let current = open(&mut storage, first, options.max_data_bytes).map_err(|error| {
@@ -322,6 +399,8 @@ pub(crate) fn start<S: Storage>(
         number: 1,
         current: Some(current),
         files: Vec::new(),
+        rule,
+        held: None,
     };
     let thread = thread::Builder::new()
         .name("live-record-writer".to_owned())
