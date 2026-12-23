@@ -362,6 +362,21 @@ ael.Operation(ref.component("trajectory"), "position_at") {
     ]
 }
 
+impl.Bind(ref.component("trajectory").operation("position_at")) {
+    code = [
+        impl.symbol("Trajectory::position_at", "crates/trajectory/src/lib.rs")
+        impl.symbol("Trajectory::position_at_frame", "crates/trajectory/src/lib.rs")
+        impl.symbol("Params::interpolate", "crates/audio-core/src/processor.rs")
+    ]
+    verified_by = [
+        impl.symbol("azimuth_crosses_the_back_the_short_way", "crates/trajectory/tests/interpolation.rs")
+        impl.symbol("a_half_turn_goes_the_positive_way", "crates/trajectory/tests/interpolation.rs")
+        impl.symbol("keys_every_quarter_turn_make_one_positive_revolution", "crates/trajectory/tests/interpolation.rs")
+        impl.symbol("elevation_and_distance_are_linear_and_the_last_key_is_held", "crates/trajectory/tests/interpolation.rs")
+        impl.symbol("a_block_is_evaluated_at_its_first_frame", "crates/trajectory/tests/interpolation.rs")
+    ]
+}
+
 ael.Operation(ref.component("dsp_core"), "apply_position") {
     title = "block の位置の適用"
     statement = "block 先頭でスナップショットした位置から方向と距離ゲインを決め、その block 全体に適用する（e02-spatial-trajectory の spatial-position、Issue #9）。"

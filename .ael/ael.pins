@@ -217,6 +217,49 @@
           "body_hash": "f7005b3fa1625470ffb6241cfe13dd814b37c1094bb7ebaabd3c48928577eac5"
         }
       }
+    },
+    "operation.trajectory::position_at": {
+      "signatures": {
+        "crates::audio-core::src::processor::Params::interpolate": {
+          "file": "crates/audio-core/src/processor.rs",
+          "signature_hash": "670597480a274686fdf7063dcf1c9402dc49e8ef172cf32754712707b48ef7a3"
+        },
+        "crates::trajectory::src::lib::Trajectory::position_at": {
+          "file": "crates/trajectory/src/lib.rs",
+          "signature_hash": "b2f7c71d94612845609fde4a3cf7b1ca3a5a28e75db5f6d1442dbfdf9eadb16b"
+        },
+        "crates::trajectory::src::lib::Trajectory::position_at_frame": {
+          "file": "crates/trajectory/src/lib.rs",
+          "signature_hash": "19c4e38e7b9be5b03bf02d20f4e77350594ffbf12388e4ebbfdd5fa4788fc790"
+        }
+      },
+      "verifier_symbols": {
+        "crates::trajectory::tests::interpolation::a_block_is_evaluated_at_its_first_frame": {
+          "file": "crates/trajectory/tests/interpolation.rs",
+          "signature_hash": "59aa374134ecd5a612d9c6e520f2463d871fcf162b7b2fb471e8bcf57ffd7d5b",
+          "body_hash": "cd40b473b88def097f18bad10ddae7dca6ff49494ff21d3dcbc4bec221af1c74"
+        },
+        "crates::trajectory::tests::interpolation::a_half_turn_goes_the_positive_way": {
+          "file": "crates/trajectory/tests/interpolation.rs",
+          "signature_hash": "446d4c5569b1604da35a3b5dc6684c959ca4120625d9ecc0e125b08cf6d69eb9",
+          "body_hash": "16b20549bc16c80cd18b581181e6a6b20f0a42a4b4a85cfbe470626f48d09d20"
+        },
+        "crates::trajectory::tests::interpolation::azimuth_crosses_the_back_the_short_way": {
+          "file": "crates/trajectory/tests/interpolation.rs",
+          "signature_hash": "c40e2b1b524918696ad5bb2453d64978743a29734877c15d8ab60e178f48efa3",
+          "body_hash": "d5b740b2e645ec36b9acbb5513910cb3cb655b3c23aa333f342a75e9fb8993e5"
+        },
+        "crates::trajectory::tests::interpolation::elevation_and_distance_are_linear_and_the_last_key_is_held": {
+          "file": "crates/trajectory/tests/interpolation.rs",
+          "signature_hash": "06a511ea819c1f9519016fca27cfc71c2522b70cf6e8b40178a628afd349eedb",
+          "body_hash": "c74ee2f09d29dacc2c8d8dbe85153d6bad3368f8f56fa7c6fce31ec167606730"
+        },
+        "crates::trajectory::tests::interpolation::keys_every_quarter_turn_make_one_positive_revolution": {
+          "file": "crates/trajectory/tests/interpolation.rs",
+          "signature_hash": "41639565af3d3de7d26bc6155d388c9b9280bfbc0832c8b72e4274d7f8453329",
+          "body_hash": "459befe0b7edaaf78f6990c29da4dc50ef3d91421785b8891887ca1b2b03ec80"
+        }
+      }
     }
   }
 }
