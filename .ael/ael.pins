@@ -391,6 +391,11 @@
           "file": "crates/live-audio/tests/tap.rs",
           "signature_hash": "b6584405478b861037d816c1989ebc8c4895ef05bcf70d322a24d743349e68f6",
           "body_hash": "f3b977d8d4d7df0580fd8b1507dbc23c7414f92be60179e98e5c0d0a62ebd10d"
+        },
+        "src-tauri::tests::devices::every_live_error_has_its_own_code": {
+          "file": "src-tauri/tests/devices.rs",
+          "signature_hash": "c97b4608b5e29de37e8113453dd9dc2b480476bcee6b15e6b2c18bf300419e10",
+          "body_hash": "accebc109e7241027461649f07e7518447bbc85c5a1a23fa071747e489d738b4"
         }
       }
     },

@@ -107,10 +107,12 @@ pub fn live_error(error: &LiveError) -> IpcError {
         | LiveError::UnsupportedChannels { .. }
         | LiveError::NotStereoInput { .. }
         | LiveError::InvalidChannel { .. } => ErrorCode::UnsupportedDevice,
+        LiveError::OutputLoop { .. } => ErrorCode::OutputLoop,
         LiveError::DeviceBusy => ErrorCode::DeviceBusy,
         LiveError::Dsp(_) | LiveError::Resampler => ErrorCode::DspFailed,
         LiveError::InvalidState => ErrorCode::LiveNotRunning,
-        // `LiveError` は non_exhaustive。
+        // `LiveError` は non_exhaustive なので `_` が要る。いま落ちるのは `Backend` だけで、
+        // variant を足すときは `tests/devices.rs` の一覧にも足す。
         _ => ErrorCode::AudioBackend,
     };
     IpcError::new(code, error.to_string())

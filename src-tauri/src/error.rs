@@ -34,6 +34,8 @@ pub enum ErrorCode {
     PermissionDenied,
     /// デバイスの切断、経路の切り替え、構成の変更。
     DeviceLost,
+    /// 入力と出力が同じ既知の仮想ループバックデバイスで、音が戻り続ける。
+    OutputLoop,
     /// 他が使用中などで、デバイスを一時的に使えない。
     DeviceBusy,
     /// 音声の処理が進まないか、不足と超過が続いた。
@@ -72,7 +74,7 @@ pub enum ErrorCode {
 
 impl ErrorCode {
     /// すべての code。
-    pub const ALL: [Self; 28] = [
+    pub const ALL: [Self; 29] = [
         Self::InvalidDto,
         Self::UnsupportedSchemaVersion,
         Self::InvalidPosition,
@@ -84,6 +86,7 @@ impl ErrorCode {
         Self::UnsupportedDevice,
         Self::PermissionDenied,
         Self::DeviceLost,
+        Self::OutputLoop,
         Self::DeviceBusy,
         Self::StreamStalled,
         Self::AudioBackend,

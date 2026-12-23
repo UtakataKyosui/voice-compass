@@ -2,7 +2,7 @@
 
 use live_audio::fake::{device, range_48k};
 use live_audio::{ConfigRange, DeviceInfo, Direction, LiveError, SampleKind, SampleType};
-use voice_compass_lib::devices::DeviceSource;
+use voice_compass_lib::devices::{DeviceSource, live_error};
 use voice_compass_lib::error::ErrorCode;
 
 fn devices() -> Vec<DeviceInfo> {
@@ -59,4 +59,79 @@ fn the_device_list_shows_why_a_device_is_unsupported() {
         .list()
         .expect_err("失敗");
     assert_eq!(denied.code, ErrorCode::PermissionDenied);
+}
+
+/// `LiveError` のすべての variant が、意図した code になる。専用の code がある失敗が
+/// `audio_backend` に落ちないことを確かめる。
+#[test]
+fn every_live_error_has_its_own_code() {
+    let cases = [
+        (
+            LiveError::DeviceNotFound { id: "x".into() },
+            ErrorCode::DeviceLost,
+        ),
+        (
+            LiveError::NoDefaultDevice {
+                direction: Direction::Input,
+            },
+            ErrorCode::DeviceLost,
+        ),
+        (
+            LiveError::OutputLoop { id: "x".into() },
+            ErrorCode::OutputLoop,
+        ),
+        (
+            LiveError::DirectionNotSupported {
+                direction: Direction::Output,
+            },
+            ErrorCode::UnsupportedDevice,
+        ),
+        (
+            LiveError::UnsupportedRate {
+                supported: vec![(44_100, 44_100)],
+            },
+            ErrorCode::UnsupportedDevice,
+        ),
+        (
+            LiveError::UnsupportedSampleFormat {
+                offered: Vec::new(),
+            },
+            ErrorCode::UnsupportedDevice,
+        ),
+        (
+            LiveError::UnsupportedChannels { offered: vec![1] },
+            ErrorCode::UnsupportedDevice,
+        ),
+        (
+            LiveError::NotStereoInput { channels: 1 },
+            ErrorCode::UnsupportedDevice,
+        ),
+        (
+            LiveError::InvalidChannel {
+                requested: 3,
+                available: 2,
+            },
+            ErrorCode::UnsupportedDevice,
+        ),
+        (LiveError::PermissionDenied, ErrorCode::PermissionDenied),
+        (LiveError::DeviceLost, ErrorCode::DeviceLost),
+        (LiveError::DeviceBusy, ErrorCode::DeviceBusy),
+        (LiveError::Resampler, ErrorCode::DspFailed),
+        (LiveError::InvalidState, ErrorCode::LiveNotRunning),
+        (
+            LiveError::Dsp(audio_core::AudioError::new(
+                audio_core::ErrorCode::InvalidParameter,
+            )),
+            ErrorCode::DspFailed,
+        ),
+        (
+            LiveError::Backend {
+                message: "x".into(),
+            },
+            ErrorCode::AudioBackend,
+        ),
+    ];
+    for (error, code) in cases {
+        assert_eq!(live_error(&error).code, code, "{error:?}");
+    }
 }

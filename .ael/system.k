@@ -1124,6 +1124,7 @@ impl.Bind(ref.invariant("live_audio_rejects_known_loopback")) {
         impl.symbol("the_same_known_loopback_for_input_and_output_is_refused_before_opening", "crates/live-audio/tests/tap.rs")
         impl.symbol("physical_duplex_devices_and_different_ids_are_not_refused", "crates/live-audio/tests/tap.rs")
         impl.symbol("every_known_id_is_refused_and_a_name_alone_is_not", "crates/live-audio/tests/tap.rs")
+        impl.symbol("every_live_error_has_its_own_code", "src-tauri/tests/devices.rs")
     ]
     unverified = [impl.Gap { reason = "macOS の実機が返す BlackHole の ID は確かめていない。ID の違う経路で作るループは判定の対象外" }]
 }
