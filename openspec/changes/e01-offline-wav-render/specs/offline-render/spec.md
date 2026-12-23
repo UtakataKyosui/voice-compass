@@ -11,6 +11,24 @@
 - **WHEN** 同じ入力を方位角 90° と -90° で変換する
 - **THEN** 2 つの出力で左右チャネルのエネルギー比が逆転し、すべてのサンプルは有限値である
 
+### Requirement: HRTF エンジンがないビルド
+HRTF エンジン（feature `steam-audio`）を含まないビルドは、利用者が `--allow-test-engine` を明示しない限り、出力を書かずに終了コード 4 で失敗しなければならない（SHALL）。明示した場合は HRTF でない試験用の代替で変換し、stderr に HRTF でないことを警告し、`engine` を `test-pan-not-hrtf` として報告しなければならない（SHALL）。HRTF を含むビルドは指定に関係なく HRTF を使う。
+
+#### Scenario: 指定なし
+- **WHEN** HRTF のないビルドで `--allow-test-engine` を付けずに変換する
+- **THEN** 終了コード 4 を返し、出力ファイルを作らず、有効化の方法を stderr に書く
+
+#### Scenario: 明示の指定
+- **WHEN** HRTF のないビルドで `--allow-test-engine` を付けて変換する
+- **THEN** 変換し、stderr に警告を書き、`engine` は `test-pan-not-hrtf` である
+
+### Requirement: 距離の扱い
+v0.1 は `--distance` を 0 より大きい有限値として検査して processor に渡さなければならない（SHALL）。距離による減衰は加えてはならない（SHALL NOT）。減衰は E-02（#9）で扱う。
+
+#### Scenario: 不正な距離
+- **WHEN** `--distance 0` を指定する
+- **THEN** 終了コード 2 を返す
+
 ### Requirement: 固定ブロック処理
 システムは入力を 1024 frames ずつ処理しなければならない（SHALL）。最後のブロックの padding は出力時間に数えず、padding 区間に現れる tail は残さなければならない（SHALL）。
 
@@ -57,7 +75,7 @@
 
 #### Scenario: 大音量の入力
 - **WHEN** 0dBFS に近い正弦波を `--gain-db 0` で変換する
-- **THEN** 出力の全サンプルの絶対値は 0.891251 以下で、`limited_samples` は制限した数と一致する
+- **THEN** 出力の全サンプルの絶対値は 0.891251 以下で、`limited_samples` は制限した数と一致する。数は左右のサンプルを別々に数え、`peak` はゲインと制限の後の絶対値の最大とする
 
 ### Requirement: 終了コード
 システムは成功で 0、引数と入力仕様の誤りで 2、IO の失敗で 3、DSP の失敗で 4 を返さなければならない（SHALL）。エラーは stderr に書く。

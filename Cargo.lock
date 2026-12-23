@@ -3966,6 +3966,7 @@ version = "0.1.0"
 dependencies = [
  "audio-core",
  "audio-io",
+ "spatial-dsp",
 ]
 
 [[package]]

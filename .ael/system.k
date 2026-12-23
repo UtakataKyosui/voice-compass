@@ -182,6 +182,7 @@ ael.Component("render_cli") {
         ael.Use(ref.component("dsp_core")) { purpose = "AudioProcessor を block 単位で呼んで空間化し、Params と PlanarBuffer を使う。" }
         ael.Use(ref.component("audio_io")) { purpose = "WAV を読み、一時ファイル経由で書く。" }
     ]
+    preserves = [ref.invariant("no_silent_hrtf_substitute")]
     forbids = [ael.Forbid(ref.component("desktop_shell")) {
         reason = "Issue #8: CLI はアプリ本体 voice-compass と分け、Tauri に依存しない。"
     }]
@@ -189,6 +190,20 @@ ael.Component("render_cli") {
 
 impl.Bind(ref.component("render_cli")) {
     owns = [impl.glob("crates/voice-compass-cli/**")]
+}
+
+ael.Invariant("no_silent_hrtf_substitute") {
+    category = "safety"
+    title = "代替を HRTF と偽らない"
+    statement = "HRTF を含まないビルドは、利用者が --allow-test-engine を明示しない限り変換を失敗させる。"
+    description = "許可した場合は engine を test-pan-not-hrtf と報告し、stderr に警告する（e01-offline-wav-render の design D7、Issue #14）。"
+    scope = [ref.component("render_cli")]
+}
+
+impl.Bind(ref.invariant("no_silent_hrtf_substitute")) {
+    unverified = [impl.Gap {
+        reason = "テスト crates/voice-compass-cli/tests/spatial.rs::without_hrtf_the_default_policy_fails と engine_name_tells_hrtf_and_test_engine_apart が守る。verified_by は利用者が ael pin を承認した後に足す"
+    }]
 }
 
 ael.Operation(ref.component("render_cli"), "render") {

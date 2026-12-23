@@ -48,6 +48,13 @@
 - 実装時の判断（要レビュー）: 非有限値は 0 にして制限数に含める。ライブ経路で大きな音を出さないため。オフライン変換は、この関数より前に非有限の出力を DSP エラーにする。
 - 却下: NaN を素通しする案（`f32::clamp` の挙動）。出力が ±0.891251 に収まらない。±Inf を上限値にする案は、異常値が最大音量になる。
 
+### D7. HRTF エンジンと代替 processor
+HRTF は ADR 0001 の第一候補の Steam Audio（feature `steam-audio`）だけを使う。`engine` は `steam-audio-4.8.1`。
+- 実装時の判断（要レビュー）: feature なしのビルドは、`--allow-test-engine` がなければ終了コード 4 で失敗する。指定した場合は左右の音量差と遅れだけの代替（`engine` は `test-pan-not-hrtf`）を使い、stderr に警告する。CI が SDK なしで入出力と長さを検証できるようにするため。
+- 却下: 代替を黙って使う案。HRTF の結果と取り違える（#14 の「偽の成功を返さない」）。
+- 却下: 代替を持たず常に失敗する案。SDK のない CI で CLI の受け入れ条件を検証できない。
+- 影響: #8 のコマンド例で実際の変換をするには、`--features steam-audio` と `STEAM_AUDIO_SDK_DIR` が必要になる。
+
 ## Risks / Trade-offs
 
 - HRTF エンジンが Steam Audio の場合、CI ではリンクできない。CI のテストは feature なしで動く代替 processor で長さと IO を検証し、実エンジンの検証は手元または macOS ジョブで行う
@@ -56,7 +63,6 @@
 
 ## Open Questions
 
-- 既定のエンジン: ADR 0001 の結論（Steam Audio か Rust FIR か）に従う。feature なしビルドで何を `engine` として報告するか
 - CLI 引数解析の crate（clap 等）の採否。依存追加になるため実装 PR で決める
 - 60 分入力のメモリ測定方法（`/usr/bin/time -v` の最大常駐か、アロケータ計測か）と許容差
 - 音声例（docs に置く WAV）のライセンスとサイズ上限。#21 の台帳に追加するか

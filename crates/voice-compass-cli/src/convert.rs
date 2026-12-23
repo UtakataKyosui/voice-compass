@@ -74,6 +74,16 @@ pub trait FrameSink {
     fn write(&mut self, left: &[f32], right: &[f32]) -> Result<(), RenderError>;
 }
 
+/// メモリ上の入力。
+impl FrameSource for &[f32] {
+    fn read(&mut self, out: &mut [f32]) -> Result<usize, RenderError> {
+        let (head, rest) = self.split_at(out.len().min(self.len()));
+        out[..head.len()].copy_from_slice(head);
+        *self = rest;
+        Ok(head.len())
+    }
+}
+
 impl FrameSource for WavReader {
     fn read(&mut self, out: &mut [f32]) -> Result<usize, RenderError> {
         Ok(self.read_block(out)?)

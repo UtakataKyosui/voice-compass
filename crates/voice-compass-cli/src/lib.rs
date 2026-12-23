@@ -4,3 +4,7 @@
 //! 切り出し（Issue #91）のときに、そのまま移せるようにしている。
 
 pub mod convert;
+pub mod engine;
+pub mod output;
+#[cfg(not(feature = "steam-audio"))]
+mod test_pan;
