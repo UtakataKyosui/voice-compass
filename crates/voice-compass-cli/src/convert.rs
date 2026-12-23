@@ -31,6 +31,8 @@ pub enum RenderError {
     Wav(WavError),
     /// DSP の失敗。`frame` は入力の時間軸上の位置。
     Dsp(AudioError),
+    /// 適用した位置を記録できない。
+    PositionLog(std::io::Error),
 }
 
 impl fmt::Display for RenderError {
@@ -38,6 +40,7 @@ impl fmt::Display for RenderError {
         match self {
             Self::Wav(error) => error.fmt(f),
             Self::Dsp(error) => write!(f, "DSP の処理に失敗しました: {error}"),
+            Self::PositionLog(error) => write!(f, "位置ログを書けません: {error}"),
         }
     }
 }

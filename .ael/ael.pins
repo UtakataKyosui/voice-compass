@@ -221,6 +221,55 @@
         }
       }
     },
+    "operation.render_cli::render": {
+      "verifier_symbols": {
+        "crates::voice-compass-cli::tests::trajectory::a_failure_during_conversion_leaves_every_file_as_it_was": {
+          "file": "crates/voice-compass-cli/tests/trajectory.rs",
+          "signature_hash": "e4abd9bb2ad2fa119c1107c55d9cba46c9b751bf442bd574624d688b6e38e782",
+          "body_hash": "4e6182ce40b62c421226f04727e98b56a62e5f389084644f33060770858c871a"
+        },
+        "crates::voice-compass-cli::tests::trajectory::a_four_second_pass_moves_from_left_to_right": {
+          "file": "crates/voice-compass-cli/tests/trajectory.rs",
+          "signature_hash": "4d3a1cfffd59a72cc9d06674138e61a7fa4afd2f45b188836bbf3b579cc4b3db",
+          "body_hash": "a52e354bf2251ed9ba91e46f12f3abee0e812e7180e7b0e574cbb27e5f5d6c16"
+        },
+        "crates::voice-compass-cli::tests::trajectory::a_full_scale_signal_stays_finite_and_below_the_ceiling": {
+          "file": "crates/voice-compass-cli/tests/trajectory.rs",
+          "signature_hash": "2b10a396718fdd7b8c454204337c1191721776147e99fef2d4796a44e64fd50f",
+          "body_hash": "b358cef6383d598683fd7ce8b87e658bcd8ced5bfb9c4bdaa72b5fbdeb2b1971"
+        },
+        "crates::voice-compass-cli::tests::trajectory::argument_conflicts_and_missing_files_have_the_specified_exit_codes": {
+          "file": "crates/voice-compass-cli/tests/trajectory.rs",
+          "signature_hash": "f8b7923c5a81c686cda9df7631180797f4981b06a1eef79177f4177052d7ded1",
+          "body_hash": "161bdaf6c94baf2e5a24e3553e89bd312796d997ad37c3a8bbd8aa6d44315379"
+        },
+        "crates::voice-compass-cli::tests::trajectory::existing_files_are_not_replaced_without_overwrite": {
+          "file": "crates/voice-compass-cli/tests/trajectory.rs",
+          "signature_hash": "448acbe2247b69869b9b7535468bb9076beb0d467c0d5afa434a0e0b13129be2",
+          "body_hash": "4f6ef2eaca1fd669a12a11a4f39d55480709baf5b614511b908d135da4b255e1"
+        },
+        "crates::voice-compass-cli::tests::trajectory::invalid_trajectories_exit_2_without_creating_files": {
+          "file": "crates/voice-compass-cli/tests/trajectory.rs",
+          "signature_hash": "98595f966997badffeafdcdaaee1521541099453e5aa97fa918c2771a108fcc9",
+          "body_hash": "5921ecdf074785374c7ad7ba08fe10e6386e9c75bf2ea4b9c0bab3f0bd55ac14"
+        },
+        "crates::voice-compass-cli::tests::trajectory::silence_stays_exactly_silent_while_moving": {
+          "file": "crates/voice-compass-cli/tests/trajectory.rs",
+          "signature_hash": "5d23e4527ad04fed675a479e04adeae18d067d654a35678e21ec31149a0244e1",
+          "body_hash": "d58d80b55a28110f935a2b5995fe85a6f27538390f6bc6e5745d20806205817c"
+        },
+        "crates::voice-compass-cli::tests::trajectory::the_log_has_one_line_per_block_with_the_applied_values": {
+          "file": "crates/voice-compass-cli/tests/trajectory.rs",
+          "signature_hash": "918947781088466953404c08ee0e6e4be252add2b3385bdc31f943e46630723d",
+          "body_hash": "ba8b0cb931ba78b60216ba2e145b0219d942825bf144c870691f119e0d7306f8"
+        },
+        "crates::voice-compass-cli::tests::trajectory::the_same_input_and_trajectory_give_the_same_output_and_log": {
+          "file": "crates/voice-compass-cli/tests/trajectory.rs",
+          "signature_hash": "06e2620907a0430982f7424f65fe10588099284798ee6c4bdfb6bc3341ca8bab",
+          "body_hash": "78509bd48a9e900b7ccd58e889f3e20b8ac0c8054f6eb3efdcae364316fe9e14"
+        }
+      }
+    },
     "operation.trajectory::ensure_within": {
       "signatures": {
         "crates::trajectory::src::lib::Trajectory::ensure_within": {

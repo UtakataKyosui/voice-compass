@@ -1,17 +1,36 @@
-//! ファイルからファイルへの 1 回の変換（Issue #46）。
+//! ファイルからファイルへの 1 回の変換（Issue #46、#58）。
 //!
-//! CLI の引数とレポートの形式は知らない。入力の検査、processor の用意、出力の作成、変換、
-//! 確定の順に進め、どこで失敗しても既存の出力は変わらない。
+//! CLI の引数とレポートの形式は知らない。入力と軌跡の検査、processor の用意、出力の作成、変換、
+//! 確定の順に進め、どこで失敗しても既存の出力は変わらず、途中のファイルも残さない。
 
 use std::fmt;
-use std::path::PathBuf;
+use std::fs;
+use std::io::{self, Write as _};
+use std::path::{Component, Path, PathBuf};
 
 use audio_core::{AudioError, Params};
 use audio_io::{Overwrite, WavError, WavErrorKind, WavReader, WavWriter, WriteOptions};
+use trajectory::{Trajectory, TrajectoryError};
 
-use crate::convert::{Lengths, RenderError, TailMode, convert};
+use crate::convert::{Lengths, PositionSource, RenderError, TailMode, convert};
 use crate::engine::{self, EngineError, EngineKind, TestEnginePolicy};
 use crate::output::{GainDb, OutputStage};
+use crate::positions::TrajectoryPositions;
+use crate::sidecar::Staged;
+
+/// 音源の位置の指定。
+#[derive(Debug, Clone, PartialEq)]
+pub enum Placement {
+    /// 全体で同じ位置。
+    Fixed(Params),
+    /// 軌跡 JSON に従う。
+    Trajectory {
+        /// 軌跡 JSON。
+        path: PathBuf,
+        /// 位置ログの出力先。`None` は出力の拡張子を `positions.jsonl` にしたパス。
+        log: Option<PathBuf>,
+    },
+}
 
 /// 変換の指定。
 #[derive(Debug, Clone)]
@@ -21,12 +40,12 @@ pub struct Request {
     /// 出力の WAV。
     pub output: PathBuf,
     /// 音源の位置。
-    pub params: Params,
+    pub placement: Placement,
     /// 出力の長さの決め方。
     pub tail: TailMode,
     /// 出力ゲイン。
     pub gain: GainDb,
-    /// 既存の出力の扱い。
+    /// 既存の出力の扱い。位置ログと軌跡の写しにも使う。
     pub overwrite: Overwrite,
     /// HRTF がないときの扱い。
     pub engine_policy: TestEnginePolicy,
@@ -63,6 +82,16 @@ pub enum FailureKind {
 pub enum JobError {
     /// 位置の指定が範囲外。
     Params(AudioError),
+    /// 軌跡の内容が不正。
+    Trajectory(TrajectoryError),
+    /// 軌跡のファイルを読めない。
+    TrajectoryFile(io::Error),
+    /// 入力、軌跡、出力、位置ログ、軌跡の写しのうち、2 つが同じファイルを指す。
+    PathConflict(PathBuf),
+    /// 位置ログか軌跡の写しの出力先が既にある。
+    SidecarExists(PathBuf),
+    /// 位置ログか軌跡の写しを書けない。
+    Sidecar(io::Error),
     /// processor を用意できない。
     Engine(EngineError),
     /// 読み込み、DSP、書き出しの失敗。
@@ -72,9 +101,19 @@ pub enum JobError {
 impl JobError {
     /// 失敗の分類。
     #[must_use]
-    pub const fn kind(&self) -> FailureKind {
+    pub fn kind(&self) -> FailureKind {
         match self {
-            Self::Params(_) => FailureKind::Input,
+            Self::Params(_)
+            | Self::Trajectory(_)
+            | Self::PathConflict(_)
+            | Self::SidecarExists(_) => FailureKind::Input,
+            // UTF-8 でない内容は、入力の誤りにする。
+            Self::TrajectoryFile(error) if error.kind() == io::ErrorKind::InvalidData => {
+                FailureKind::Input
+            }
+            Self::TrajectoryFile(_)
+            | Self::Sidecar(_)
+            | Self::Render(RenderError::PositionLog(_)) => FailureKind::Io,
             Self::Render(RenderError::Wav(error)) => match error.kind() {
                 WavErrorKind::Input => FailureKind::Input,
                 WavErrorKind::Io => FailureKind::Io,
@@ -91,6 +130,19 @@ impl fmt::Display for JobError {
             Self::Params(_) => f.write_str(
                 "位置の指定が範囲外です。仰角は -90〜90、距離は 0.1〜10 m にしてください",
             ),
+            Self::Trajectory(error) => write!(f, "軌跡が不正です: {error}"),
+            Self::TrajectoryFile(error) => write!(f, "軌跡を読めません: {error}"),
+            Self::PathConflict(path) => write!(
+                f,
+                "入力、軌跡、出力、位置ログ、軌跡の写しは別のファイルにしてください: {}",
+                path.display()
+            ),
+            Self::SidecarExists(path) => write!(
+                f,
+                "出力が既にあります（置き換えるには --overwrite）: {}",
+                path.display()
+            ),
+            Self::Sidecar(error) => write!(f, "位置ログか軌跡の写しを書けません: {error}"),
             Self::Engine(error) => error.fmt(f),
             Self::Render(error) => error.fmt(f),
         }
@@ -111,21 +163,174 @@ impl From<WavError> for JobError {
     }
 }
 
+/// 読み込んだ位置の指定。
+enum Source {
+    Fixed(Params),
+    Trajectory(Box<Loaded>),
+}
+
+/// 読み込んで検査した軌跡。
+struct Loaded {
+    trajectory: Trajectory,
+    /// ファイルの内容そのまま。写しに使う。
+    source: String,
+    path: PathBuf,
+    log: PathBuf,
+    copy: PathBuf,
+}
+
+/// まだないディレクトリを作った後に指す先と同じになるように、`..` と symlink を解決したパス。
+///
+/// `missing/../in.wav` は `missing` を作るまで開けないが、書き出しの前には作られる。存在する
+/// 部分は正規化し、存在しない部分は作ると実ディレクトリになるので、字面のとおりにたどる。
+fn resolved(path: &Path) -> PathBuf {
+    let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    let mut real = PathBuf::new();
+    for component in absolute.components() {
+        if component == Component::ParentDir {
+            real.pop();
+        } else {
+            real.push(component);
+            if let Ok(canonical) = fs::canonicalize(&real) {
+                real = canonical;
+            }
+        }
+    }
+    real
+}
+
+fn same_target(a: &Path, b: &Path) -> bool {
+    let (a, b) = (resolved(a), resolved(b));
+    a == b || audio_io::same_file(&a, &b)
+}
+
+/// 書き出す 3 つのファイルが、互いにも読み込むファイルとも重ならないことを確かめる。
+fn check_paths(request: &Request, loaded: &Loaded) -> Result<(), JobError> {
+    let written = [&request.output, &loaded.log, &loaded.copy];
+    let read = [&request.input, &loaded.path];
+    for (index, target) in written.iter().enumerate() {
+        let others = read.iter().chain(&written[index + 1..]);
+        for other in others {
+            if same_target(target, other) {
+                return Err(JobError::PathConflict((*target).clone()));
+            }
+        }
+    }
+    for target in [&loaded.log, &loaded.copy] {
+        if target.is_dir() {
+            return Err(JobError::Sidecar(io::Error::from(
+                io::ErrorKind::IsADirectory,
+            )));
+        }
+        // 壊れた symlink も「ある」に数えるため、link をたどらない。
+        if request.overwrite == Overwrite::Deny && fs::symlink_metadata(target).is_ok() {
+            return Err(JobError::SidecarExists(target.clone()));
+        }
+    }
+    Ok(())
+}
+
+fn load(request: &Request) -> Result<Source, JobError> {
+    let (path, log) = match &request.placement {
+        Placement::Fixed(params) => {
+            params.validate().map_err(JobError::Params)?;
+            return Ok(Source::Fixed(*params));
+        }
+        Placement::Trajectory { path, log } => (path, log),
+    };
+    let source = fs::read_to_string(path).map_err(JobError::TrajectoryFile)?;
+    let trajectory = Trajectory::parse(&source).map_err(JobError::Trajectory)?;
+    Ok(Source::Trajectory(Box::new(Loaded {
+        trajectory,
+        source,
+        path: path.clone(),
+        log: log
+            .clone()
+            .unwrap_or_else(|| request.output.with_extension("positions.jsonl")),
+        copy: request.output.with_extension("trajectory.json"),
+    })))
+}
+
+/// 変換に使う開いた入出力。
+struct Session<'a> {
+    reader: WavReader,
+    engine: engine::Engine,
+    writer: WavWriter,
+    request: &'a Request,
+}
+
+impl Session<'_> {
+    /// 変換して書き、確定はしない。
+    fn convert(&mut self, positions: &mut impl PositionSource) -> Result<Outcome, JobError> {
+        let mut stage = OutputStage::new(&mut self.writer, self.request.gain)
+            .map_err(|error| JobError::Render(error.into()))?;
+        let lengths = convert(
+            &mut self.reader,
+            self.engine.processor.as_mut(),
+            positions,
+            self.request.tail,
+            &mut stage,
+        )?;
+        Ok(Outcome {
+            lengths,
+            peak: stage.peak(),
+            limited_samples: stage.limited_samples(),
+            engine: self.engine.name,
+            engine_kind: self.engine.kind,
+        })
+    }
+
+    /// 位置ログと軌跡の写しを伴う変換。WAV の確定に失敗したら、置いた 2 つも元に戻す。
+    fn render_trajectory(mut self, loaded: &Loaded) -> Result<Outcome, JobError> {
+        let mut log = Staged::create(&loaded.log).map_err(JobError::Sidecar)?;
+        let mut copy = Staged::create(&loaded.copy).map_err(JobError::Sidecar)?;
+        copy.writer()
+            .write_all(loaded.source.as_bytes())
+            .map_err(JobError::Sidecar)?;
+        let mut positions = TrajectoryPositions::new(&loaded.trajectory, log.writer());
+        let outcome = self.convert(&mut positions)?;
+
+        let overwrite = self.request.overwrite;
+        let publish = |staged: Staged| {
+            let target = staged.target().to_path_buf();
+            staged.publish(overwrite).map_err(|error| {
+                if error.kind() == io::ErrorKind::AlreadyExists {
+                    JobError::SidecarExists(target)
+                } else {
+                    JobError::Sidecar(error)
+                }
+            })
+        };
+        let published = (publish(log)?, publish(copy)?);
+        self.writer.finalize()?;
+        published.0.keep();
+        published.1.keep();
+        Ok(outcome)
+    }
+}
+
 /// `request` のとおりに変換して、出力を確定する。
 ///
 /// # Errors
-/// 指定、入力、processor、DSP、書き出しのいずれかの失敗。失敗した場合は出力を作らず、
+/// 指定、入力、軌跡、processor、DSP、書き出しのいずれかの失敗。失敗した場合は出力を作らず、
 /// 既存の出力を変えない。
 pub fn render_file(request: &Request) -> Result<Outcome, JobError> {
-    request.params.validate().map_err(JobError::Params)?;
-    let mut reader = WavReader::open(&request.input)?;
-    let mut engine = engine::create(request.engine_policy).map_err(JobError::Engine)?;
+    let source = load(request)?;
+    let reader = WavReader::open(&request.input)?;
+    if let Source::Trajectory(loaded) = &source {
+        loaded
+            .trajectory
+            .ensure_within(reader.frames())
+            .map_err(JobError::Trajectory)?;
+        check_paths(request, loaded)?;
+    }
+    let engine = engine::create(request.engine_policy).map_err(JobError::Engine)?;
     let options = WriteOptions {
         input: Some(&request.input),
         overwrite: request.overwrite,
         ..WriteOptions::default()
     };
-    let mut writer = WavWriter::create(&request.output, options)?;
+    let writer = WavWriter::create(&request.output, options)?;
     // 長い入力を処理してから上限で失敗しないように、先に確かめる。
     let tail = match request.tail {
         TailMode::Preserve => engine.processor.timing().tail_frames,
@@ -134,22 +339,18 @@ pub fn render_file(request: &Request) -> Result<Outcome, JobError> {
     let tail = u64::try_from(tail).unwrap_or(u64::MAX);
     writer.ensure_capacity(reader.frames().saturating_add(tail))?;
 
-    let mut stage = OutputStage::new(&mut writer, request.gain)
-        .map_err(|error| JobError::Render(error.into()))?;
-    let lengths = convert(
-        &mut reader,
-        engine.processor.as_mut(),
-        &mut { request.params },
-        request.tail,
-        &mut stage,
-    )?;
-    let (peak, limited_samples) = (stage.peak(), stage.limited_samples());
-    writer.finalize()?;
-    Ok(Outcome {
-        lengths,
-        peak,
-        limited_samples,
-        engine: engine.name,
-        engine_kind: engine.kind,
-    })
+    let mut session = Session {
+        reader,
+        engine,
+        writer,
+        request,
+    };
+    match source {
+        Source::Trajectory(loaded) => session.render_trajectory(&loaded),
+        Source::Fixed(mut params) => {
+            let outcome = session.convert(&mut params)?;
+            session.writer.finalize()?;
+            Ok(outcome)
+        }
+    }
 }

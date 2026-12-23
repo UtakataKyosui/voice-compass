@@ -15,8 +15,8 @@
 
 ## 3. CLI（trajectory-render）
 
-- [ ] 3.1 `vc-render render --trajectory`、終端を越えるキーの拒否、終了コード 2（#58）
-- [ ] 3.2 block ごとの位置ログ（JSON Lines）と再現用の軌跡の情報（#58）
+- [x] 3.1 `vc-render render --trajectory`、終端を越えるキーの拒否、終了コード 2（#58）
+- [x] 3.2 block ごとの位置ログ（JSON Lines）と再現用の軌跡の情報（#58）
 
 ## 4. 聴感テストと文書
 

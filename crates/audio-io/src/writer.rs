@@ -75,8 +75,10 @@ fn map_error(error: hound::Error) -> WavError {
     }
 }
 
-/// 2 つのパスが同じファイルを指すか。どちらかが存在しなければ同じではない。
-fn same_file(a: &Path, b: &Path) -> bool {
+/// 2 つのパスが同じファイルを指すか（symlink と hard link を含む）。どちらかが存在しなければ
+/// 同じではない。
+#[must_use]
+pub fn same_file(a: &Path, b: &Path) -> bool {
     let (Ok(canonical_a), Ok(canonical_b)) = (fs::canonicalize(a), fs::canonicalize(b)) else {
         return false;
     };

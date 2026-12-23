@@ -7,5 +7,7 @@ pub mod convert;
 pub mod engine;
 pub mod job;
 pub mod output;
+pub mod positions;
+mod sidecar;
 #[cfg(not(feature = "steam-audio"))]
 mod test_pan;
