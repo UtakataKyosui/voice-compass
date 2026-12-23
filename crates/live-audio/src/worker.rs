@@ -46,7 +46,7 @@ impl WorkerStatus {
         self.blocks.load(Ordering::Acquire)
     }
 
-    /// 1 block の DSP の処理時間の最大値。
+    /// 1 block の処理時間（リサンプリング、DSP、出力側の ring への書き込み）の最大値。
     #[must_use]
     pub fn worst_block_time(&self) -> Duration {
         Duration::from_nanos(self.worst_block_nanos.load(Ordering::Relaxed))
@@ -160,13 +160,18 @@ impl<P: AudioProcessor> DspWorker<P> {
 
     fn process_blocks(&mut self) -> Result<usize, LiveError> {
         let mut processed = 0;
-        while let Some(block) = self.stage.next_block(self.output.depth())? {
+        loop {
+            // 1 block の時間は、リサンプリングから出力側の ring へ積むまでを測る。
+            // 時刻の読み出しはシステムの単調時計で、確保もロックもしない。
+            let started = Instant::now();
+            let Some(block) = self.stage.next_block(self.output.depth())? else {
+                break;
+            };
             // sinc 補間は full scale の入力で 1 をわずかに超える。processor は範囲外を
             // 拒否するので、ここで [-1, 1] に収める。
             for (slot, &sample) in self.mono.iter_mut().zip(block) {
                 *slot = sample.to_internal();
             }
-            let started = Instant::now();
             // 設定は block の先頭でだけ適用する。
             if let Some(version) = self.settings.begin_block() {
                 self.status
@@ -177,12 +182,12 @@ impl<P: AudioProcessor> DspWorker<P> {
             self.processor
                 .process(&self.mono, &mut self.left, &mut self.right, &position)?;
             self.settings.apply_gain(&mut self.left, &mut self.right);
+            self.output
+                .push(self.left.iter().zip(&self.right).map(|(&l, &r)| [l, r]));
             let nanos = u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
             self.status
                 .worst_block_nanos
                 .fetch_max(nanos, Ordering::Relaxed);
-            self.output
-                .push(self.left.iter().zip(&self.right).map(|(&l, &r)| [l, r]));
             self.status
                 .correction_ppm_bits
                 .store(self.stage.correction_ppm().to_bits(), Ordering::Relaxed);
