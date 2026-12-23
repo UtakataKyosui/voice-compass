@@ -36,7 +36,7 @@ ael.Component("web_ui") {
     title = "Web UI"
     statement = "Vite+ でビルドし Tauri の WebView で動く React の画面。Rust 側の機能には Tauri コマンド経由でだけ触れる。"
     consumes = [ref.interface("tauri_commands")]
-    satisfies = [ref.requirement("web_ui_keyboard_navigation"), ref.requirement("web_ui_position_control")]
+    satisfies = [ref.requirement("web_ui_keyboard_navigation"), ref.requirement("web_ui_position_control"), ref.requirement("web_ui_elevation_distance")]
     forbids = [ael.Forbid(ref.component("desktop_shell")) {
         reason = "UI から Rust 実装や DSP/SDK を直接参照しない（Epic #7 のレビュー観点）。境界は tauri_commands の IPC だけにする。"
     }]
@@ -189,6 +189,17 @@ ael.Requirement("web_ui_position_control") {
 impl.Bind(ref.requirement("web_ui_position_control")) {
     verified_by = [
         impl.file("src/components/position-control.test.tsx")
+    ]
+}
+
+ael.Requirement("web_ui_elevation_distance") {
+    title = "仰角と距離の操作"
+    statement = "web_ui の距離は 0.1m 刻みで動き、範囲外の入力を黙って書き換えず、command のエラーを表示する。"
+}
+
+impl.Bind(ref.requirement("web_ui_elevation_distance")) {
+    verified_by = [
+        impl.file("src/components/range-field.test.tsx")
     ]
 }
 

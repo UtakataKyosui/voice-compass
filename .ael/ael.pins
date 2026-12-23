@@ -19,6 +19,13 @@
         }
       }
     },
+    "requirement.web_ui_elevation_distance": {
+      "verifier_files": {
+        "src/components/range-field.test.tsx": {
+          "content_hash": "2a1b4403d24111ee868fa61130d4eaefa2f832087755dd4a28ed5766beae62d3"
+        }
+      }
+    },
     "requirement.web_ui_keyboard_navigation": {
       "verifier_files": {
         "src/App.test.tsx": {

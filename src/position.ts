@@ -1,5 +1,12 @@
 import type { Position } from "@/ipc/types";
 
+/**
+ * 画面の表示とキーボード操作に使う範囲。値の検証は Rust の `Params::validate`（Issue #9）で行い、
+ * ここの値は入力を拒否しない。
+ */
+export const ELEVATION_RANGE = { min: -90, max: 90 } as const;
+export const DISTANCE_RANGE = { min: 0.1, max: 10 } as const;
+
 export const FRONT: Position = { azimuth_deg: 0, elevation_deg: 0, distance_m: 1 };
 
 /** 方位角を `[-180, 180)` にする（Rust の `Params::normalized_azimuth_deg` と同じ）。 */
@@ -32,4 +39,9 @@ export function arrowDirection(key: string): -1 | 0 | 1 {
     return 1;
   }
   return key === "ArrowLeft" || key === "ArrowDown" ? -1 : 0;
+}
+
+/** 0.1 刻みの誤差を残さずに `value` を `delta` だけ動かし、範囲の端で止める。 */
+export function stepWithin(value: number, delta: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, Math.round((value + delta) * 10) / 10));
 }

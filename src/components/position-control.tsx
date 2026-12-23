@@ -1,7 +1,8 @@
 import { NumberField } from "@/components/number-field";
+import { RangeField } from "@/components/range-field";
 import { TopView } from "@/components/top-view";
 import type { Position } from "@/ipc/types";
-import { normalizeAzimuth } from "@/position";
+import { DISTANCE_RANGE, ELEVATION_RANGE, normalizeAzimuth } from "@/position";
 
 /** 位置の操作。上面図と数値入力は同じ値を変える。 */
 export function PositionControl({
@@ -28,6 +29,26 @@ export function PositionControl({
           onStep={(direction, shift) =>
             setAzimuth(position.azimuth_deg + direction * (shift ? 10 : 1))
           }
+        />
+        <RangeField
+          label="仰角"
+          unit="度"
+          value={position.elevation_deg}
+          {...ELEVATION_RANGE}
+          step={1}
+          bigStep={10}
+          disabled={disabled}
+          onChange={(elevation_deg) => onChange({ ...position, elevation_deg })}
+        />
+        <RangeField
+          label="距離"
+          unit="m"
+          value={position.distance_m}
+          {...DISTANCE_RANGE}
+          step={0.1}
+          bigStep={1}
+          disabled={disabled}
+          onChange={(distance_m) => onChange({ ...position, distance_m })}
         />
       </div>
     </div>
