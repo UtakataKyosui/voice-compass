@@ -16,7 +16,7 @@
 
 ## 4. ファイル変換（file-render-ui）
 
-- [ ] 4.0 vc-render の変換ループを `crates/offline-render` に切り出し、進捗と取消の口を足す（05-10、#91）
+- [x] 4.0 vc-render の変換ループを `crates/offline-render` に切り出し、進捗と取消の口を足す（05-10、#91）
 - [ ] 4.1 ファイル選択、固定方向と軌跡 JSON の指定、変換ジョブの開始・進捗・取消を作る（05-08、#92）
 
 ## 5. エラー UX（live-controls）

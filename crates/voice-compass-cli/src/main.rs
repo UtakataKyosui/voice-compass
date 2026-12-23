@@ -5,8 +5,8 @@ mod args;
 use std::io::Write as _;
 use std::process::ExitCode;
 
-use voice_compass_cli::engine::EngineKind;
-use voice_compass_cli::job::{FailureKind, Outcome, render_file};
+use offline_render::engine::EngineKind;
+use offline_render::job::{FailureKind, Outcome, render_file};
 
 /// 引数と入力の誤りの終了コード。
 const EXIT_INPUT: u8 = 2;
@@ -62,7 +62,8 @@ fn main() -> ExitCode {
             eprintln!("エラー: {error}");
             ExitCode::from(match error.kind() {
                 FailureKind::Input => EXIT_INPUT,
-                FailureKind::Io => EXIT_IO,
+                // CLI は途中経過を受け取らないので、取消は起きない。
+                FailureKind::Io | FailureKind::Cancelled => EXIT_IO,
                 FailureKind::Dsp => EXIT_DSP,
             })
         }

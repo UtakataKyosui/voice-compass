@@ -34,6 +34,8 @@ pub enum RenderError {
     Dsp(AudioError),
     /// 適用した位置を記録できない。
     PositionLog(std::io::Error),
+    /// 呼び出し側が取り消した。出力は確定しない。
+    Cancelled,
 }
 
 impl fmt::Display for RenderError {
@@ -42,6 +44,7 @@ impl fmt::Display for RenderError {
             Self::Wav(error) => error.fmt(f),
             Self::Dsp(error) => write!(f, "DSP の処理に失敗しました: {error}"),
             Self::PositionLog(error) => write!(f, "位置ログを書けません: {error}"),
+            Self::Cancelled => f.write_str("変換を取り消しました"),
         }
     }
 }

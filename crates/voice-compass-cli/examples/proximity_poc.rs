@@ -15,8 +15,8 @@ use std::path::PathBuf;
 use audio_core::Params;
 use audio_io::{WavReader, WavWriter, WriteOptions};
 use effects::{Chain, ChainSettings, EqSettings};
-use voice_compass_cli::convert::{FrameSink, RenderError, TailMode, convert};
-use voice_compass_cli::engine::{self, TestEnginePolicy};
+use offline_render::convert::{FrameSink, RenderError, TailMode, convert};
+use offline_render::engine::{self, TestEnginePolicy};
 
 #[derive(Default)]
 struct Stereo {

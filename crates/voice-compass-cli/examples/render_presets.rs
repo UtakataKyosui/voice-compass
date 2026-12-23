@@ -12,9 +12,9 @@ use std::path::PathBuf;
 
 use audio_core::fixtures::{NOISE_SEED, encode_wav_f32, noise};
 use audio_io::Overwrite;
-use voice_compass_cli::convert::TailMode;
-use voice_compass_cli::engine::TestEnginePolicy;
-use voice_compass_cli::job::{Placement, Request, render_file_with_chain};
+use offline_render::convert::TailMode;
+use offline_render::engine::TestEnginePolicy;
+use offline_render::job::{Placement, Request, render_file_with_chain};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();

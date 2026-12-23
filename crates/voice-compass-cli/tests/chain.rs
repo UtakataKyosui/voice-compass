@@ -5,9 +5,9 @@ use std::path::Path;
 use audio_core::Params;
 use audio_io::Overwrite;
 use effects::{ChainSettings, GainDb, REVERB_TAIL_FRAMES, ReverbWet};
-use voice_compass_cli::convert::TailMode;
-use voice_compass_cli::engine::TestEnginePolicy;
-use voice_compass_cli::job::{Placement, Request, render_file, render_file_with_chain};
+use offline_render::convert::TailMode;
+use offline_render::engine::TestEnginePolicy;
+use offline_render::job::{Placement, Request, render_file, render_file_with_chain};
 
 fn write_mono(path: &Path, samples: &[f32]) {
     let bytes = audio_core::fixtures::encode_wav_f32(samples).expect("作れる");

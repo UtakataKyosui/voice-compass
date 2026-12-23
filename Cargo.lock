@@ -2519,6 +2519,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "offline-render"
+version = "0.1.0"
+dependencies = [
+ "audio-core",
+ "audio-io",
+ "effects",
+ "hound",
+ "spatial-dsp",
+ "tempfile",
+ "trajectory",
+]
+
+[[package]]
 name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4304,9 +4317,9 @@ dependencies = [
  "audio-core",
  "audio-io",
  "effects",
+ "offline-render",
  "preset",
  "serde_json",
- "spatial-dsp",
  "tempfile",
  "trajectory",
 ]

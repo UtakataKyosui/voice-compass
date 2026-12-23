@@ -21,6 +21,20 @@
         }
       }
     },
+    "invariant.cancelled_render_leaves_no_trace": {
+      "verifier_symbols": {
+        "crates::offline-render::tests::observe::cancel_at_a_block_boundary_keeps_the_existing_output": {
+          "file": "crates/offline-render/tests/observe.rs",
+          "signature_hash": "a390e06ab53685ce1f9e3ea2e33360d91cdbdcdf811588f01245bfc0e4f80a27",
+          "body_hash": "16112919fe9dfee579265f4b3a76acd15eb1c9d1dfb4212d6c0a58c259169d58"
+        },
+        "crates::offline-render::tests::observe::cancel_keeps_the_existing_sidecar_files": {
+          "file": "crates/offline-render/tests/observe.rs",
+          "signature_hash": "d3056853abe0ddeccc83a5ece90bdd265d6ee370c1abf464264b281957b49d5e",
+          "body_hash": "808db28fac1ade031378d6b121c398bd4ef4e3af07e3f5052419860892d7ee90"
+        }
+      }
+    },
     "invariant.distributed_files_match_notices": {
       "verifier_files": {
         ".github/scripts/license-notices.test.mjs": {
@@ -311,6 +325,18 @@
         }
       }
     },
+    "component.offline_render": {
+      "signatures": {
+        "crates::offline-render::src::job::render_file": {
+          "file": "crates/offline-render/src/job.rs",
+          "signature_hash": "02389a7046d32310527eb3ad46a6fe848c77ef21ae3204a6c6f212d8068e8ea1"
+        },
+        "crates::offline-render::src::job::render_file_observed": {
+          "file": "crates/offline-render/src/job.rs",
+          "signature_hash": "c59a4f2610bf8c115c532dda40fca73e4f79be2acc0c8cfedcdab4bdc26cdc2e"
+        }
+      }
+    },
     "component.web_ui": {
       "signatures": {
         "src::App::App": {
@@ -333,6 +359,10 @@
     },
     "operation.dsp_core::apply_position": {
       "signatures": {
+        "crates::offline-render::src::convert::PositionSource::position": {
+          "file": "crates/offline-render/src/convert.rs",
+          "signature_hash": "a33a9e5fae80836e55f29b10ac101ec97830c1e880d8798530f2c773f749e0c4"
+        },
         "crates::spatial-dsp::src::distance::apply_distance_gain": {
           "file": "crates/spatial-dsp/src/distance.rs",
           "signature_hash": "33c0693e248b0cbde7a0fbbb2041ca94cc27f7ea0e53632805d212e953e3d7bc"
@@ -340,13 +370,14 @@
         "crates::spatial-dsp::src::distance::distance_gain": {
           "file": "crates/spatial-dsp/src/distance.rs",
           "signature_hash": "45ae201301bbb6d9239b81e07afe5710641c55077df8294edd009cb498ae7c9e"
-        },
-        "crates::voice-compass-cli::src::convert::PositionSource::position": {
-          "file": "crates/voice-compass-cli/src/convert.rs",
-          "signature_hash": "a33a9e5fae80836e55f29b10ac101ec97830c1e880d8798530f2c773f749e0c4"
         }
       },
       "verifier_symbols": {
+        "crates::offline-render::src::convert::tests::a_position_given_during_a_block_applies_from_the_next_block": {
+          "file": "crates/offline-render/src/convert.rs",
+          "signature_hash": "fbdde3c44b5493fc6923997a2e50ef638fdd141222710b26db253b7eb1f14141",
+          "body_hash": "9f32a7ce06a73cec9a885ed2309195a2f5fa0ba79ee34c47f9fd7d51ea9ff301"
+        },
         "crates::spatial-dsp::src::distance::tests::representative_distances_give_the_specified_gains": {
           "file": "crates/spatial-dsp/src/distance.rs",
           "signature_hash": "f6c2b02df2f2269ad3bdff1e6bbe84d76d9626967b9bb34bbc94094594481947",
@@ -356,11 +387,6 @@
           "file": "crates/spatial-dsp/tests/processor/engine.rs",
           "signature_hash": "7c39ebd7f3099eb8fad3c83480c095cf55432d9ecb5902cd2bd9af454d7fab2f",
           "body_hash": "c9a92c58f59aec36a52d1f34bf2471ef714cf7f6d5fa431b61797320decc141b"
-        },
-        "crates::voice-compass-cli::src::convert::tests::a_position_given_during_a_block_applies_from_the_next_block": {
-          "file": "crates/voice-compass-cli/src/convert.rs",
-          "signature_hash": "fbdde3c44b5493fc6923997a2e50ef638fdd141222710b26db253b7eb1f14141",
-          "body_hash": "9f32a7ce06a73cec9a885ed2309195a2f5fa0ba79ee34c47f9fd7d51ea9ff301"
         },
         "crates::voice-compass-cli::tests::spatial::distance_scales_the_energy_by_the_square_of_the_gain": {
           "file": "crates/voice-compass-cli/tests/spatial.rs",

@@ -7,6 +7,7 @@ members = [
   "crates/effects",
   "crates/live-audio",
   "crates/live-record",
+  "crates/offline-render",
   "crates/preset",
   "crates/spatial-dsp",
   "crates/steam-audio-sys",
@@ -20,6 +21,7 @@ default-members = [
   "crates/effects",
   "crates/live-audio",
   "crates/live-record",
+  "crates/offline-render",
   "crates/preset",
   "crates/spatial-dsp",
   "crates/steam-audio-sys",
@@ -31,6 +33,7 @@ default-members = [
 audio-core = { path = "crates/audio-core" }
 audio-io = { path = "crates/audio-io" }
 effects = { path = "crates/effects" }
+offline-render = { path = "crates/offline-render" }
 preset = { path = "crates/preset" }
 cpal = "0.18.2"
 spatial-dsp = { path = "crates/spatial-dsp" }

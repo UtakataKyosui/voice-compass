@@ -14,6 +14,7 @@ voice-compass/
 │   ├── effects/        # 共通 DSP chain と ASMR 向けの effect
 │   ├── live-audio/     # cpal を使うリアルタイム音声経路（Linux では libasound2-dev が要る）
 │   ├── live-record/    # ライブの処理結果の WAV 録音（bounded SPSC と writer thread）
+│   ├── offline-render/ # WAV のオフライン変換（vc-render とアプリが共有）
 │   ├── preset/         # ASMR preset の schema と検証
 │   ├── spatial-dsp/    # 空間化 DSP
 │   ├── steam-audio-sys/ # Steam Audio の FFI
@@ -38,10 +39,11 @@ voice-compass/
 | `effects` | 順序を固定した共通 DSP chain（gain、EQ、reverb、limiter、guard） | `audio-core` |
 | `live-record` | ライブの処理結果の録音（DSP worker からの bounded SPSC、writer thread、分割、`.part`/`.partial`） | `audio-io`、`ringbuf`（`live-audio` には依存しない） |
 | `preset` | ASMR preset の JSON の読み書きと検証（File IO はしない） | `audio-core`、`effects`、`trajectory` |
+| `offline-render` | WAV のオフライン変換（変換ループ、位置ログ、進捗の通知と取消） | `audio-core`、`audio-io`、`effects`、`spatial-dsp`、`trajectory` |
 | `spatial-dsp` | 空間化 DSP | `audio-core`、`steam-audio-sys`（feature） |
 | `steam-audio-sys` | SDK のバインディング | なし |
 | `trajectory` | 軌跡 JSON schema v1 の読み込み、検証、補間 | `audio-core`、serde、serde_json |
-| `voice-compass-cli` | `vc-render` の引数、レポート、変換ループ、位置ログ | `audio-core`、`audio-io`、`effects`、`spatial-dsp`、`trajectory` |
+| `voice-compass-cli` | `vc-render` の引数とレポート | `offline-render`、`audio-core`、`audio-io` |
 | `voice-compass`（`src-tauri`） | Tauri アプリ、UI との橋渡し | 上記すべて |
 
 依存は `src-tauri` / `voice-compass-cli` → `audio-io` / `spatial-dsp` → `audio-core` の一方向とする。
