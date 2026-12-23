@@ -55,3 +55,12 @@ impl<W: Write> PositionSource for TrajectoryPositions<'_, W> {
         Ok(params)
     }
 }
+
+/// 軌跡を評価するだけで、記録しない。
+pub(crate) struct Unlogged<'a>(pub(crate) &'a Trajectory);
+
+impl PositionSource for Unlogged<'_> {
+    fn position(&mut self, start_frame: u64) -> Result<Params, RenderError> {
+        Ok(self.0.position_at_frame(start_frame))
+    }
+}

@@ -4,12 +4,15 @@ pub mod commands;
 pub mod dto;
 pub mod error;
 pub mod presets;
+pub mod render;
 pub mod throttle;
 
-use tauri::{Builder, Manager as _, Runtime};
+use offline_render::engine::TestEnginePolicy;
+use tauri::{Builder, Manager as _, RunEvent, Runtime};
 
 use crate::commands::Presets;
 use crate::presets::PresetStore;
+use crate::render::RenderJobs;
 
 /// command を登録する。テストの mock runtime でも同じ登録を使う。
 pub fn register_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
@@ -40,8 +43,15 @@ pub fn run() {
         .setup(|app| {
             let directory = app.path().app_data_dir()?.join("presets");
             app.manage(Presets::new(PresetStore::new(directory)));
+            // HRTF でない代替は使わない。HRTF のないビルドの変換は失敗にする。
+            app.manage(RenderJobs::new(TestEnginePolicy::Deny));
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while running tauri application")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                app.state::<RenderJobs>().shutdown();
+            }
+        });
 }

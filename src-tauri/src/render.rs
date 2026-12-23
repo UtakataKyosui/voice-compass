@@ -1,0 +1,302 @@
+//! 変換ジョブ（e05-desktop-ui の file-render-ui、Issue #92）。
+//!
+//! command は待たずに返り、変換は別のスレッドで [`offline_render`] が行う。同時に走るのは 1 件で、
+//! Live の実行中は始めない。取消は次の block の境界で受け付け、writer を閉じた後に `cancelled` を
+//! 通知する。UI に PCM は送らない。
+
+use std::ops::ControlFlow;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread::{self, JoinHandle};
+use std::time::Instant;
+
+use audio_io::{Overwrite, WavError, WavErrorKind};
+use effects::ChainSettings;
+use offline_render::convert::{RenderError, TailMode};
+use offline_render::engine::{EngineError, TestEnginePolicy};
+use offline_render::job::{
+    FailureKind, JobError, Placement, Progress, Request, TrajectorySource, render_file_observed,
+};
+use offline_render::output::GainDb;
+use serde_json::json;
+
+use crate::dto::{
+    PlacementDto, RenderProgressEvent, RenderState, SCHEMA_VERSION, StartRenderRequest, ToneDto,
+};
+use crate::error::{ErrorCode, IpcError};
+use crate::throttle::{RENDER_PROGRESS_INTERVAL, Throttle};
+
+/// `render_progress` の送り先。
+pub trait RenderEvents: Send + Sync + 'static {
+    /// 変換のスレッドから呼ぶ。
+    fn render_progress(&self, event: RenderProgressEvent);
+}
+
+/// 実行中の job。
+#[derive(Debug)]
+struct Running {
+    job_id: u64,
+    cancel: Arc<AtomicBool>,
+}
+
+#[derive(Debug, Default)]
+struct State {
+    last_job_id: u64,
+    running: Option<Running>,
+    worker: Option<JoinHandle<()>>,
+}
+
+#[derive(Debug, Default)]
+struct Shared {
+    state: Mutex<State>,
+    live_running: AtomicBool,
+    /// アプリの終了中は event を送らない。
+    closing: AtomicBool,
+}
+
+impl Shared {
+    fn lock(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// 変換ジョブの管理。
+#[derive(Debug)]
+pub struct RenderJobs {
+    shared: Arc<Shared>,
+    engine_policy: TestEnginePolicy,
+}
+
+fn invalid(code: ErrorCode, message: impl Into<String>) -> IpcError {
+    IpcError::new(code, message)
+}
+
+fn wav_error(error: &WavError) -> ErrorCode {
+    match error {
+        WavError::SamePath => ErrorCode::PathConflict,
+        WavError::OutputExists => ErrorCode::OutputExists,
+        _ => match error.kind() {
+            WavErrorKind::Input => ErrorCode::InvalidInput,
+            WavErrorKind::Io => ErrorCode::IoFailed,
+            WavErrorKind::Internal => ErrorCode::DspFailed,
+        },
+    }
+}
+
+/// 変換の失敗を UI の code にする。
+fn job_error(error: &JobError) -> IpcError {
+    let code = match error {
+        JobError::Params(_) => ErrorCode::InvalidPosition,
+        JobError::Trajectory(_) => ErrorCode::InvalidTrajectory,
+        JobError::PathConflict(_) => ErrorCode::PathConflict,
+        JobError::SidecarExists(_) => ErrorCode::OutputExists,
+        JobError::Engine(EngineError::HrtfUnavailable) => {
+            // CLI 向けの案内（--allow-test-engine）は出さない。
+            return invalid(
+                ErrorCode::HrtfUnavailable,
+                "このビルドには HRTF エンジンがないため、変換できません",
+            );
+        }
+        JobError::Engine(EngineError::Prepare(_)) | JobError::Render(RenderError::Dsp(_)) => {
+            ErrorCode::DspFailed
+        }
+        JobError::Render(RenderError::Wav(wav)) => wav_error(wav),
+        JobError::TrajectoryFile(_) if error.kind() == FailureKind::Input => {
+            ErrorCode::InvalidTrajectory
+        }
+        JobError::TrajectoryFile(_)
+        | JobError::Sidecar(_)
+        | JobError::Render(RenderError::PositionLog(_)) => ErrorCode::IoFailed,
+        JobError::Render(RenderError::Cancelled) => ErrorCode::Internal,
+    };
+    let ipc = invalid(code, error.to_string());
+    match error {
+        JobError::Trajectory(trajectory) => ipc.with_details(json!({
+            "field": trajectory.field,
+            "reason": trajectory.reason.code(),
+        })),
+        _ => ipc,
+    }
+}
+
+/// 検証済みの DTO を変換の指定にする。
+fn job_request(
+    request: StartRenderRequest,
+    engine_policy: TestEnginePolicy,
+) -> Result<(Request, Option<ChainSettings>), IpcError> {
+    let placement = match request.placement {
+        PlacementDto::Fixed { position } => Placement::Fixed(position.params()?),
+        PlacementDto::TrajectoryFile { path } => {
+            Placement::TrajectoryWithoutLog(TrajectorySource::File(PathBuf::from(path)))
+        }
+        PlacementDto::TrajectoryJson { json } => {
+            Placement::TrajectoryWithoutLog(TrajectorySource::Json(json))
+        }
+    };
+    let tone = request.tone.map(ToneDto::chain_settings).transpose()?;
+    let job = Request {
+        input: PathBuf::from(request.input),
+        output: PathBuf::from(request.output),
+        placement,
+        tail: TailMode::Preserve,
+        gain: GainDb::default(),
+        overwrite: if request.overwrite {
+            Overwrite::Replace
+        } else {
+            Overwrite::Deny
+        },
+        engine_policy,
+    };
+    Ok((job, tone))
+}
+
+/// 1 件の変換を実行して、途中経過を送り、終わりの event を返す。
+fn render_job(
+    job_id: u64,
+    request: &Request,
+    tone: Option<&ChainSettings>,
+    shared: &Shared,
+    cancel: &AtomicBool,
+    events: &dyn RenderEvents,
+) -> RenderProgressEvent {
+    let mut event = RenderProgressEvent {
+        schema_version: SCHEMA_VERSION,
+        job_id,
+        state: RenderState::Running,
+        processed_frames: 0,
+        total_frames: 0,
+        error: None,
+    };
+    let mut throttle = Throttle::new(RENDER_PROGRESS_INTERVAL);
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        render_file_observed(request, tone, &mut |progress: Progress| {
+            event.processed_frames = progress.processed_frames;
+            event.total_frames = progress.total_frames;
+            if cancel.load(Ordering::SeqCst) {
+                return ControlFlow::Break(());
+            }
+            if !shared.closing.load(Ordering::SeqCst) && throttle.admit(Instant::now()) {
+                events.render_progress(event.clone());
+            }
+            ControlFlow::Continue(())
+        })
+    }));
+    match result {
+        Ok(Ok(outcome)) => {
+            event.state = RenderState::Completed;
+            event.processed_frames = outcome.lengths.input_frames;
+            event.total_frames = outcome.lengths.input_frames;
+        }
+        Ok(Err(error)) if error.kind() == FailureKind::Cancelled => {
+            event.state = RenderState::Cancelled;
+        }
+        Ok(Err(error)) => {
+            event.state = RenderState::Failed;
+            event.error = Some(job_error(&error));
+        }
+        Err(_) => {
+            event.state = RenderState::Failed;
+            event.error = Some(invalid(ErrorCode::Internal, "変換が異常終了しました"));
+        }
+    }
+    event
+}
+
+impl RenderJobs {
+    /// アプリは [`TestEnginePolicy::Deny`] を渡す。HRTF のないビルドの変換は失敗にする。
+    #[must_use]
+    pub fn new(engine_policy: TestEnginePolicy) -> Self {
+        Self {
+            shared: Arc::new(Shared::default()),
+            engine_policy,
+        }
+    }
+
+    /// Live の実行状態を知らせる（Issue #86 の worker が呼ぶ）。実行中は変換を始めない。
+    #[expect(clippy::fn_params_excessive_bools, reason = "実行中かどうかの 1 値")]
+    pub fn set_live_running(&self, running: bool) {
+        self.shared.live_running.store(running, Ordering::SeqCst);
+    }
+
+    /// 変換を始めて、すぐに job の番号を返す。
+    ///
+    /// # Errors
+    /// Live の実行中は `live_running`、別の変換の実行中は `render_busy`。
+    pub fn start(
+        &self,
+        request: StartRenderRequest,
+        events: Arc<dyn RenderEvents>,
+    ) -> Result<u64, IpcError> {
+        let (request, tone) = job_request(request, self.engine_policy)?;
+        let mut state = self.shared.lock();
+        if self.shared.live_running.load(Ordering::SeqCst) {
+            return Err(invalid(
+                ErrorCode::LiveRunning,
+                "Live の実行中は変換できません。Live を停止してください",
+            ));
+        }
+        if let Some(running) = &state.running {
+            return Err(invalid(ErrorCode::RenderBusy, "別の変換が実行中です")
+                .with_details(json!({ "job_id": running.job_id })));
+        }
+        let job_id = state.last_job_id + 1;
+        let cancel = Arc::new(AtomicBool::new(false));
+        let (shared, flag) = (Arc::clone(&self.shared), Arc::clone(&cancel));
+        let worker = thread::Builder::new()
+            .name("offline-render".to_owned())
+            .spawn(move || {
+                let event = render_job(
+                    job_id,
+                    &request,
+                    tone.as_ref(),
+                    &shared,
+                    &flag,
+                    events.as_ref(),
+                );
+                // 終わりの event を受けた UI がすぐ次を始められるように、先に空ける。
+                shared.lock().running = None;
+                if !shared.closing.load(Ordering::SeqCst) {
+                    events.render_progress(event);
+                }
+            })
+            .map_err(|error| invalid(ErrorCode::Internal, error.to_string()))?;
+        state.last_job_id = job_id;
+        state.running = Some(Running { job_id, cancel });
+        state.worker = Some(worker);
+        Ok(job_id)
+    }
+
+    /// 取消を頼む。変換は次の block の境界で止まり、`cancelled` を送る。
+    ///
+    /// # Errors
+    /// 実行中の job でなければ `unknown_job`。
+    pub fn cancel(&self, job_id: u64) -> Result<(), IpcError> {
+        match &self.shared.lock().running {
+            Some(running) if running.job_id == job_id => {
+                running.cancel.store(true, Ordering::SeqCst);
+                Ok(())
+            }
+            _ => Err(invalid(ErrorCode::UnknownJob, "実行中の変換ではありません")
+                .with_details(json!({ "job_id": job_id }))),
+        }
+    }
+
+    /// アプリの終了時に、実行中の変換を取り消して、スレッドの終了を待つ。
+    pub fn shutdown(&self) {
+        self.shared.closing.store(true, Ordering::SeqCst);
+        let worker = {
+            let mut state = self.shared.lock();
+            if let Some(running) = &state.running {
+                running.cancel.store(true, Ordering::SeqCst);
+            }
+            state.worker.take()
+        };
+        // ロックを持たずに待つ。worker は終わりにロックを取る。
+        if let Some(worker) = worker {
+            // worker の panic は `render_job` が捕まえるので、失敗は起きない。
+            drop(worker.join());
+        }
+    }
+}

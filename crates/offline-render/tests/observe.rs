@@ -8,7 +8,7 @@ use audio_io::Overwrite;
 use offline_render::convert::{BLOCK_FRAMES, TailMode};
 use offline_render::engine::TestEnginePolicy;
 use offline_render::job::{
-    FailureKind, Placement, Progress, Request, render_file, render_file_observed,
+    FailureKind, Placement, Progress, Request, TrajectorySource, render_file, render_file_observed,
 };
 use offline_render::output::GainDb;
 use tempfile::TempDir;
@@ -115,7 +115,7 @@ fn assert_cancel_leaves_no_trace(placement: Placement, stop_at: usize) {
             path: dir.path().join("path.json"),
             log,
         },
-        fixed @ Placement::Fixed(_) => fixed,
+        other => other,
     };
     let mut calls = 0;
     let error = render_file_observed(&request(dir.path(), placement), None, &mut |_| {
@@ -153,4 +153,69 @@ fn cancel_keeps_the_existing_sidecar_files() {
         };
         assert_cancel_leaves_no_trace(placement, stop_at);
     }
+}
+
+/// 左から右へ 1 回動く軌跡。
+const PASS: &str = r#"{"schema_version":1,"keyframes":[
+    {"time_s":0,"azimuth_deg":-90,"elevation_deg":0,"distance_m":1},
+    {"time_s":0.06,"azimuth_deg":90,"elevation_deg":0,"distance_m":1}]}"#;
+
+#[test]
+fn a_trajectory_without_log_writes_the_same_audio_and_only_the_wav() {
+    let dir = TempDir::new().expect("tempdir");
+    write_input(&dir.path().join("in.wav"));
+    let path = dir.path().join("path.json");
+    std::fs::write(&path, PASS).expect("書ける");
+    let logged = Placement::Trajectory {
+        path: path.clone(),
+        log: None,
+    };
+    render_file(&request(dir.path(), logged)).expect("変換できる");
+    let expected = std::fs::read(dir.path().join("out.wav")).expect("読める");
+    for name in ["out.wav", "out.positions.jsonl", "out.trajectory.json"] {
+        std::fs::remove_file(dir.path().join(name)).expect("消せる");
+    }
+
+    for source in [
+        TrajectorySource::File(path),
+        TrajectorySource::Json(PASS.to_owned()),
+    ] {
+        let placement = Placement::TrajectoryWithoutLog(source);
+        render_file(&request(dir.path(), placement)).expect("変換できる");
+        let names: Vec<_> = files(dir.path())
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect();
+        assert_eq!(
+            names,
+            ["in.wav", "out.wav", "path.json"],
+            "ログも写しもない"
+        );
+        let output = std::fs::read(dir.path().join("out.wav")).expect("読める");
+        assert_eq!(output, expected, "同じ音");
+    }
+}
+
+#[test]
+fn a_trajectory_without_log_is_still_checked() {
+    let dir = TempDir::new().expect("tempdir");
+    write_input(&dir.path().join("in.wav"));
+    let late = PASS.replace("0.06", "60");
+    for (source, kind) in [
+        (TrajectorySource::Json(late), FailureKind::Input),
+        (TrajectorySource::Json("{}".to_owned()), FailureKind::Input),
+        (
+            TrajectorySource::File(dir.path().join("none.json")),
+            FailureKind::Io,
+        ),
+        (
+            TrajectorySource::File(dir.path().join("out.wav")),
+            FailureKind::Input,
+        ),
+    ] {
+        let placement = Placement::TrajectoryWithoutLog(source);
+        let error = render_file(&request(dir.path(), placement)).expect_err("拒否する");
+        assert_eq!(error.kind(), kind, "{error}");
+    }
+    assert!(!dir.path().join("out.wav").exists(), "出力を作らない");
 }

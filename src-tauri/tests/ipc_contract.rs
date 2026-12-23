@@ -3,6 +3,7 @@
 //! `tests/fixtures/ipc/` の JSON は `src/ipc/contract.test.ts` も読む。両方が同じ値として解釈する
 //! ことで、Rust の DTO と TypeScript の型がずれないようにする。
 
+use offline_render::engine::TestEnginePolicy;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -19,6 +20,7 @@ use voice_compass_lib::dto::{
 };
 use voice_compass_lib::error::{ErrorCode, IpcError};
 use voice_compass_lib::presets::PresetStore;
+use voice_compass_lib::render::RenderJobs;
 
 fn fixture(text: &str) -> Value {
     serde_json::from_str(text).expect("fixture は JSON")
@@ -120,7 +122,7 @@ fn the_error_codes_are_exactly_those_of_the_fixture() {
 /// preset の保存先を一時ディレクトリにした mock のアプリ。
 struct App {
     window: WebviewWindow<MockRuntime>,
-    _directory: TempDir,
+    directory: TempDir,
 }
 
 fn app() -> App {
@@ -131,13 +133,11 @@ fn app() -> App {
     app.manage(Presets::new(PresetStore::new(
         directory.path().to_path_buf(),
     )));
+    app.manage(RenderJobs::new(TestEnginePolicy::Deny));
     let window = WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default())
         .build()
         .expect("window を作れる");
-    App {
-        window,
-        _directory: directory,
-    }
+    App { window, directory }
 }
 
 /// UI と同じ名前と引数で invoke する。失敗は `Err` に内容を返す。
@@ -163,14 +163,7 @@ fn invoke(app: &App, command: &str, body: Value) -> Result<Value, Value> {
 }
 
 /// まだ処理がない command。
-const PENDING: [&str; 6] = [
-    "list_devices",
-    "start_live",
-    "stop_live",
-    "set_parameters",
-    "start_render",
-    "cancel_render",
-];
+const PENDING: [&str; 4] = ["list_devices", "start_live", "stop_live", "set_parameters"];
 
 #[test]
 fn every_command_is_registered_and_pending_ones_never_report_false_success() {
@@ -246,4 +239,24 @@ fn neither_shell_nor_opener_is_allowed_or_linked() {
     for plugin in ["tauri-plugin-shell", "tauri-plugin-opener"] {
         assert!(!manifest.contains(plugin), "{plugin} を削除する");
     }
+}
+
+#[test]
+fn render_commands_return_a_job_id_and_reject_unknown_jobs() {
+    let app = app();
+    let directory = app.directory.path();
+    let request = json!({ "request": {
+        "schema_version": 1,
+        "input": directory.join("missing.wav"),
+        "output": directory.join("out.wav"),
+        "placement": { "kind": "fixed", "position": {
+            "azimuth_deg": 0.0, "elevation_deg": 0.0, "distance_m": 1.0 } },
+        "overwrite": false,
+        "tone": null,
+    } });
+    let started = invoke(&app, "start_render", request).expect("job を返す");
+    assert_eq!(started, json!({ "job_id": 1 }), "job_id はすぐに返る");
+    let cancel = json!({ "request": { "schema_version": 1, "job_id": 99 } });
+    let error = invoke(&app, "cancel_render", cancel).expect_err("知らない job");
+    assert_eq!(error["code"], "unknown_job", "{error}");
 }

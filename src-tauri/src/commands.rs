@@ -3,18 +3,29 @@
 //! 引数は検証してから使う。まだ動かない command は、検証の後に `not_implemented` を返し、
 //! 成功に見せない。
 
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde_json::Value;
-use tauri::State;
+use tauri::{AppHandle, Emitter as _, Runtime, State};
 
 use crate::dto::{
-    CancelRenderRequest, DeletePresetRequest, DeviceList, PresetList, SavePresetRequest,
-    SetParametersRequest, StartLiveRequest, StartRenderRequest, StartRenderResponse,
-    StopLiveRequest, decode,
+    CancelRenderRequest, DeletePresetRequest, DeviceList, PresetList, RenderProgressEvent,
+    SavePresetRequest, SetParametersRequest, StartLiveRequest, StartRenderRequest,
+    StartRenderResponse, StopLiveRequest, decode,
 };
 use crate::error::IpcError;
 use crate::presets::PresetStore;
+use crate::render::{RenderEvents, RenderJobs};
+
+/// `render_progress` を `WebView` に送る。
+struct WebviewEvents<R: Runtime>(AppHandle<R>);
+
+impl<R: Runtime> RenderEvents for WebviewEvents<R> {
+    fn render_progress(&self, event: RenderProgressEvent) {
+        // 送れないのはアプリの終了中だけで、知らせる先がない。
+        drop(self.0.emit("render_progress", event));
+    }
+}
 
 /// command が共有する preset の保存先。
 #[derive(Debug)]
@@ -75,22 +86,37 @@ pub fn set_parameters(request: Value) -> Result<(), IpcError> {
     pending::<SetParametersRequest, _>("set_parameters", request)
 }
 
-/// 変換を始める。
+/// 変換を始めて、job の番号をすぐに返す。
 ///
 /// # Errors
-/// この版では `not_implemented`。引数があれば先に検証する。
+/// 引数の不正と、[`RenderJobs::start`] の失敗。
 #[tauri::command]
-pub fn start_render(request: Value) -> Result<StartRenderResponse, IpcError> {
-    pending::<StartRenderRequest, _>("start_render", request)
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri の command は State を値で受ける"
+)]
+pub fn start_render<R: Runtime>(
+    request: Value,
+    app: AppHandle<R>,
+    jobs: State<'_, RenderJobs>,
+) -> Result<StartRenderResponse, IpcError> {
+    let request = decode::<StartRenderRequest>(request)?;
+    let job_id = jobs.start(request, Arc::new(WebviewEvents(app)))?;
+    Ok(StartRenderResponse { job_id })
 }
 
 /// 変換を取り消す。
 ///
 /// # Errors
-/// この版では `not_implemented`。引数があれば先に検証する。
+/// 引数の不正と、[`RenderJobs::cancel`] の失敗。
 #[tauri::command]
-pub fn cancel_render(request: Value) -> Result<(), IpcError> {
-    pending::<CancelRenderRequest, _>("cancel_render", request)
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri の command は State を値で受ける"
+)]
+pub fn cancel_render(request: Value, jobs: State<'_, RenderJobs>) -> Result<(), IpcError> {
+    let request = decode::<CancelRenderRequest>(request)?;
+    jobs.cancel(request.job_id)
 }
 
 /// preset の一覧。

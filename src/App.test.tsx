@@ -74,18 +74,15 @@ describe("キーボードでの移動", () => {
 });
 
 describe("未対応の表示", () => {
-  it.each(["Live", "File"])(
-    "%s 画面は未対応と示し、動くように見える操作を置かない",
-    async (name) => {
-      const user = userEvent.setup();
-      render(<App />);
-      await user.click(navButton(name));
+  it.each(["Live"])("%s 画面は未対応と示し、動くように見える操作を置かない", async (name) => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(navButton(name));
 
-      const main = screen.getByRole("main");
-      expect(within(main).getByText("未対応")).toBeTruthy();
-      expect(within(main).queryByRole("button")).toBeNull();
-    },
-  );
+    const main = screen.getByRole("main");
+    expect(within(main).getByText("未対応")).toBeTruthy();
+    expect(within(main).queryByRole("button")).toBeNull();
+  });
 });
 
 describe("Settings", () => {

@@ -4179,7 +4179,10 @@ name = "voice-compass"
 version = "0.1.0"
 dependencies = [
  "audio-core",
+ "audio-io",
  "effects",
+ "hound",
+ "offline-render",
  "preset",
  "serde",
  "serde_json",
