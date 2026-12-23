@@ -13,7 +13,7 @@
 
 ## 3. 制御と安全（live-control、live-safety）
 
-- [ ] 3.1 バージョン付き snapshot と coalesce、block 境界での適用（#67）
+- [x] 3.1 バージョン付き snapshot と coalesce、block 境界での適用（#67。移動中の聞こえ方は未実測）
 - [ ] 3.2 状態機械、Faulted の条件、開始時ミュートと Unmute ramp、出力 peak 制限（#71）
 - [ ] 3.3 切断・権限拒否・レート変更での安全停止と自動再生しないこと、停止/開始 20 回（#70）
 

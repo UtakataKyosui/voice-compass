@@ -5,7 +5,7 @@ use audio_core::Params;
 use live_audio::fake::{FakeBackend, ManualRunner, device, range_48k};
 use live_audio::{
     Direction, InputSamples, OutputSamples, Pipeline, PipelineConfig, Progress, SampleType,
-    hrtf_factory,
+    Settings, hrtf_factory,
 };
 
 /// 方位 `azimuth_deg` に置いた 1kHz をライブ経路に通し、起動の後の左右のエネルギーを返す。
@@ -19,10 +19,13 @@ fn energies(azimuth_deg: f32) -> (f32, f32) {
         ),
     ]);
     let runner = ManualRunner::default();
-    let position = Params {
-        azimuth_deg,
-        elevation_deg: 0.0,
-        distance_m: 1.0,
+    let settings = Settings {
+        position: Params {
+            azimuth_deg,
+            elevation_deg: 0.0,
+            distance_m: 1.0,
+        },
+        ..Settings::default()
     };
     let mut pipeline = Pipeline::open(
         &backend,
@@ -33,7 +36,7 @@ fn energies(azimuth_deg: f32) -> (f32, f32) {
         },
         &mut runner.clone(),
         hrtf_factory(),
-        position,
+        settings,
         |ring| ring,
     )
     .expect("開ける");

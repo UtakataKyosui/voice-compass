@@ -10,9 +10,10 @@ use std::sync::mpsc::{Receiver, TryRecvError, sync_channel};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use audio_core::{AudioProcessor, Params};
+use audio_core::AudioProcessor;
 
 use crate::SAMPLE_RATE_HZ;
+use crate::control::{AppliedSettings, Settings, SettingsReceiver};
 use crate::convert::DeviceSample;
 use crate::error::LiveError;
 use crate::ring::{FrameConsumer, FrameProducer};
@@ -35,6 +36,7 @@ pub struct WorkerStatus {
     // f64 の bit 表現。
     correction_ppm_bits: AtomicU64,
     failed: AtomicBool,
+    applied_version: AtomicU64,
 }
 
 impl WorkerStatus {
@@ -56,6 +58,12 @@ impl WorkerStatus {
         f64::from_bits(self.correction_ppm_bits.load(Ordering::Relaxed))
     }
 
+    /// worker が適用した設定の最後のバージョン。更新がなければ 0。
+    #[must_use]
+    pub fn applied_version(&self) -> u64 {
+        self.applied_version.load(Ordering::Acquire)
+    }
+
     /// DSP かリサンプラーが失敗して、worker が処理を止めた。
     #[must_use]
     pub fn failed(&self) -> bool {
@@ -73,8 +81,10 @@ pub struct WorkerLaunch<P> {
     pub output: FrameProducer<[f32; 2]>,
     /// DSP block の長さ。
     pub block: BlockSize,
-    /// 音源の位置。
-    pub position: Params,
+    /// 起動時の設定。
+    pub settings: Settings,
+    /// 以後の設定の受け口。
+    pub updates: SettingsReceiver,
     /// 観測値の書き先。
     pub status: Arc<WorkerStatus>,
 }
@@ -94,7 +104,7 @@ impl<P: AudioProcessor> WorkerLaunch<P> {
     ///
     /// processor の prepare か resampler の初期化に失敗したとき。
     pub fn build(self) -> Result<DspWorker<P>, LiveError> {
-        self.position.validate()?;
+        let settings = AppliedSettings::new(self.settings, self.updates)?;
         let frames = self.block.frames();
         let mut processor = (self.factory)();
         processor.prepare(SAMPLE_RATE_HZ, frames)?;
@@ -103,7 +113,7 @@ impl<P: AudioProcessor> WorkerLaunch<P> {
             processor,
             output: self.output,
             status: self.status,
-            position: self.position,
+            settings,
             mono: vec![0.0; frames],
             left: vec![0.0; frames],
             right: vec![0.0; frames],
@@ -117,7 +127,7 @@ pub struct DspWorker<P> {
     processor: P,
     output: FrameProducer<[f32; 2]>,
     status: Arc<WorkerStatus>,
-    position: Params,
+    settings: AppliedSettings,
     mono: Vec<f32>,
     left: Vec<f32>,
     right: Vec<f32>,
@@ -157,8 +167,16 @@ impl<P: AudioProcessor> DspWorker<P> {
                 *slot = sample.to_internal();
             }
             let started = Instant::now();
+            // 設定は block の先頭でだけ適用する。
+            if let Some(version) = self.settings.begin_block() {
+                self.status
+                    .applied_version
+                    .store(version, Ordering::Release);
+            }
+            let position = self.settings.next_position(self.mono.len());
             self.processor
-                .process(&self.mono, &mut self.left, &mut self.right, &self.position)?;
+                .process(&self.mono, &mut self.left, &mut self.right, &position)?;
+            self.settings.apply_gain(&mut self.left, &mut self.right);
             let nanos = u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
             self.status
                 .worst_block_nanos

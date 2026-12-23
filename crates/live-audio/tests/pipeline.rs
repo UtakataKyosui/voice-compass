@@ -8,7 +8,8 @@ use audio_core::{AudioError, AudioProcessor, ErrorCode, FlushResult, Params, Tim
 use live_audio::fake::{FakeBackend, ManualRunner, PanProcessor, device, range_48k};
 use live_audio::{
     BlockSize, Direction, InputSamples, LiveError, OutputSamples, PREFILL_FRAMES, Pipeline,
-    PipelineConfig, ProcessorFactory, Progress, RING_CAPACITY_FRAMES, SampleType, ThreadRunner,
+    PipelineConfig, ProcessorFactory, Progress, RING_CAPACITY_FRAMES, SampleType, Settings,
+    ThreadRunner,
 };
 
 const CALLBACK: usize = 480;
@@ -33,11 +34,14 @@ fn config(block: BlockSize) -> PipelineConfig {
     }
 }
 
-fn position(azimuth_deg: f32) -> Params {
-    Params {
-        azimuth_deg,
-        elevation_deg: 0.0,
-        distance_m: 1.0,
+fn position(azimuth_deg: f32) -> Settings {
+    Settings {
+        position: Params {
+            azimuth_deg,
+            elevation_deg: 0.0,
+            distance_m: 1.0,
+        },
+        ..Settings::default()
     }
 }
 
