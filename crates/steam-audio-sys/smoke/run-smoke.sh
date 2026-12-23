@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Steam Audio 4.8.1 の smoke（docs/spikes/steam-audio-arm64.md の 6 章）を実行し、ログを残す。
 #
-# 使い方: run-smoke.sh <展開済み SDK のルート> <ログの出力先> [SDK の zip]
+# 使い方: run-smoke.sh [--verify-only] <展開済み SDK のルート> <ログの出力先> [SDK の zip]
+#
+# --verify-only は SHA-256 の照合までで終わり、SDK を読み込まない（sdk-integration.sh が使う）。
 #
 # 対応: macOS arm64 と Linux x86_64。出力先は空か未作成であること（過去のログを上書きしない）。
 # SDK の zip を渡すと、zip の SHA-256 も照合する。失敗はすべて終了コード 0 以外になる。
@@ -16,8 +18,13 @@ ZIP_SHA256=4a0aa5ec1176f38f0b0993a37c2259d9e86f27e22d5e24f83ec4c3cb9a1d5449
 OSX_LIB_SHA256=7cedf26c7e1fdb378971989236c52af6723246226381f14da855a028f142f92c
 LINUX_LIB_SHA256=faf7c4d69e0f104366f6553cda38d3f946f761f7db223baf12663f6fbf2387da
 
+verify_only=0
+if [[ "${1:-}" == "--verify-only" ]]; then
+  verify_only=1
+  shift
+fi
 if [[ $# -lt 2 || $# -gt 3 ]]; then
-  echo "usage: $0 <sdk_dir> <out_dir> [sdk_zip]" >&2
+  echo "usage: $0 [--verify-only] <sdk_dir> <out_dir> [sdk_zip]" >&2
   exit 2
 fi
 sdk_dir=$(cd "$1" && pwd)
@@ -113,6 +120,10 @@ if [[ -n "$zip" ]]; then
   [[ "$zip_actual" == "$ZIP_SHA256" ]] || fail "zip の SHA-256 が一致しません: $zip_actual"
 else
   echo "sdk_zip_sha256: 未照合（zip を渡していない）" >>"$out_dir/environment.txt"
+fi
+if [[ $verify_only -eq 1 ]]; then
+  echo "SDK の SHA-256 の照合が通った"
+  exit 0
 fi
 
 {
