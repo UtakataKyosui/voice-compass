@@ -1,6 +1,6 @@
 ## 1. chain と遅延（dsp-chain）
 
-- [ ] 1.1 `crates/effects` を作り、共通 chain の順序と HRTF 100% wet、遅延と tail の合算、オフラインの補償を実装する（04-01、#74）
+- [x] 1.1 `crates/effects` を作り、共通 chain の順序と HRTF 100% wet、遅延と tail の合算、オフラインの補償を実装する（04-01、#74）
 
 ## 2. エフェクト（asmr-effects、output-limiter）
 

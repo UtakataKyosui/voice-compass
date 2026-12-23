@@ -10,6 +10,7 @@ use std::path::{Component, Path, PathBuf};
 
 use audio_core::{AudioError, Params};
 use audio_io::{Overwrite, WavError, WavErrorKind, WavReader, WavWriter, WriteOptions};
+use effects::{Chain, ChainSettings};
 use trajectory::{Trajectory, TrajectoryError};
 
 use crate::convert::{Lengths, PositionSource, RenderError, TailMode, convert};
@@ -257,12 +258,14 @@ struct Session<'a> {
     engine: engine::Engine,
     writer: WavWriter,
     request: &'a Request,
+    /// 出力段で掛けるゲイン。chain を通すときは chain が掛けるので 1 倍にする。
+    gain: GainDb,
 }
 
 impl Session<'_> {
     /// 変換して書き、確定はしない。
     fn convert(&mut self, positions: &mut impl PositionSource) -> Result<Outcome, JobError> {
-        let mut stage = OutputStage::new(&mut self.writer, self.request.gain)
+        let mut stage = OutputStage::new(&mut self.writer, self.gain)
             .map_err(|error| JobError::Render(error.into()))?;
         let lengths = convert(
             &mut self.reader,
@@ -315,6 +318,23 @@ impl Session<'_> {
 /// 指定、入力、軌跡、processor、DSP、書き出しのいずれかの失敗。失敗した場合は出力を作らず、
 /// 既存の出力を変えない。
 pub fn render_file(request: &Request) -> Result<Outcome, JobError> {
+    render(request, None)
+}
+
+/// [`render_file`] と同じ変換を、共通 DSP chain（[`Chain`]）を通して行う。ライブ処理と同じ実装を
+/// 使う。ゲインは chain が limiter の前で掛けるので、`request.gain` は使わず
+/// `settings.master_gain` を使う。chain が先に制限するので、`limited_samples` は通常 0 になる。
+///
+/// # Errors
+/// [`render_file`] と同じ。
+pub fn render_file_with_chain(
+    request: &Request,
+    settings: &ChainSettings,
+) -> Result<Outcome, JobError> {
+    render(request, Some(*settings))
+}
+
+fn render(request: &Request, chain: Option<ChainSettings>) -> Result<Outcome, JobError> {
     let source = load(request)?;
     let reader = WavReader::open(&request.input)?;
     if let Source::Trajectory(loaded) = &source {
@@ -324,7 +344,17 @@ pub fn render_file(request: &Request) -> Result<Outcome, JobError> {
             .map_err(JobError::Trajectory)?;
         check_paths(request, loaded)?;
     }
-    let engine = engine::create(request.engine_policy).map_err(JobError::Engine)?;
+    let engine = match chain {
+        None => engine::create(request.engine_policy),
+        Some(settings) => engine::create_with(request.engine_policy, &|hrtf| {
+            Box::new(Chain::new(hrtf, settings))
+        }),
+    };
+    let engine = engine.map_err(JobError::Engine)?;
+    let gain = match chain {
+        None => request.gain,
+        Some(_) => GainDb::UNITY,
+    };
     let options = WriteOptions {
         input: Some(&request.input),
         overwrite: request.overwrite,
@@ -344,6 +374,7 @@ pub fn render_file(request: &Request) -> Result<Outcome, JobError> {
         engine,
         writer,
         request,
+        gain,
     };
     match source {
         Source::Trajectory(loaded) => session.render_trajectory(&loaded),

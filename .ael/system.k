@@ -132,7 +132,11 @@ ael.Component("steam_audio_sys") {
 }
 
 impl.Bind(ref.component("dsp_core")) {
-    owns = [impl.glob("crates/audio-core/**"), impl.glob("crates/spatial-dsp/**")]
+    owns = [
+        impl.glob("crates/audio-core/**")
+        impl.glob("crates/spatial-dsp/**")
+        impl.glob("crates/effects/**")
+    ]
 }
 
 impl.Bind(ref.component("steam_audio_sys")) {
@@ -701,6 +705,22 @@ ael.Operation(ref.component("dsp_core"), "process_chain") {
         "non_finite_output" = "段の途中で NaN/Inf が生じた。出力をミュートしてエラーを返す。"
         "invalid_coefficients" = "EQ の係数が NaN か不安定極になる。設定を拒否し、旧設定のまま処理を続ける。"
     }
+}
+
+impl.Bind(ref.component("dsp_core").operation("process_chain")) {
+    code = [
+        impl.symbol("Chain::process", "crates/effects/src/chain.rs")
+        impl.symbol("Chain::flush", "crates/effects/src/chain.rs")
+    ]
+    verified_by = [
+        impl.symbol("stages_run_in_the_fixed_order", "crates/effects/src/chain/tests.rs")
+        impl.symbol("distance_gain_is_applied_once_through_the_chain", "crates/voice-compass-cli/tests/chain.rs")
+        impl.symbol("hrtf_output_is_fully_wet", "crates/effects/src/chain/tests.rs")
+        impl.symbol("latency_is_the_sum_of_hrtf_and_lookahead", "crates/effects/src/chain/tests.rs")
+        impl.symbol("block_size_does_not_change_the_output", "crates/effects/src/chain/tests.rs")
+        impl.symbol("non_finite_stage_output_mutes_and_faults", "crates/effects/src/chain/tests.rs")
+        impl.symbol("lookahead_is_compensated_in_offline_rendering", "crates/voice-compass-cli/tests/chain.rs")
+    ]
 }
 
 ael.Decision("e04_effects_in_dsp_core_preset_separate") {

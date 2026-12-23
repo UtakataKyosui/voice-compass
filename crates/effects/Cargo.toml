@@ -1,0 +1,13 @@
+[package]
+name = "effects"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+description = "ASMR 向けの共通 DSP chain と effect（Issue #11、E-04）。File IO、GUI、CLI には依存しない"
+
+[dependencies]
+audio-core.workspace = true
+
+[lints]
+workspace = true

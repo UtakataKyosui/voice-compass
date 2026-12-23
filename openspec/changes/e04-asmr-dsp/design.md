@@ -63,6 +63,18 @@ Orbit の軌跡は、仰角 0°、距離 1m で、正面→右→後ろ→左の
 HRTF を除いたエフェクト全体の 1 block の処理時間は、最悪値で block 時間（256 frames = 5.333ms）の 25%（約 1.33ms）以下とする。#10 にエフェクトの CPU の数値がないため、この change で定める。reverb ON を含めて測り、超えたら記録して ADR で目標を変えるか改善する。
 - 却下: HRTF を含む chain 全体で 50%、測ってから決める案
 
+### D10. input gain と master gain は -60〜0dB（実装時の判断、要レビュー）
+#11 は input gain と master gain の範囲を定めていない。増幅をしない保守的な範囲として、`vc-render` の出力ゲイン（E-01）と同じ -60〜0dB にし、同じ型 `GainDb` を使う。chain の既定はどちらも 0dB。
+- 却下: 正のゲインを許す案。入力が 1 を超え、HRTF に渡す前の制限が要る
+
+### D11. 距離 gain は HRTF の processor が掛ける（実装時の判断、要レビュー）
+距離 gain は E-02（#9）が HRTF の processor に実装していて、空間化の出力に掛ける（Steam Audio と試験用の代替の両方）。chain には段を足さず、位置（`Params`）をそのまま processor に渡すので、1 回だけ掛かる（`distance_gain_is_applied_once_through_the_chain` が 1m と 2m の比で確かめる）。D3 の「HRTF の前」とは掛ける場所が違う。距離が一定の間は線形なので同じ結果になるが、距離が変わる block の境界では、HRTF に残った前の block の応答にも新しい gain が掛かる。
+- 却下: chain に距離 gain の段を作る案。E-02 の実装と重複し、二重に掛かる
+
+### D12. chain の配線（実装時の判断、要レビュー）
+ファイル変換は `render_file_with_chain` が chain を使う。`vc-render` の引数からの指定は、どの Issue にもないので足さない（引数のない `render_file` は E-01 のまま）。ライブは `live-audio` に DSP worker がまだないので配線しない。worker は chain を `AudioProcessor` として block ごとに呼ぶ。limiter を外す設定は持たない。
+- 却下: `vc-render` の既定の経路を chain に置き換える案。E-01 の出力と `limited_samples` の意味が変わる
+
 ## Risks / Trade-offs
 
 - limiter の lookahead 240 frames（5ms）が live の E2E 遅延に加わる。E-03 の目標 p95 30ms に収まらない可能性がある
