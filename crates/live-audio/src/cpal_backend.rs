@@ -6,7 +6,8 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 
 use crate::SAMPLE_RATE_HZ;
 use crate::backend::{
-    AudioBackend, ErrorCallback, InputCallback, InputSamples, StreamErrorKind, StreamHandle,
+    AudioBackend, ErrorCallback, InputCallback, InputSamples, OutputCallback, OutputSamples,
+    StreamErrorKind, StreamHandle,
 };
 use crate::device::{ConfigRange, DeviceInfo, DirectionInfo, SampleKind, SampleType, StreamSpec};
 use crate::error::LiveError;
@@ -54,6 +55,36 @@ impl AudioBackend for CpalBackend {
                         SampleType::F32 => buffer.as_slice().map(InputSamples::F32),
                         SampleType::I16 => buffer.as_slice().map(InputSamples::I16),
                         SampleType::U16 => buffer.as_slice().map(InputSamples::U16),
+                    };
+                    if let Some(samples) = samples {
+                        data(samples);
+                    }
+                },
+                move |e| error(stream_error(e.kind())),
+                None,
+            )
+            .map_err(|e| map_error(&e))?;
+        Ok(Box::new(CpalStream(stream)))
+    }
+
+    fn open_output(
+        &self,
+        device_id: &str,
+        spec: StreamSpec,
+        mut data: OutputCallback,
+        mut error: ErrorCallback,
+    ) -> Result<Box<dyn StreamHandle>, LiveError> {
+        let device = find_device(device_id)?;
+        let stream = device
+            .build_output_stream_raw(
+                stream_config(spec),
+                sample_format(spec.sample_type),
+                move |buffer, _| {
+                    // 開くときに sample 型を指定しているので、合わない型は渡らない。
+                    let samples = match spec.sample_type {
+                        SampleType::F32 => buffer.as_slice_mut().map(OutputSamples::F32),
+                        SampleType::I16 => buffer.as_slice_mut().map(OutputSamples::I16),
+                        SampleType::U16 => buffer.as_slice_mut().map(OutputSamples::U16),
                     };
                     if let Some(samples) = samples {
                         data(samples);

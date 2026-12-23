@@ -7,7 +7,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use crate::SAMPLE_RATE_HZ;
 use crate::backend::{
-    AudioBackend, ErrorCallback, InputCallback, InputSamples, StreamErrorKind, StreamHandle,
+    AudioBackend, ErrorCallback, InputCallback, InputSamples, OutputCallback, OutputSamples,
+    StreamErrorKind, StreamHandle,
 };
 use crate::device::{
     ConfigRange, DeviceInfo, Direction, DirectionInfo, SampleKind, SampleType, StreamSpec,
@@ -62,12 +63,14 @@ struct Open<C> {
 #[derive(Default)]
 struct Streams {
     input: Option<Open<InputCallback>>,
+    output: Option<Open<OutputCallback>>,
 }
 
 impl std::fmt::Debug for Streams {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Streams")
             .field("input_open", &self.input.is_some())
+            .field("output_open", &self.output.is_some())
             .finish()
     }
 }
@@ -131,12 +134,29 @@ impl FakeBackend {
         }
     }
 
+    /// 開いている出力 stream の構成。閉じていれば `None`。
+    pub fn output_spec(&self) -> Option<StreamSpec> {
+        lock(&self.streams).output.as_ref().map(|open| open.spec)
+    }
+
+    /// 開始した出力 stream の callback を 1 回呼んで `samples` を埋めさせる。
+    /// 開始していなければ呼ばずに `false`。
+    pub fn drain_output(&self, samples: OutputSamples<'_>) -> bool {
+        match lock(&self.streams).output.as_mut() {
+            Some(open) if open.run == Run::Running => {
+                (open.data)(samples);
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// 開いている stream の error callback を呼ぶ。開いていなければ `false`。
     pub fn emit_error(&self, direction: Direction, kind: StreamErrorKind) -> bool {
         let mut streams = lock(&self.streams);
         let error = match direction {
             Direction::Input => streams.input.as_mut().map(|open| &mut open.error),
-            Direction::Output => None,
+            Direction::Output => streams.output.as_mut().map(|open| &mut open.error),
         };
         match error {
             Some(error) => {
@@ -172,7 +192,7 @@ impl FakeStream {
         let mut streams = lock(&self.streams);
         let open = match self.direction {
             Direction::Input => streams.input.as_mut().map(|open| &mut open.run),
-            Direction::Output => None,
+            Direction::Output => streams.output.as_mut().map(|open| &mut open.run),
         };
         match open {
             Some(current) => {
@@ -196,8 +216,10 @@ impl StreamHandle for FakeStream {
 
 impl Drop for FakeStream {
     fn drop(&mut self) {
-        if self.direction == Direction::Input {
-            lock(&self.streams).input = None;
+        let mut streams = lock(&self.streams);
+        match self.direction {
+            Direction::Input => streams.input = None,
+            Direction::Output => streams.output = None,
         }
     }
 }
@@ -229,6 +251,31 @@ impl AudioBackend for FakeBackend {
         drop(streams);
         Ok(Box::new(FakeStream {
             direction: Direction::Input,
+            streams: Arc::clone(&self.streams),
+        }))
+    }
+
+    fn open_output(
+        &self,
+        device_id: &str,
+        spec: StreamSpec,
+        data: OutputCallback,
+        error: ErrorCallback,
+    ) -> Result<Box<dyn StreamHandle>, LiveError> {
+        self.check_open(device_id)?;
+        let mut streams = lock(&self.streams);
+        if streams.output.is_some() {
+            return Err(LiveError::DeviceBusy);
+        }
+        streams.output = Some(Open {
+            spec,
+            run: Run::Stopped,
+            data,
+            error,
+        });
+        drop(streams);
+        Ok(Box::new(FakeStream {
+            direction: Direction::Output,
             streams: Arc::clone(&self.streams),
         }))
     }
