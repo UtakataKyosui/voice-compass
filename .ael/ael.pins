@@ -86,7 +86,10 @@
     "invariant.bundled_libphonon_resolves_by_rpath": {
       "verifier_files": {
         ".github/scripts/package-macos.test.mjs": {
-          "content_hash": "89350642da6e67000b302596a515578fe62f346bfe8f0b34cb65a730cd0a2278"
+          "content_hash": "d3edd4afb22356e04dc286e805aeae3adb62df155f639a64ff9175f71eb75e31"
+        },
+        ".github/scripts/package-workflow.test.mjs": {
+          "content_hash": "b4fe46d951ea35b49fe68917431836438277831a46c86487f5aff7d962253adf"
         }
       }
     },
@@ -362,6 +365,11 @@
     },
     "invariant.one_render_job_and_no_partial_output": {
       "verifier_symbols": {
+        "src-tauri::tests::render::an_app_with_hrtf_renders_with_the_deny_policy": {
+          "file": "src-tauri/tests/render.rs",
+          "signature_hash": "684f46557db8a18a14a76eb902b9a9af64bcbbcc80224e30e09f82c3028c26ee",
+          "body_hash": "45210f0e42cbacdd5cac1e00ff5db7abe6d8f9a7d7a046584e9ad1a468fb2e00"
+        },
         "src-tauri::tests::render::an_app_without_hrtf_fails_instead_of_pretending": {
           "file": "src-tauri/tests/render.rs",
           "signature_hash": "f30fc576335022fbfe6cf54b603e0b1e9c2cd24d6a9f534c2c615b5053e4f293",
@@ -492,17 +500,17 @@
     "invariant.signing_secrets_stay_private": {
       "verifier_files": {
         ".github/scripts/package-macos.test.mjs": {
-          "content_hash": "89350642da6e67000b302596a515578fe62f346bfe8f0b34cb65a730cd0a2278"
+          "content_hash": "d3edd4afb22356e04dc286e805aeae3adb62df155f639a64ff9175f71eb75e31"
         },
         ".github/scripts/package-workflow.test.mjs": {
-          "content_hash": "586789f9fcda967ad1b70c69565efa2636ce0790c92d13a7e6a7b1cd2416258c"
+          "content_hash": "b4fe46d951ea35b49fe68917431836438277831a46c86487f5aff7d962253adf"
         }
       }
     },
     "invariant.unsigned_package_is_labelled": {
       "verifier_files": {
         ".github/scripts/package-macos.test.mjs": {
-          "content_hash": "89350642da6e67000b302596a515578fe62f346bfe8f0b34cb65a730cd0a2278"
+          "content_hash": "d3edd4afb22356e04dc286e805aeae3adb62df155f639a64ff9175f71eb75e31"
         }
       }
     },

@@ -97,14 +97,20 @@ beforeEach(() => {
   echo "$2:"
   if [[ $2 == *vc-render ]]; then
     ref=\${CLI_REF-@rpath/libphonon.dylib}
-    [[ -z $ref ]] || echo "\t$ref (compatibility version 0.0.0, current version 0.0.0)"
+  else
+    ref=\${APP_REF-@rpath/libphonon.dylib}
   fi
+  [[ -z $ref ]] || echo "\t$ref (compatibility version 0.0.0, current version 0.0.0)"
   echo "\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1.0.0)"
 else
   echo "Load command 14"
   echo "          cmd LC_RPATH"
   echo "      cmdsize 32"
-  echo "         path \${CLI_RPATH-@executable_path} (offset 12)"
+  if [[ $2 == *vc-render ]]; then
+    echo "         path \${CLI_RPATH-@executable_path} (offset 12)"
+  else
+    echo "         path \${APP_RPATH-@executable_path/../Frameworks} (offset 12)"
+  fi
 fi`,
   );
   stub("codesign", 'echo "$*" >>"$SIGN_LOG"');
@@ -218,6 +224,23 @@ describe.skipIf(process.platform === "win32")("package-macos.sh", () => {
     const noRpath = run({ env: { CLI_RPATH: "/tmp/sdk/lib/osx" } });
     expect(noRpath.status).toBe(1);
     expect(noRpath.stderr).toContain("rpath @executable_path がありません");
+  });
+
+  it("アプリが libphonon に link していないと失敗し、配布物を作らない", () => {
+    const result = run({ env: { APP_REF: "" } });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("link していません");
+    expect(result.stderr).toContain("voice-compass.app/Contents/MacOS/voice-compass");
+    expect(() => readdirSync(path.join(dir, "out"))).toThrow();
+  });
+
+  it("アプリの参照が @rpath でないか、Frameworks を指す rpath がないと失敗する", () => {
+    const absolute = run({ env: { APP_REF: "/tmp/sdk/lib/osx/libphonon.dylib" } });
+    expect(absolute.status).toBe(1);
+    expect(absolute.stderr).toContain("@rpath ではありません");
+    const noRpath = run({ env: { APP_RPATH: "@executable_path" } });
+    expect(noRpath.status).toBe(1);
+    expect(noRpath.stderr).toContain("rpath @executable_path/../Frameworks がありません");
   });
 
   it("出力ディレクトリが空でなければ、何も変えずに失敗する", () => {

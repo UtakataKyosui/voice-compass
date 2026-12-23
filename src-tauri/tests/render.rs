@@ -352,10 +352,49 @@ fn an_app_without_hrtf_fails_instead_of_pretending() {
 #[cfg(feature = "steam-audio")]
 #[test]
 fn an_app_with_hrtf_renders_with_the_deny_policy() {
-    let dir = input(48_000);
+    let dir = TempDir::new().expect("tempdir");
+    write_tone(&dir.path().join("in.wav"));
     let jobs = RenderJobs::new(TestEnginePolicy::Deny);
     assert_eq!(failure(&jobs, request(dir.path())), None, "HRTF で変換する");
-    assert!(dir.path().join("out.wav").exists(), "出力");
+    let mut reader = hound::WavReader::open(dir.path().join("out.wav")).expect("出力");
+    assert_eq!(reader.spec().channels, 2, "バイノーラル");
+    let samples: Vec<f32> = reader
+        .samples::<f32>()
+        .map(|sample| sample.expect("読める"))
+        .collect();
+    let energy = |channel: usize| -> f32 {
+        samples
+            .iter()
+            .skip(channel)
+            .step_by(2)
+            .map(|sample| sample * sample)
+            .sum()
+    };
+    // 方位角 +90 度は右。
+    assert!(
+        energy(1) > energy(0),
+        "右が大きい: L={} R={}",
+        energy(0),
+        energy(1)
+    );
+}
+
+/// 左右の差を確かめる入力（1 秒、周期 48 frame の正弦波）。
+#[cfg(feature = "steam-audio")]
+fn write_tone(path: &Path) {
+    let spec = hound::WavSpec {
+        channels: 1,
+        sample_rate: 48_000,
+        bits_per_sample: 32,
+        sample_format: hound::SampleFormat::Float,
+    };
+    let mut writer = hound::WavWriter::create(path, spec).expect("入力を作れる");
+    for i in 0..48_000_u32 {
+        let step = f32::from(u16::try_from(i % 48).expect("48 未満"));
+        let sample = 0.25 * (std::f32::consts::TAU * step / 48.0).sin();
+        writer.write_sample(sample).expect("書ける");
+    }
+    writer.finalize().expect("確定できる");
 }
 
 #[test]

@@ -5,7 +5,8 @@
 #
 # libphonon.dylib は .app の Contents/Frameworks と CLI archive の vc-render の隣に入れる。入力の
 # .app は書き換えない。台帳の SHA-256 と一致することを check-bundle で確かめてから署名する
-# （署名で hash が変わるので、この順にする）。vc-render が @rpath で読めることも確かめる。
+# （署名で hash が変わるので、この順にする）。アプリの実行ファイルと vc-render が libphonon に link し、
+# @rpath で配布物の中の dylib を読めることも確かめる。
 #
 # 資格情報（macos-signing.sh を参照）があれば Developer ID で署名し、notarization と staple をする。
 # なければ名前に `unsigned` を付け、UNSIGNED.txt を添える。出力ディレクトリは空か未作成であること。
@@ -66,20 +67,16 @@ has_rpath() {
     rpath && $1 == "path" && $2 == want { found = 1 }
     END { exit !found }'
 }
-# check_links <binary> <必要な rpath> <link が必須なら required>
+# check_links <binary> <必要な rpath>: libphonon に @rpath で link し、rpath があることを確かめる。
 check_links() {
   local reference
   reference=$(phonon_reference "$1")
-  if [[ -z "$reference" ]]; then
-    [[ "$3" != required ]] || fail "libphonon に link していません（feature steam-audio のビルドが必要）: $1"
-    echo "note: libphonon に link していません: $1"
-    return 0
-  fi
+  [[ -n "$reference" ]] || fail "libphonon に link していません（feature steam-audio のビルドが必要）: $1"
   [[ "$reference" == "@rpath/libphonon.dylib" ]] || fail "libphonon の参照が @rpath ではありません: $1（$reference）"
   has_rpath "$1" "$2" || fail "rpath $2 がありません: $1"
 }
-check_links "$cli" @executable_path required
-check_links "$main_binary" @executable_path/../Frameworks optional
+check_links "$cli" @executable_path
+check_links "$main_binary" @executable_path/../Frameworks
 
 version=$(node -p "require(process.argv[1]).version" "$repo/src-tauri/tauri.conf.json")
 [[ -n "$version" && "$version" != undefined ]] || fail "version を読めません"

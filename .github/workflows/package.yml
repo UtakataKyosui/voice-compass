@@ -52,28 +52,31 @@ jobs:
       - run: node .github/scripts/license-notices.mjs check
       - run: node .github/scripts/license-notices.mjs deps --out target/notices/THIRD_PARTY_NOTICES_DEPENDENCIES.txt
       # workspace のルートが target/ になる。--target を指定する場合は target/<triple>/release/ へ変える。
+      # Linux と Windows の experimental は HRTF なし（SDK を取得せず、feature steam-audio を付けない）。
       - name: Build (experimental)
         if: runner.os != 'macOS'
         run: vp run tauri build --config src-tauri/tauri.notices.conf.json -- --locked
+      # macOS のアプリと CLI は Steam Audio の HRTF を有効にして作り、libphonon.dylib を同梱する。
+      # SDK は 1 回だけ取得して展開し、両方のビルドと packaging で使う。
+      - name: Fetch Steam Audio SDK
+        if: runner.os == 'macOS'
+        run: |
+          .github/scripts/fetch-sdk-asset.sh \
+            "https://github.com/ValveSoftware/steam-audio/releases/download/v$NATIVE_SDK_VERSION/steamaudio_$NATIVE_SDK_VERSION.zip" \
+            "$NATIVE_SDK_SHA256" "$RUNNER_TEMP/steamaudio.zip"
+          unzip -q "$RUNNER_TEMP/steamaudio.zip" -d "$RUNNER_TEMP/sdk"
       # macOS は .app だけを作る。dmg は、後で .app に手を加えてから package-macos.sh が作る。
       - name: Build the app bundle
         if: runner.os == 'macOS'
-        run: vp run tauri build --bundles app --config src-tauri/tauri.notices.conf.json -- --locked
-      # CLI は Steam Audio の HRTF を有効にして作り、libphonon.dylib を同梱する（アプリ本体は使わない）。
-      - name: Fetch Steam Audio SDK
-        if: runner.os == 'macOS'
-        run: >-
-          .github/scripts/fetch-sdk-asset.sh
-          "https://github.com/ValveSoftware/steam-audio/releases/download/v$NATIVE_SDK_VERSION/steamaudio_$NATIVE_SDK_VERSION.zip"
-          "$NATIVE_SDK_SHA256" "$RUNNER_TEMP/steamaudio.zip"
+        env:
+          STEAM_AUDIO_SDK_DIR: ${{ runner.temp }}/sdk/steamaudio
+        run: vp run tauri build --features steam-audio --bundles app --config src-tauri/tauri.notices.conf.json -- --locked
       - name: Build the CLI
         if: runner.os == 'macOS'
         env:
           MACOSX_DEPLOYMENT_TARGET: "14.0"
-        run: |
-          unzip -q "$RUNNER_TEMP/steamaudio.zip" -d "$RUNNER_TEMP/sdk"
-          STEAM_AUDIO_SDK_DIR="$RUNNER_TEMP/sdk/steamaudio" \
-            cargo build --locked --release -p voice-compass-cli --features steam-audio --bin vc-render
+          STEAM_AUDIO_SDK_DIR: ${{ runner.temp }}/sdk/steamaudio
+        run: cargo build --locked --release -p voice-compass-cli --features steam-audio --bin vc-render
       - run: node .github/scripts/license-notices.mjs check-dist dist
       # 展開して中身を検査できるのは deb と .app だけ。ほかの形式の扱いは docs/licenses/README.md。
       - name: Check notices in the deb

@@ -41,7 +41,9 @@
 - `.app` の `minimumSystemVersion` と CLI の deployment target を 14.0 にする（D1）。
 - Linux/Windows の artifact は名前に `experimental` を付ける。
 - `libphonon.dylib` は Tauri の `bundle.macOS.frameworks` ではなく `package-macos.sh` が入れる。`frameworks` に書く案は、SDK のない手元と Linux の build が失敗するので採らない。
-- macOS の CLI は `steam-audio` を有効にして作り、`voice-compass-cli/build.rs` が rpath `@executable_path` を入れる。アプリ本体は現状 `spatial-dsp` に依存せず libphonon に link しないので、dylib を `Contents/Frameworks` に入れて rpath だけを用意する。アプリが HRTF を使うようになるまで、アプリでの変換は確かめられない。
+- macOS の CLI は `steam-audio` を有効にして作り、`voice-compass-cli/build.rs` が rpath `@executable_path` を入れる。アプリ本体も `tauri build --features steam-audio` で作り、`src-tauri/build.rs` が実行ファイルに rpath `@executable_path/../Frameworks` を入れる。`package-macos.sh` はどちらの binary も link していなければ失敗する。
+- アプリでの変換は CI で実行しない。アプリに画面なしの入口がないためで、`otool` の検査に留めて未実測とする。検査のためだけの起動引数を足す案は、配布物に試験用の入口が増えるので採らない。GUI を起動して止める案は、読み込みはわかっても変換を確かめられないので採らない。
+- src-tauri の `steam-audio` のビルドと HRTF の変換テストは `sdk-integration` job（macOS arm64 と Linux x64）に置き、Linux ではその job に Tauri 用のシステムライブラリを入れる。SDK のない `rust` job に SDK を取得させる案は、core の検査と実エンジンの検査を分ける方針に反するので採らない。
 - Developer ID がない間も、dylib、`vc-render`、`.app` は ad-hoc 署名する。台帳の hash は署名前の値なので、照合は署名の前に行う。
 
 - 署名は Tauri の環境変数ではなく `macos-signing.sh` で行う。Tauri に任せる案は、CLI archive と同梱した dylib を含めた順序を扱えず、certificate の password をコマンドの引数に渡すので採らない。
