@@ -364,6 +364,56 @@
         }
       }
     },
+    "operation.preset::parse": {
+      "signatures": {
+        "crates::preset::src::lib::Preset::parse": {
+          "file": "crates/preset/src/lib.rs",
+          "signature_hash": "5908d6354da6ed3dd12ad72133d9eb018fb2ed9f7241f53b5bd5cd8c1e4d39c3"
+        }
+      },
+      "verifier_symbols": {
+        "crates::preset::tests::schema::a_trajectory_is_read_and_survives_a_round_trip": {
+          "file": "crates/preset/tests/schema.rs",
+          "signature_hash": "08735af0c04ab4cd35a28dabfaeb423af2a558d2f608a98234bd9bcf610132b6",
+          "body_hash": "20bf766c714e6eb0d1ab39631affd190ed43e94a50e5b72df34843fc98303c15"
+        },
+        "crates::preset::tests::schema::keyframe_times_survive_a_round_trip_exactly": {
+          "file": "crates/preset/tests/schema.rs",
+          "signature_hash": "d6d715614b1e279ced664c59ccfee461c4d7f639924f856b4514ac770b19ac70",
+          "body_hash": "fadb5b5c699e4d9dc36cded82d4a70f6df3f24b64c66a9ae770e2976efb67a47"
+        },
+        "crates::preset::tests::schema::out_of_range_and_non_finite_values_name_the_field": {
+          "file": "crates/preset/tests/schema.rs",
+          "signature_hash": "3c7f4c227df2cbcac4558078c76fba24f46691418a8c4c4f2b6d6068c32a7613",
+          "body_hash": "af0d272538ed582817baae867985c1cfd3c730324da04e54bf67ba6c899bf64c"
+        },
+        "crates::preset::tests::schema::recording_paths_and_device_ids_are_not_part_of_the_schema": {
+          "file": "crates/preset/tests/schema.rs",
+          "signature_hash": "95358e4b1e864ecfc32ef744c44d303f6f03d1e784d1cb384dc507d35d596ac0",
+          "body_hash": "45e63319593b5ebeecebe3c870b7d912a41ed83d668a1af4da330dae33293a7a"
+        },
+        "crates::preset::tests::schema::round_trip_keeps_every_setting": {
+          "file": "crates/preset/tests/schema.rs",
+          "signature_hash": "19d8161b9733040f7b8abca1d47a9f72d29b15803d05cf1faaad837a25ea9f4a",
+          "body_hash": "d1e985eaf9d22be781c96dd0386ec2bfe6a65dd335dbc8d77daabda1a6f270bb"
+        },
+        "crates::preset::tests::schema::the_distance_range_applies_to_the_position_and_the_trajectory": {
+          "file": "crates/preset/tests/schema.rs",
+          "signature_hash": "db5d6c6b890be6b8d5f72517749c25ce4b5a97fa73e5aab8503eae96c98ea71c",
+          "body_hash": "71d9c33b600e5719e7fd1d19f0bbd9117651d48bd5611e58a1e73172ca29918c"
+        },
+        "crates::preset::tests::schema::trajectory_errors_name_the_field_inside_the_preset": {
+          "file": "crates/preset/tests/schema.rs",
+          "signature_hash": "72c83841fb1fea2eaca4cf742db1adc5afe3f3af17f1c8c65fd737567cc9ce98",
+          "body_hash": "4b16ff138ac3d0b7cf8b7688a1ba7def04d01bebd46a0320478f7fe11ce48568"
+        },
+        "crates::preset::tests::schema::unknown_versions_are_rejected_first": {
+          "file": "crates/preset/tests/schema.rs",
+          "signature_hash": "1caa2dc918d5dd14ceff9bcebdff80282cf873034197a0951ae76d30ee07a536",
+          "body_hash": "7cb1884b59b491f201ee454b2565a9dfd0b9d2427608a026d2045d9cf5e79949"
+        }
+      }
+    },
     "operation.render_cli::render": {
       "verifier_symbols": {
         "crates::voice-compass-cli::tests::trajectory::a_failure_during_conversion_leaves_every_file_as_it_was": {

@@ -11,7 +11,7 @@
 
 ## 3. preset（asmr-preset）
 
-- [ ] 3.1 `crates/preset` に schema v1 の読み書きと検証を実装する（04-08、#81）
+- [x] 3.1 `crates/preset` に schema v1 の読み書きと検証を実装する（04-08、#81）
 - [ ] 3.2 同梱 preset 4 種とサンプル WAV を作る（04-09、#82）
 
 ## 4. 評価（effect-evaluation）

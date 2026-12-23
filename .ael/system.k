@@ -690,6 +690,24 @@ ael.Operation(ref.component("preset"), "parse") {
     }
 }
 
+impl.Bind(ref.component("preset")) {
+    owns = [impl.glob("crates/preset/**")]
+}
+
+impl.Bind(ref.component("preset").operation("parse")) {
+    code = [impl.symbol("Preset::parse", "crates/preset/src/lib.rs")]
+    verified_by = [
+        impl.symbol("round_trip_keeps_every_setting", "crates/preset/tests/schema.rs")
+        impl.symbol("unknown_versions_are_rejected_first", "crates/preset/tests/schema.rs")
+        impl.symbol("out_of_range_and_non_finite_values_name_the_field", "crates/preset/tests/schema.rs")
+        impl.symbol("recording_paths_and_device_ids_are_not_part_of_the_schema", "crates/preset/tests/schema.rs")
+        impl.symbol("a_trajectory_is_read_and_survives_a_round_trip", "crates/preset/tests/schema.rs")
+        impl.symbol("keyframe_times_survive_a_round_trip_exactly", "crates/preset/tests/schema.rs")
+        impl.symbol("trajectory_errors_name_the_field_inside_the_preset", "crates/preset/tests/schema.rs")
+        impl.symbol("the_distance_range_applies_to_the_position_and_the_trajectory", "crates/preset/tests/schema.rs")
+    ]
+}
+
 ael.Operation(ref.component("dsp_core"), "process_chain") {
     title = "ASMR DSP chain の処理"
     statement = "input gain → mono EQ → 距離 gain → HRTF → 任意 stereo reverb → master gain → stereo-linked limiter → sample-peak guard の順で 1 block を処理する（e04-asmr-dsp の dsp-chain、Issue #11）。"
