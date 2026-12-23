@@ -78,3 +78,14 @@
 #### Scenario: 同じ環境で 2 回変換
 - **WHEN** 同じ入力と引数で 2 回変換する
 - **THEN** 2 つの出力の SHA-256 が一致する
+
+### Requirement: 音声 buffer の型
+システムは `audio-core` に、sample rate、チャンネル数、並び方（planar と interleaved）を型で区別し、sample を所有する buffer を持たなければならない（SHALL）。長さが frames×channels にならない列と sample rate 0 は、生成時に拒否しなければならない（SHALL）。frame 数 0 は許す。`audio-core` は hound と Tauri に依存してはならない（MUST NOT）。
+
+#### Scenario: 境界長の往復
+- **WHEN** 0、1、1023、1024、1025 frames の stereo buffer を interleaved に変換して planar に戻す
+- **THEN** 元と同じ内容になり、interleaved は frame ごとに L、R の順に並ぶ
+
+#### Scenario: チャネル数の不一致
+- **WHEN** 2 で割り切れない長さの sample 列から stereo buffer を作る
+- **THEN** panic せず、長さの不一致を示すエラーを返す

@@ -19,6 +19,10 @@
 `audio-io`（WAV の読み書きと検証）、`voice-compass-cli`（バイナリ `vc-render`、引数とレポート、レンダリングのループ）、DSP は既存の `spatial-dsp` と `audio-core` を使う。アプリ本体 `voice-compass` とバイナリ名を分ける。
 - 却下: `audio-core` に WAV を入れる案。DSP コアが hound に依存し、#8 の受け入れ条件「DSP コアは File IO に依存しない」に反する。
 
+### D1a. buffer の型
+`audio-core` の `PlanarBuffer<CH>` と `InterleavedBuffer<CH>` で、チャンネル数を const 引数、並び方を型で区別する（#41）。エラーは `AudioError` を使う。WAV の frame 上限の検査は持たず、長さの整合だけを保証する。
+- 却下: チャンネル数を実行時の値にする 1 つの型。mono と stereo の取り違えがコンパイル時に見つからない。
+
 ### D2. WAV ライブラリは hound
 #8 の確定仕様どおり。RF64 と 24bit は hound の header を読んだ時点で拒否する。RF64 は先頭 4 バイトを先に確かめて判定する。
 
