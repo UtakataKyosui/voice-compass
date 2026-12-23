@@ -74,7 +74,7 @@ describe("キーボードでの移動", () => {
 });
 
 describe("Settings", () => {
-  it("デバイスの既定を選べる項目と、未対応の診断の項目を持つ", async () => {
+  it("デバイスの既定を選べる項目と、診断の項目を持つ", async () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(navButton("Settings"));
@@ -82,9 +82,8 @@ describe("Settings", () => {
     for (const name of ["既定の入力デバイス", "既定の出力デバイス"]) {
       expect(screen.getByRole<HTMLSelectElement>("combobox", { name })).toBeTruthy();
     }
-    for (const term of ["SDK の診断コード", "ログの場所"]) {
-      const value = screen.getByText(term).nextElementSibling;
-      expect(value?.textContent).toContain("未対応");
-    }
+    expect(screen.getByText("SDK の診断コード").nextElementSibling).toBeTruthy();
+    const log = screen.getByText("ログの場所").nextElementSibling;
+    expect(log?.textContent).toContain("未対応");
   });
 });

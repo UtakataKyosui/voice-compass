@@ -97,3 +97,15 @@
 #### Scenario: デバイス切断
 - **WHEN** Live 中に入力デバイスを外す
 - **THEN** 状態が停止に移り、再選択と Start を促す表示が出る
+
+#### Scenario: マイクの拒否
+- **WHEN** start_live が `permission_denied` で失敗する
+- **THEN** OS の設定でマイクを許可する案内が表示される
+
+#### Scenario: 権限がないのに無音になる
+- **WHEN** 開始してから入力の値がずっと 0
+- **THEN** 拒否と断定せずに、権限の確認を促す
+
+#### Scenario: SDK 欠如
+- **WHEN** HRTF エンジンのないアプリで Settings を開く
+- **THEN** 診断コード `hrtf_unavailable` が表示される

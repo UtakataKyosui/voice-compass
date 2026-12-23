@@ -143,8 +143,15 @@ export interface Meter {
   clipped: boolean;
 }
 
+export interface Diagnostics {
+  schema_version: number;
+  /** HRTF エンジンを使えない理由。使えれば `null`。 */
+  hrtf: IpcError | null;
+}
+
 /** command ごとの引数（`request`）と結果。引数のない command は `undefined`。 */
 export interface Commands {
+  get_diagnostics: { request: undefined; result: Diagnostics };
   list_devices: { request: undefined; result: DeviceList };
   start_live: {
     request: {

@@ -2,6 +2,7 @@
 
 pub mod commands;
 pub mod devices;
+pub mod diagnostics;
 pub mod dto;
 pub mod error;
 pub mod export;
@@ -33,6 +34,7 @@ use crate::render::{LiveGate, RenderJobs};
 pub fn register_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
     builder.invoke_handler(tauri::generate_handler![
         commands::list_devices,
+        commands::get_diagnostics,
         commands::start_live,
         commands::stop_live,
         commands::set_parameters,

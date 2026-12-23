@@ -19,9 +19,9 @@ use tempfile::TempDir;
 use voice_compass_lib::commands::Presets;
 use voice_compass_lib::devices::DeviceSource;
 use voice_compass_lib::dto::{
-    CancelRenderRequest, DeletePresetRequest, DeviceList, EngineErrorEvent, EngineStateEvent,
-    ExportTrajectoryRequest, LevelsEvent, PresetList, RenderProgressEvent, Request,
-    RevealOutputRequest, SavePresetRequest, SetLiveMutedRequest, SetParametersRequest,
+    CancelRenderRequest, DeletePresetRequest, DeviceList, Diagnostics, EngineErrorEvent,
+    EngineStateEvent, ExportTrajectoryRequest, LevelsEvent, PresetList, RenderProgressEvent,
+    Request, RevealOutputRequest, SavePresetRequest, SetLiveMutedRequest, SetParametersRequest,
     StartLiveRequest, StartRenderRequest, StartRenderResponse, StopLiveRequest, decode,
 };
 use voice_compass_lib::error::{ErrorCode, IpcError};
@@ -114,6 +114,7 @@ fn response_fixtures_match_the_dto() {
     let responses = fixture(include_str!("fixtures/ipc/responses.json"));
     roundtrip::<StartRenderResponse>(&responses["start_render"]);
     roundtrip::<DeviceList>(&responses["list_devices"]);
+    roundtrip::<Diagnostics>(&responses["get_diagnostics"]);
     roundtrip::<PresetList>(&responses["list_presets"]);
 }
 

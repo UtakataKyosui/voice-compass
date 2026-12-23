@@ -3,7 +3,7 @@
     "requirement.ipc_contract_is_checked_on_both_sides": {
       "verifier_files": {
         "src/ipc/contract.test.ts": {
-          "content_hash": "ce82667d93b480c5ed013d3e8790f62eb455d2a5b2c5c77240b93c9c4557a004"
+          "content_hash": "611d143720e2f798f0daed09bf7ee195f42bb8f49dffa55e75e10b5e2423b300"
         }
       },
       "verifier_symbols": {
@@ -26,6 +26,28 @@
         }
       }
     },
+    "requirement.web_ui_error_guidance": {
+      "verifier_files": {
+        "src/screens/live.test.tsx": {
+          "content_hash": "14128cd1665fb993da562ce8fc85612a60a74a1adad785ce0475bc39b8df12cf"
+        },
+        "src/screens/settings.test.tsx": {
+          "content_hash": "9056e813014e3155c22ca017fbdde256ed30e67147b8859cd9f46388a775f2ce"
+        }
+      },
+      "verifier_symbols": {
+        "src-tauri::src::diagnostics::tests::a_failed_prepare_keeps_the_sdk_code": {
+          "file": "src-tauri/src/diagnostics.rs",
+          "signature_hash": "25cd50606510971f3e18fba95f8a7e9dbefa7017c3bd526fed12543a154b500b",
+          "body_hash": "88a0b39b8912e0791d06f8715d07e2058d9372ee90d2b38d557ca62383806549"
+        },
+        "src-tauri::tests::live::a_denied_permission_at_start_is_reported_with_its_code": {
+          "file": "src-tauri/tests/live.rs",
+          "signature_hash": "b93b6d9d489f65d79b302e0cee084585edcfe012968b16a05ac345939c0d034e",
+          "body_hash": "ed26244a6aee0c03df323ff7e8e7b51fd8c3d57e250237a6bb9c2e9780242ae4"
+        }
+      }
+    },
     "requirement.web_ui_file_render": {
       "verifier_files": {
         "src/screens/file.test.tsx": {
@@ -36,21 +58,21 @@
     "requirement.web_ui_keyboard_navigation": {
       "verifier_files": {
         "src/App.test.tsx": {
-          "content_hash": "93abf65ada79a0bc5d38bbb58c1a8a8910256a72598a983e707d6be201a82619"
+          "content_hash": "4af8a7a9d18ff8223e27f3b326795be64c7f8ae9f0bd77d31a62515c51d76141"
         }
       }
     },
     "requirement.web_ui_level_meters": {
       "verifier_files": {
         "src/screens/live.test.tsx": {
-          "content_hash": "c3d8bc1e7cff9a4c265d4d7e865a6856b56b2f24a4c2c756cde7e3162204f282"
+          "content_hash": "14128cd1665fb993da562ce8fc85612a60a74a1adad785ce0475bc39b8df12cf"
         }
       }
     },
     "requirement.web_ui_live_control": {
       "verifier_files": {
         "src/screens/live.test.tsx": {
-          "content_hash": "c3d8bc1e7cff9a4c265d4d7e865a6856b56b2f24a4c2c756cde7e3162204f282"
+          "content_hash": "14128cd1665fb993da562ce8fc85612a60a74a1adad785ce0475bc39b8df12cf"
         }
       }
     },
@@ -763,9 +785,17 @@
           "file": "src/components/device-fields.tsx",
           "signature_hash": "d38a7b79d71a44b7dbb5c8e811a2bd4727933fa11205ba31378ba2f2e3ed021b"
         },
+        "src::components::error-notice::ErrorNotice": {
+          "file": "src/components/error-notice.tsx",
+          "signature_hash": "ef22888921c0a22be5e182faa397ed2789316a950d675f0229751e04151937b0"
+        },
         "src::components::level-meters::LevelMeters": {
           "file": "src/components/level-meters.tsx",
           "signature_hash": "c631839baa5d7597b5233145de8e2130e2c9e5809b0a1fba57e5025ba491d066"
+        },
+        "src::components::sdk-diagnostics::SdkDiagnostics": {
+          "file": "src/components/sdk-diagnostics.tsx",
+          "signature_hash": "ae43009eada72a5354018d2564eb9f3c47403ddfaba1bf46c28e42492ee10cde"
         },
         "src::screens::SCREENS": {
           "file": "src/screens.ts",
@@ -794,6 +824,10 @@
         "src-tauri::src::commands::export_trajectory": {
           "file": "src-tauri/src/commands.rs",
           "signature_hash": "e16539f2125d38620674c29882eed1532eb70dfc9558eff2d8c4ad201d9c3442"
+        },
+        "src-tauri::src::commands::get_diagnostics": {
+          "file": "src-tauri/src/commands.rs",
+          "signature_hash": "58d15193684578680687d19ce06eed54ef23aa572d3dfacb4f70c1dcef171f08"
         },
         "src-tauri::src::commands::list_devices": {
           "file": "src-tauri/src/commands.rs",

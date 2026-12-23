@@ -12,10 +12,10 @@ use tauri::{AppHandle, Emitter as _, Runtime, State};
 
 use crate::devices::DeviceSource;
 use crate::dto::{
-    CancelRenderRequest, DeletePresetRequest, DeviceList, EngineErrorEvent, EngineStateEvent,
-    ExportTrajectoryRequest, LevelsEvent, PresetList, RenderProgressEvent, RevealOutputRequest,
-    SavePresetRequest, SetLiveMutedRequest, SetParametersRequest, StartLiveRequest,
-    StartRenderRequest, StartRenderResponse, StopLiveRequest, decode,
+    CancelRenderRequest, DeletePresetRequest, DeviceList, Diagnostics, EngineErrorEvent,
+    EngineStateEvent, ExportTrajectoryRequest, LevelsEvent, PresetList, RenderProgressEvent,
+    RevealOutputRequest, SavePresetRequest, SetLiveMutedRequest, SetParametersRequest,
+    StartLiveRequest, StartRenderRequest, StartRenderResponse, StopLiveRequest, decode,
 };
 use crate::error::IpcError;
 use crate::export::write_trajectory;
@@ -71,6 +71,13 @@ impl Presets {
     fn lock(&self) -> MutexGuard<'_, PresetStore> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
+}
+
+/// HRTF エンジンの診断。
+#[tauri::command(async)]
+#[must_use]
+pub fn get_diagnostics() -> Diagnostics {
+    crate::diagnostics::diagnose()
 }
 
 /// 音声デバイスの一覧。
