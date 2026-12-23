@@ -44,6 +44,7 @@ cpal = "0.18.2"
 spatial-dsp = { path = "crates/spatial-dsp" }
 ringbuf = "0.6.0"
 rubato = { version = "5.1.1", default-features = false }
+same-file = "1.0.6"
 steam-audio-sys = { path = "crates/steam-audio-sys" }
 trajectory = { path = "crates/trajectory" }
 serde = "1"
