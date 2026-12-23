@@ -1,7 +1,7 @@
 name: CI
 # PR の差分と起動するジョブ（分類は .github/scripts/classify-changes.sh）:
 #
-# rust 列は rust・rust-coverage・rust-msrv・rust-unused-dependencies・sdk-integration の各 job、audit 系は rust-deny、javascript-audit、license-notices。
+# rust 列は rust・rust-coverage・rust-msrv・rust-unused-dependencies・sdk-integration の各 job、audit 系は rust-deny、javascript-audit、license-notices（version と release checklist の検査を含む）。
 # | 変更内容                                                    | frontend | rust | rust-unused-dependencies | audit 系・actions-lock |
 # | ----------------------------------------------------------- | -------- | ---- | ------------------------ | ---------------------- |
 # | Rust のみ（src-tauri/**, crates/**, Cargo.toml/lock, clippy.toml, rust-toolchain.toml） | skip | run | run | run |
@@ -344,6 +344,8 @@ jobs:
   license-notices:
     # 素材の台帳と THIRD_PARTY_NOTICES の一致、ビルドに入る素材、依存の notice が作れることを検査する。
     # 素材は src/、public/、src-tauri/ のどこで増えてもよいので、差分によらず実行する。
+    # version と release checklist（docs/release/CHECKLIST.md）もここで検査する。docs だけの変更では
+    # frontend job（vp test）が動かないので、差分によらず動くこの job に置く。
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
@@ -355,6 +357,7 @@ jobs:
           cache: true
       - run: vp install --frozen-lockfile
       - run: node .github/scripts/license-notices.mjs check
+      - run: node .github/scripts/release-check.mjs check
       - run: vp run build
       - run: node .github/scripts/license-notices.mjs check-dist dist
       - run: node .github/scripts/license-notices.mjs deps --out target/notices/THIRD_PARTY_NOTICES_DEPENDENCIES.txt

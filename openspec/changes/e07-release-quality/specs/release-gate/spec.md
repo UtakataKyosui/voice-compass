@@ -13,3 +13,18 @@
 #### Scenario: version の不一致
 - **WHEN** tauri.conf.json と CLI の version が違う
 - **THEN** リリース判定は通らない
+
+### Requirement: checklist の機械検査
+CI は差分によらず、アプリと CLI の version の一致と、checklist の項目、状態、証拠のリンクを検査しなければならない（SHALL）。「合格」の項目は証拠のリンクを持ち、リンク先のリポジトリの節に未実測、未署名、未確認、未取得、未実施が残っていてはならない（MUST NOT）。リリース判定の検査は、全項目が合格でなく、または配布する素材に未確認があるとき失敗しなければならない（SHALL）。
+
+#### Scenario: 未実測を合格にする
+- **WHEN** 証拠の節に「未実測」が残る項目を合格にする
+- **THEN** 検査が失敗する
+
+#### Scenario: 項目の削除
+- **WHEN** checklist から必須の項目の行を消す
+- **THEN** 検査が失敗する
+
+#### Scenario: docs だけの変更
+- **WHEN** checklist だけを変える pull request を作る
+- **THEN** CI が checklist を検査する
