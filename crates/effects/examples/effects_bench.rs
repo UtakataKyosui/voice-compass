@@ -63,7 +63,6 @@ enum Change {
 fn measure(name: &str, settings: ChainSettings, change: Change) -> Result<(), AudioError> {
     let mut chain = Chain::new(Box::new(Passthrough), settings);
     chain.prepare(48_000, BLOCK)?;
-    let timing = chain.timing();
     let params = Params {
         azimuth_deg: 90.0,
         elevation_deg: 0.0,
@@ -91,6 +90,8 @@ fn measure(name: &str, settings: ChainSettings, change: Change) -> Result<(), Au
             times.push(elapsed);
         }
     }
+    // EQ を替えると tail が増えるので、計測の後に読む。
+    let timing = chain.timing();
     times.sort_unstable();
     let micros = |d: Duration| d.as_secs_f64() * 1e6;
     let percentile = |permille: usize| micros(times[(times.len() - 1) * permille / 1000]);
