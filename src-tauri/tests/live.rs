@@ -15,7 +15,8 @@ use live_audio::{
 use offline_render::engine::TestEnginePolicy;
 use voice_compass_lib::devices::DeviceSource;
 use voice_compass_lib::dto::{
-    EngineErrorEvent, EngineState, EngineStateEvent, PositionDto, SCHEMA_VERSION, StartLiveRequest,
+    EngineErrorEvent, EngineState, EngineStateEvent, LevelsEvent, PositionDto, SCHEMA_VERSION,
+    StartLiveRequest,
 };
 use voice_compass_lib::error::ErrorCode;
 use voice_compass_lib::live::{LiveController, LiveEvents, LiveHandle, NoHrtf};
@@ -29,6 +30,7 @@ const TICK: Duration = Duration::from_millis(5);
 struct Recorder {
     states: Mutex<Vec<EngineState>>,
     errors: Mutex<Vec<ErrorCode>>,
+    levels: Mutex<Vec<LevelsEvent>>,
 }
 
 impl Recorder {
@@ -39,6 +41,10 @@ impl Recorder {
     fn errors(&self) -> Vec<ErrorCode> {
         std::mem::take(&mut self.errors.lock().expect("lock"))
     }
+
+    fn levels(&self) -> Vec<LevelsEvent> {
+        std::mem::take(&mut self.levels.lock().expect("lock"))
+    }
 }
 
 impl LiveEvents for Recorder {
@@ -48,6 +54,10 @@ impl LiveEvents for Recorder {
 
     fn engine_error(&self, event: EngineErrorEvent) {
         self.errors.lock().expect("lock").push(event.error.code);
+    }
+
+    fn levels(&self, event: LevelsEvent) {
+        self.levels.lock().expect("lock").push(event);
     }
 }
 
@@ -183,6 +193,46 @@ fn start_reaches_running_muted_and_stop_returns_to_stopped() {
 }
 
 #[test]
+fn levels_are_sent_only_while_running_and_at_most_at_20_hz() {
+    let mut rig = Rig::new();
+    rig.controller.start(&request()).expect("開始");
+    rig.run_until_running();
+    rig.events.levels();
+    // 5 ms 刻みで 1 秒。
+    for _ in 0..200 {
+        rig.step(0.5);
+    }
+    let levels = rig.events.levels();
+    assert!((19..=20).contains(&levels.len()), "{}", levels.len());
+    let last = levels.last().expect("ある");
+    let input = last.input.peak_dbfs.expect("入力がある");
+    assert!((input + 6.02).abs() < 0.01, "0.5 は約 -6 dBFS: {input}");
+    assert_eq!(last.output.peak_dbfs, None, "ミュート中の出力は無信号");
+    assert!(!last.input.clipped);
+
+    rig.controller.set_muted(false).expect("解除");
+    for _ in 0..40 {
+        rig.step(1.0);
+    }
+    let levels = rig.events.levels();
+    let last = levels.last().expect("ある");
+    assert!(last.input.clipped, "{last:?}");
+    assert!(last.output.rms_dbfs.is_some(), "{last:?}");
+
+    for _ in 0..20 {
+        rig.step(0.0);
+    }
+    let levels = rig.events.levels();
+    assert_eq!(levels.last().expect("ある").input.rms_dbfs, None, "無信号");
+
+    rig.controller.stop().expect("停止");
+    for _ in 0..40 {
+        rig.step(0.5);
+    }
+    assert_eq!(rig.events.levels(), [], "停止中は送らない");
+}
+
+#[test]
 fn a_second_start_fails_and_keeps_the_one_stream() {
     let mut rig = Rig::new();
     rig.controller.start(&request()).expect("開始");
@@ -309,6 +359,7 @@ fn the_control_thread_serves_requests_and_stops_on_shutdown() {
             let _ = self.0.send(event.state);
         }
         fn engine_error(&self, _event: EngineErrorEvent) {}
+        fn levels(&self, _event: LevelsEvent) {}
     }
     let jobs = RenderJobs::new(TestEnginePolicy::Deny);
     let gate = jobs.live_gate();

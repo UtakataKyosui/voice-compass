@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use audio_core::limit_sample_peak;
 use spatial_dsp::ramp::RAMP_FRAMES;
 
+use crate::input::LevelMeter;
 use crate::output::StereoSource;
 use crate::ring::FrameConsumer;
 
@@ -62,6 +63,8 @@ pub struct LiveOutput {
     switch: Arc<MuteSwitch>,
     /// Unmute してから出力した frames。ミュート中は `None`。
     ramp: Option<u32>,
+    /// デバイスへ渡した値のレベル。
+    meter: Option<Arc<LevelMeter>>,
 }
 
 impl LiveOutput {
@@ -72,7 +75,15 @@ impl LiveOutput {
             ring,
             switch,
             ramp: None,
+            meter: None,
         }
+    }
+
+    /// デバイスへ渡した値（ミュートと peak 制限の後）のレベルを `meter` に書く。
+    #[must_use]
+    pub fn with_meter(mut self, meter: Arc<LevelMeter>) -> Self {
+        self.meter = Some(meter);
+        self
     }
 }
 
@@ -96,9 +107,20 @@ impl StereoSource for LiveOutput {
         } else {
             Some(self.ramp.unwrap_or(0))
         };
+        let mut peak = 0.0_f32;
+        let mut sum = 0.0_f32;
+        let mut written = 0_usize;
+        let mut measured = |frame: [f32; 2]| {
+            for sample in frame {
+                peak = peak.max(sample.abs());
+                sum += sample * sample;
+            }
+            written += 1;
+            write(frame);
+        };
         self.ring.pop_or_silence(frames, |frame| {
             let Some(position) = ramp.as_mut() else {
-                write([0.0; 2]);
+                measured([0.0; 2]);
                 return;
             };
             let gain = ramp_gain(*position);
@@ -106,9 +128,21 @@ impl StereoSource for LiveOutput {
             let mut limited = [frame[0] * gain, frame[1] * gain];
             // 制限した sample の数は、RT 側では使わない。
             let _ = limit_sample_peak(&mut limited);
-            write(limited);
+            measured(limited);
         });
         self.ramp = ramp;
+        if let Some(meter) = &self.meter
+            && written > 0
+        {
+            // callback は高々数万 frames で、f32 へ丸めてもレベル表示の精度に影響しない。
+            #[expect(
+                clippy::cast_precision_loss,
+                clippy::as_conversions,
+                reason = "平均の分母にする sample 数で、表示用の精度で足りる"
+            )]
+            let rms = (sum / (written * 2) as f32).sqrt();
+            meter.store(peak, rms, written);
+        }
     }
 }
 
@@ -120,6 +154,7 @@ mod tests {
     use audio_core::SAMPLE_PEAK_CEILING;
 
     use super::{LiveOutput, MuteSwitch};
+    use crate::input::LevelMeter;
     use crate::output::StereoSource;
     use crate::ring::frame_ring;
 
@@ -146,5 +181,31 @@ mod tests {
             Some(SAMPLE_PEAK_CEILING.to_bits()),
             "制限に達している"
         );
+    }
+
+    /// meter に書くのはデバイスへ渡した値で、ミュート中は無音になる。
+    #[test]
+    fn the_meter_measures_what_is_played() {
+        let capacity = NonZeroUsize::new(2_048).expect("0 でない");
+        let (mut tx, rx, _) = frame_ring::<[f32; 2]>(capacity);
+        tx.push(std::iter::repeat_n([4.0, -4.0], 2_000));
+        let switch = Arc::new(MuteSwitch::default());
+        let meter = Arc::new(LevelMeter::default());
+        let mut output = LiveOutput::new(rx, Arc::clone(&switch)).with_meter(Arc::clone(&meter));
+        output.pull(256, |_| {});
+        let muted = meter.take();
+        assert_eq!(muted.peak.to_bits(), 0, "ミュート中は無音");
+        assert_eq!(muted.rms.to_bits(), 0, "ミュート中は無音");
+        switch.unmute();
+        output.pull(1_500, |_| {});
+        let level = meter.take();
+        assert_eq!(
+            level.peak.to_bits(),
+            SAMPLE_PEAK_CEILING.to_bits(),
+            "制限の後の値"
+        );
+        // f32 の加算の丸めの分だけ、実効値が peak をわずかに超えることがある。
+        assert!((level.rms - level.peak).abs() < 1e-3, "一定の値: {level:?}");
+        assert_eq!(level.frames, 1_756, "frames の累計");
     }
 }

@@ -1,0 +1,98 @@
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { subscribe } from "@/ipc/client";
+import type { Events, Meter } from "@/ipc/types";
+
+/** 棒の表示範囲の下端。これより小さい値は空になる。数値の表示は切り詰めない。 */
+const METER_FLOOR_DBFS = -60;
+
+/** dBFS の表示。`null`（無信号）は -∞ にする。有限でない値が届いても NaN を出さない。 */
+function format(value: number | null): string {
+  return value === null || !Number.isFinite(value) ? "-∞ dBFS" : `${value.toFixed(1)} dBFS`;
+}
+
+function position(value: number | null): number {
+  return value === null || !Number.isFinite(value)
+    ? METER_FLOOR_DBFS
+    : Math.min(0, Math.max(METER_FLOOR_DBFS, value));
+}
+
+function LevelMeter({
+  label,
+  meter,
+  clipped,
+}: {
+  label: string;
+  meter: Meter | undefined;
+  clipped: boolean;
+}) {
+  const rms = meter?.rms_dbfs ?? null;
+  const peak = meter?.peak_dbfs ?? null;
+  return (
+    <fieldset className="flex flex-col gap-1 text-sm">
+      <legend className="font-medium">{label}</legend>
+      <meter
+        aria-label={`${label}の RMS`}
+        aria-valuetext={format(rms)}
+        className="w-full max-w-80"
+        min={METER_FLOOR_DBFS}
+        max={0}
+        value={position(rms)}
+      />
+      <p>
+        RMS {format(rms)} / peak {format(peak)}
+      </p>
+      {clipped && (
+        <p role="alert" className="font-medium text-destructive">
+          {label}がクリップしました
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+/**
+ * 入力と出力のレベル（`levels`、最大 20Hz）。クリップの警告は、消すまで残す。
+ * `running` でなければ無信号を表示する。
+ */
+export function LevelMeters({ running }: { running: boolean }) {
+  const [levels, setLevels] = useState<Events["levels"] | null>(null);
+  const [clipped, setClipped] = useState({ input: false, output: false });
+
+  useEffect(
+    () =>
+      subscribe("levels", (event) => {
+        setLevels(event);
+        setClipped((current) => ({
+          input: current.input || event.input.clipped,
+          output: current.output || event.output.clipped,
+        }));
+      }),
+    [],
+  );
+  useEffect(() => {
+    if (running) {
+      setClipped({ input: false, output: false });
+    } else {
+      setLevels(null);
+    }
+  }, [running]);
+
+  return (
+    <div className="flex flex-col gap-2">
+      <LevelMeter label="入力レベル" meter={levels?.input} clipped={clipped.input} />
+      <LevelMeter label="出力レベル" meter={levels?.output} clipped={clipped.output} />
+      {(clipped.input || clipped.output) && (
+        <div>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setClipped({ input: false, output: false })}
+          >
+            クリップ警告を消す
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}

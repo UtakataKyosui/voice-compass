@@ -24,7 +24,7 @@ impl MonoSink for DiscardSink {
     fn push<I: ExactSizeIterator<Item = f32>>(&mut self, _frames: I) {}
 }
 
-/// 入力レベル。
+/// レベル。入力と出力の両方で使う。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct InputLevel {
     /// 前回の [`LevelMeter::take`] 以降の sample peak（0 以上 1 以下の線形値）。
@@ -35,7 +35,7 @@ pub struct InputLevel {
     pub frames: u64,
 }
 
-/// 入力 callback が書き、制御側が読むレベル計。
+/// 音声 callback が書き、制御側が読むレベル計。
 #[derive(Debug, Default)]
 pub struct LevelMeter {
     // f32 の bit 表現。非負の値は bit の大小と値の大小が一致するので fetch_max が使える。
@@ -63,6 +63,11 @@ impl LevelMeter {
             reason = "平均の分母にする frame 数で、表示用の精度で足りる"
         )]
         let rms = (sum / count as f32).sqrt();
+        self.store(peak, rms, count);
+    }
+
+    /// 1 回の callback の集計を書く。atomic の書き込みだけで、待たない。
+    pub(crate) fn store(&self, peak: f32, rms: f32, count: usize) {
         self.peak_bits.fetch_max(peak.to_bits(), Ordering::Relaxed);
         self.rms_bits.store(rms.to_bits(), Ordering::Relaxed);
         self.frames

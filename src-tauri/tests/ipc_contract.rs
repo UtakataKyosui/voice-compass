@@ -43,6 +43,7 @@ struct Silent;
 impl LiveEvents for Silent {
     fn engine_state(&self, _event: EngineStateEvent) {}
     fn engine_error(&self, _event: EngineErrorEvent) {}
+    fn levels(&self, _event: LevelsEvent) {}
 }
 
 fn fixture(text: &str) -> Value {

@@ -56,8 +56,8 @@ pub use routing_check::{
     find_bursts, judge_recording,
 };
 pub use session::{
-    Cause, EventReceiver, LiveSession, LiveState, Metrics, NO_PROGRESS_TIMEOUT, StateChange,
-    TapEnd, TapId,
+    Cause, EventReceiver, Levels, LiveSession, LiveState, Metrics, NO_PROGRESS_TIMEOUT,
+    StateChange, TapEnd, TapId,
 };
 pub use stage::{BlockSize, InputStage};
 pub use tap::OutputTap;
