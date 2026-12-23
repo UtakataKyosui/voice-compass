@@ -93,6 +93,10 @@ HRTF を除いたエフェクト全体の 1 block の処理時間は、最悪値
 - 却下: HRTF の前で clip する案。EQ を上げるほど歪む
 - 却下: processor の入力の範囲を広げる案。#17 の契約を変える
 
+### D14. 近接感の比較（実装時の判断、要レビュー）
+比較用の WAV は `proximity_poc` で作り、左右をまとめた実効値で音量を揃える。E-02 の距離 gain は 0.2m と 1m がどちらも 1 倍で、音量も揃えるので、比較で残る差は EQ だけである。試聴の記録は `docs/spikes/proximity-poc.md`（未実測）。
+- 却下: 0.2m で増幅する距離 gain を足す案。E-02 の確定仕様（増幅しない）を変える
+
 ## Risks / Trade-offs
 
 - limiter の lookahead 240 frames（5ms）が live の E2E 遅延に加わる。E-03 の目標 p95 30ms に収まらない可能性がある
