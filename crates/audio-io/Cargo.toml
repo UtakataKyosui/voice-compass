@@ -1,0 +1,17 @@
+[package]
+name = "audio-io"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+description = "48 kHz の WAV をストリーミングで読み書きする"
+
+[dependencies]
+hound = "3.5.1"
+
+[dev-dependencies]
+audio-core.workspace = true
+tempfile = "3.27.0"
+
+[lints]
+workspace = true

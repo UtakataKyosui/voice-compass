@@ -1,11 +1,23 @@
 [workspace]
 resolver = "3"
-members = ["src-tauri", "crates/audio-core", "crates/spatial-dsp", "crates/steam-audio-sys"]
+members = [
+  "src-tauri",
+  "crates/audio-core",
+  "crates/audio-io",
+  "crates/spatial-dsp",
+  "crates/steam-audio-sys",
+]
 # 既定の対象は Tauri に依存しない crates。全体は --workspace で明示する。
-default-members = ["crates/audio-core", "crates/spatial-dsp", "crates/steam-audio-sys"]
+default-members = [
+  "crates/audio-core",
+  "crates/audio-io",
+  "crates/spatial-dsp",
+  "crates/steam-audio-sys",
+]
 
 [workspace.dependencies]
 audio-core = { path = "crates/audio-core" }
+audio-io = { path = "crates/audio-io" }
 steam-audio-sys = { path = "crates/steam-audio-sys" }
 
 [workspace.package]
