@@ -1,2 +1,9 @@
 # 生成物の WAV は commit しない。万一追加されても diff の対象にしない。
 *.wav binary
+
+# license 台帳の検査は SHA-256 と全文の一致を見る。Windows の checkout で改行が変わらないようにする。
+/LICENSE text eol=lf
+/THIRD_PARTY_NOTICES text eol=lf
+/fixtures/manifest.json text eol=lf
+*.svg text eol=lf
+/docs/licenses/texts/** -text

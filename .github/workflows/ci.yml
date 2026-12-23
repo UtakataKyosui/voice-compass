@@ -1,7 +1,7 @@
 name: CI
 # PR の差分と起動するジョブ（分類は .github/scripts/classify-changes.sh）:
 #
-# rust 列は rust・rust-coverage・rust-msrv・rust-unused-dependencies・sdk-integration の各 job、audit 系は rust-deny と javascript-audit。
+# rust 列は rust・rust-coverage・rust-msrv・rust-unused-dependencies・sdk-integration の各 job、audit 系は rust-deny、javascript-audit、license-notices。
 # | 変更内容                                                    | frontend | rust | rust-unused-dependencies | audit 系・actions-lock |
 # | ----------------------------------------------------------- | -------- | ---- | ------------------------ | ---------------------- |
 # | Rust のみ（src-tauri/**, crates/**, Cargo.toml/lock, clippy.toml, rust-toolchain.toml） | skip | run | run | run |
@@ -329,6 +329,31 @@ jobs:
         with:
           node-version: "24.22.1"
       - run: vp pm audit -- --prod
+  license-notices:
+    # 素材の台帳と THIRD_PARTY_NOTICES の一致、ビルドに入る素材、依存の notice が作れることを検査する。
+    # 素材は src/、public/、src-tauri/ のどこで増えてもよいので、差分によらず実行する。
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@v1.23.1
+        with:
+          node-version: "24.22.1"
+          cache: true
+      - run: vp install --frozen-lockfile
+      - run: node .github/scripts/license-notices.mjs check
+      - run: vp run build
+      - run: node .github/scripts/license-notices.mjs check-dist dist
+      - run: node .github/scripts/license-notices.mjs deps --out target/notices/THIRD_PARTY_NOTICES_DEPENDENCIES.txt
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: third-party-notices
+          path: |
+            THIRD_PARTY_NOTICES
+            target/notices/THIRD_PARTY_NOTICES_DEPENDENCIES.txt
+          if-no-files-found: error
+          retention-days: 14
   ael:
     # AEL（.ael/）の仕様とコードの対応を検査する。ael は ael.sh で版を固定して入れる。
     runs-on: ubuntu-latest
@@ -365,6 +390,7 @@ jobs:
       - rust-deny
       - rust-unused-dependencies
       - javascript-audit
+      - license-notices
       - ael
       - actions-lock
     if: >-

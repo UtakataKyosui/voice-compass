@@ -1,0 +1,192 @@
+{
+  "schema": 1,
+  "bundledDevDependencies": [
+    "shadcn"
+  ],
+  "entries": [
+    {
+      "id": "tauri-template-icons",
+      "name": "アプリアイコン（create-tauri-app の雛形）",
+      "kind": "icon",
+      "url": "https://crates.io/crates/create-tauri-app/4.8.0",
+      "version": "create-tauri-app 4.8.0 (commit 16a754703baf0ca40fd4462dfc7674bc99bf3ef3)",
+      "hash": "sha256:94cc204ae94092eafa6b092fadd9b1d0e6216c523523af69385f9828673eca8d",
+      "license": "Apache-2.0 OR MIT",
+      "licenseTexts": [
+        "docs/licenses/texts/create-tauri-app-MIT.txt"
+      ],
+      "distributed": true,
+      "status": "unconfirmed",
+      "unconfirmed": "ファイルは雛形と SHA-256 が一致した。Tauri のロゴ（商標）を本アプリのアイコンとして配布する条件は未確認。v1.0 の前に独自のアイコンへ差し替える。",
+      "files": [
+        {
+          "path": "src-tauri/icons/128x128.png",
+          "sha256": "1f3689f6374b0553996fdc99743799216703835070145d7f0e6ec11e6280139e"
+        },
+        {
+          "path": "src-tauri/icons/128x128@2x.png",
+          "sha256": "69194785eef4323955af73b0c03362ac0804db056c2424f9715076cabc0ed103"
+        },
+        {
+          "path": "src-tauri/icons/32x32.png",
+          "sha256": "d151f11e325f7502de0c739a2e51697aa569fd4701ae6e11fae1a3b4c7d5f157"
+        },
+        {
+          "path": "src-tauri/icons/Square107x107Logo.png",
+          "sha256": "fd8658ff0e2c177ce0779d11fea1574e9d7d82a52a3a9197038f37b07fe24475"
+        },
+        {
+          "path": "src-tauri/icons/Square142x142Logo.png",
+          "sha256": "c348fcf2d2f2f9714a41925184926f77f440676987d233ae1daf4fd94fda245f"
+        },
+        {
+          "path": "src-tauri/icons/Square150x150Logo.png",
+          "sha256": "d46dc2bc568f911b9cb978de68b4a7e3ad458fbac15196597849c43c40f4b65a"
+        },
+        {
+          "path": "src-tauri/icons/Square284x284Logo.png",
+          "sha256": "80d93a5257c89ea57023c30500c889b4df062430ffb0b4fed4ca4785d13e29ac"
+        },
+        {
+          "path": "src-tauri/icons/Square30x30Logo.png",
+          "sha256": "c3ce70e22ec2ed3ea2d0362a767d087e6cadb93ec71e80010649f892520175f4"
+        },
+        {
+          "path": "src-tauri/icons/Square310x310Logo.png",
+          "sha256": "624dd93ddb1f0d69f2a4aa7af0b0646ae3ae6347cbb42dab56ef88dba7f38d07"
+        },
+        {
+          "path": "src-tauri/icons/Square44x44Logo.png",
+          "sha256": "f9eca6f00dba41cfecfedbc9a6f88014b4ee0f9dbf016e202c7ede09c60107ef"
+        },
+        {
+          "path": "src-tauri/icons/Square71x71Logo.png",
+          "sha256": "66a6b51da8962a9472c9d29b1b08e3309561521bf7fbaac52b9f680df13ff487"
+        },
+        {
+          "path": "src-tauri/icons/Square89x89Logo.png",
+          "sha256": "fe8da53273722bb6fd66e98bf6810e8a7db22aeff27c6c1a096d57ba556b9ef4"
+        },
+        {
+          "path": "src-tauri/icons/StoreLogo.png",
+          "sha256": "5412fce324344999aad82f6b69abcaa6c8792eac7b79a4b321aaaeacd0525eaf"
+        },
+        {
+          "path": "src-tauri/icons/icon.icns",
+          "sha256": "3dc10493b7de48a61de58f768f8a5708d3a44a068c148cedf0502b9b9b71ba5d"
+        },
+        {
+          "path": "src-tauri/icons/icon.ico",
+          "sha256": "e38ca88e1d5490f3dcbc3c3fa525f7fcb7b80fff3cb2f3a4eb1b2d018c0915c1"
+        },
+        {
+          "path": "src-tauri/icons/icon.png",
+          "sha256": "b5d93c8ec365c08b11bd006e46a46e227c681d30bb295af3d017573bfc752a83"
+        }
+      ]
+    },
+    {
+      "id": "geist-font",
+      "name": "Geist Variable フォント",
+      "kind": "font",
+      "url": "https://registry.npmjs.org/@fontsource-variable/geist/-/geist-5.3.0.tgz",
+      "version": "@fontsource-variable/geist 5.3.0",
+      "hash": "sha512-j0m+vLQuG5XAYoHtGCVu0spvlGreR3EzpECUVzkFmI1mTVnAO38l/NEPDCFgZ177JxzYJCLSmTQibIiYPilGrA==",
+      "license": "OFL-1.1",
+      "licenseTexts": [
+        "docs/licenses/texts/geist-OFL-1.1.txt"
+      ],
+      "distributed": true,
+      "status": "confirmed",
+      "files": [
+        {
+          "path": "node_modules/@fontsource-variable/geist/files/geist-cyrillic-ext-wght-normal.woff2",
+          "sha256": "2317fa4bb293c9c0b110e18315d529235c47a0ddd3338cea3d8c7955e927899e"
+        },
+        {
+          "path": "node_modules/@fontsource-variable/geist/files/geist-cyrillic-wght-normal.woff2",
+          "sha256": "6894439694946a589d157ece003086960a6a4013d74a813dab7602efdb3d8c09"
+        },
+        {
+          "path": "node_modules/@fontsource-variable/geist/files/geist-latin-ext-wght-normal.woff2",
+          "sha256": "824f485b5d26e2f2da3c2b236132ece1bc8e4e43373452950bb0e40548b4313f"
+        },
+        {
+          "path": "node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2",
+          "sha256": "19f9c92546aa300c312235e3125af1b81394d8db9a4bc4a425cd5b641d2d54e1"
+        },
+        {
+          "path": "node_modules/@fontsource-variable/geist/files/geist-vietnamese-wght-normal.woff2",
+          "sha256": "8fa40e5d248247735eb97a0bd593b8852440430600d6ba01364c31fe0abc1fe1"
+        }
+      ]
+    },
+    {
+      "id": "steam-audio-sdk",
+      "name": "Steam Audio SDK（libphonon）",
+      "kind": "sdk",
+      "url": "https://github.com/ValveSoftware/steam-audio/releases/download/v4.8.1/steamaudio_4.8.1.zip",
+      "version": "v4.8.1 (commit 0da18255cca520771f363ee01f100572b39a308e)",
+      "hash": "sha256:4a0aa5ec1176f38f0b0993a37c2259d9e86f27e22d5e24f83ec4c3cb9a1d5449",
+      "license": "Apache-2.0",
+      "licenseTexts": [
+        "docs/licenses/texts/Apache-2.0.txt",
+        "docs/licenses/texts/steam-audio-THIRDPARTY.md"
+      ],
+      "distributed": false,
+      "status": "unconfirmed",
+      "unconfirmed": "zip に LICENSE と NOTICE がない（LICENSE.md はタグのソースで Apache-2.0 と確認）。公式の checksum は未確認。third-party のうち macOS arm64 の binary に入るものは未確認。商標（TRADEMARK_RIGHTS.md）は Valve の推奨や提携を示す使い方を禁じる。",
+      "files": [
+        {
+          "path": "lib/osx/libphonon.dylib",
+          "sha256": "7cedf26c7e1fdb378971989236c52af6723246226381f14da855a028f142f92c",
+          "external": true
+        },
+        {
+          "path": "lib/linux-x64/libphonon.so",
+          "sha256": "faf7c4d69e0f104366f6553cda38d3f946f761f7db223baf12663f6fbf2387da",
+          "external": true
+        },
+        {
+          "path": "THIRDPARTY.md",
+          "sha256": "a95e143e7d2466e82a28d6680c7287d9fc7d772136c323ab538a6d24472e70f0",
+          "external": true
+        }
+      ]
+    },
+    {
+      "id": "steam-audio-default-hrtf",
+      "name": "Steam Audio の内蔵 HRTF",
+      "kind": "hrtf",
+      "url": "https://github.com/ValveSoftware/steam-audio/releases/tag/v4.8.1",
+      "version": "v4.8.1（libphonon に内蔵）",
+      "hash": null,
+      "license": "未確認",
+      "licenseTexts": [],
+      "distributed": false,
+      "status": "unconfirmed",
+      "unconfirmed": "内蔵 HRTF の元データと利用条件を示す資料は未確認。THIRDPARTY.md の CIPIC HRTF Database の謝辞が内蔵 HRTF を指すかも未確認。",
+      "files": []
+    },
+    {
+      "id": "generated-fixtures",
+      "name": "音声 fixture（本リポジトリの generator が作る信号）",
+      "kind": "audio",
+      "url": "crates/audio-core/src/fixtures.rs",
+      "version": "fixtures/manifest.json",
+      "hash": "sha256:ca18a1eeec78d3e21429495f67c55ed159a04a6586e328085fbf79916c6b405a",
+      "license": "MIT（本プロジェクトの LICENSE）",
+      "licenseTexts": [
+        "LICENSE"
+      ],
+      "distributed": false,
+      "status": "confirmed",
+      "files": [
+        {
+          "path": "fixtures/manifest.json",
+          "sha256": "ca18a1eeec78d3e21429495f67c55ed159a04a6586e328085fbf79916c6b405a"
+        }
+      ]
+    }
+  ]
+}
