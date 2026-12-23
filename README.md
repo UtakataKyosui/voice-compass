@@ -22,6 +22,8 @@ vp run dev:blaze
 
 `dev:blaze`はTauriのrunnerに`cargo-blaze`を指定します。フロントエンドの起動と
 Rust変更時の再起動はTauriが担当します。通常の開発は`vp run tauri dev`で実行できます。
+Live 画面と Live の command は v1.1 向けで、既定では無効です（Issue #114）。開発で使うときは`vp run tauri dev --features live`、
+音も出すときは`--features steam-audio,live`を付けます。画面は Rust のこの指定に合わせて出ます。
 `cargo blaze enable`によるユーザー全体のCargo設定変更は不要です。
 
 Rustだけを操作する場合は、リポジトリのルートから次を使います。

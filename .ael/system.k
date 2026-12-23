@@ -15,7 +15,7 @@ ael.Component("desktop_shell") {
     statement = "Tauri 2 アプリを起動し、プラグインの登録と IPC コマンドの提供を受け持つ Rust crate（voice-compass / voice_compass_lib）。"
     implements = [ref.interface("tauri_commands")]
     satisfies = [ref.requirement("ipc_contract_is_checked_on_both_sides")]
-    preserves = [ref.invariant("preset_files_are_never_silently_overwritten"), ref.invariant("one_render_job_and_no_partial_output"), ref.invariant("only_completed_outputs_are_revealed"), ref.invariant("bundled_libphonon_resolves_by_rpath"), ref.invariant("one_muted_live_session_exclusive_with_render"), ref.invariant("level_meters_never_block_audio")]
+    preserves = [ref.invariant("preset_files_are_never_silently_overwritten"), ref.invariant("one_render_job_and_no_partial_output"), ref.invariant("only_completed_outputs_are_revealed"), ref.invariant("bundled_libphonon_resolves_by_rpath"), ref.invariant("one_muted_live_session_exclusive_with_render"), ref.invariant("level_meters_never_block_audio"), ref.invariant("builds_without_live_expose_no_live_surface")]
     uses = [
         ael.Use(ref.component("live_audio")) {
             purpose = "Live の開始・停止と状態の event を UI に中継する（e05-desktop-ui、Issue #12）。"
@@ -157,6 +157,7 @@ impl.Bind(ref.component("desktop_shell")) {
 
 impl.Bind(ref.interface("tauri_commands")) {
     code = [
+        impl.symbol("app_features", file = "src-tauri/src/commands.rs")
         impl.symbol("list_devices", file = "src-tauri/src/commands.rs")
         impl.symbol("reveal_output", file = "src-tauri/src/commands.rs")
         impl.symbol("export_trajectory", file = "src-tauri/src/commands.rs")
@@ -314,11 +315,28 @@ impl.Bind(ref.requirement("web_ui_error_guidance")) {
     ]
 }
 
+ael.Invariant("builds_without_live_expose_no_live_surface") {
+    category = "safety"
+    title = "v1.0 は Live を公開しない"
+    statement = "feature live のないビルドは Live の画面、command、event、マイクの権限を持たず、画面は Rust の指定に従う。"
+    description = "指定は src-tauri の Cargo feature の 1 か所で、画面は app_features で読む。"
+    scope = [ref.component("desktop_shell"), ref.component("repo_automation")]
+}
+
+impl.Bind(ref.invariant("builds_without_live_expose_no_live_surface")) {
+    verified_by = [
+        impl.symbol("a_build_without_live_does_not_register_the_live_commands", "src-tauri/tests/ipc_contract.rs")
+        impl.symbol("app_features_reports_whether_live_is_built_in", "src-tauri/tests/ipc_contract.rs")
+        impl.file("src/App.test.tsx")
+        impl.file(".github/scripts/package-workflow.test.mjs")
+    ]
+}
+
 impl.Bind(ref.component("web_ui")) {
     owns = [impl.glob("src/**")]
     code = [
         impl.symbol("App")
-        impl.symbol("SCREENS", file = "src/screens.ts")
+        impl.symbol("availableScreens", file = "src/screens.ts")
         impl.symbol("LiveScreen", file = "src/screens/live.tsx")
         impl.symbol("LiveProvider", file = "src/state/live.tsx")
         impl.symbol("DeviceFields", file = "src/components/device-fields.tsx")
@@ -330,7 +348,7 @@ impl.Bind(ref.component("web_ui")) {
 
 ael.Requirement("web_ui_keyboard_navigation") {
     title = "キーボードでの画面移動"
-    statement = "web_ui は起動時に File 画面を表示し、キーボードだけで 4 画面を移動して移動先の見出しにフォーカスを移す。"
+    statement = "web_ui は起動時に File 画面を表示し、キーボードだけで表示中の全画面を移動して移動先の見出しにフォーカスを移す。"
 }
 
 impl.Bind(ref.requirement("web_ui_keyboard_navigation")) {

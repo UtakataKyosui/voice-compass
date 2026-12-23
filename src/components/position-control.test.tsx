@@ -13,6 +13,12 @@ beforeEach(() => {
   sent = [];
   mockIPC(
     (command, payload) => {
+      if (command === "app_features") {
+        return { schema_version: 1, live: true };
+      }
+      if (command === "list_devices") {
+        return { schema_version: 1, devices: [] };
+      }
       if (command === "set_parameters") {
         sent.push((payload as { request: { position: unknown } }).request.position);
       }
@@ -45,7 +51,7 @@ async function type(user: UserEvent, input: HTMLInputElement, text: string) {
 /** Live 画面へ移り、実行中の状態を届ける。 */
 async function openRunningLive(user: UserEvent) {
   const nav = screen.getByRole("navigation", { name: "画面の切り替え" });
-  await user.click(within(nav).getByRole("button", { name: "Live" }));
+  await user.click(await within(nav).findByRole("button", { name: "Live" }));
   await waitFor(async () => {
     await emit("engine_state", { schema_version: 1, state: "running" });
     expect(dial().disabled).toBe(false);
@@ -131,7 +137,7 @@ describe("Live の位置の操作", () => {
     const user = userEvent.setup();
     render(<App />);
     const nav = screen.getByRole("navigation", { name: "画面の切り替え" });
-    await user.click(within(nav).getByRole("button", { name: "Live" }));
+    await user.click(await within(nav).findByRole("button", { name: "Live" }));
 
     expect(azimuthInput().disabled).toBe(true);
     press(190, 100);

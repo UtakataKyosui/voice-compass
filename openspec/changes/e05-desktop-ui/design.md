@@ -24,7 +24,7 @@
 ## Decisions
 
 ### D1. 画面は 4 つ、起動画面は File
-Live / File / Presets / Settings。既存の React、Tauri 2、Vite+、shadcn 系の部品を使い、新しい Web サーバーや状態管理フレームワークは足さない（#12）。
+Live / File / Presets / Settings（v1.0 の配布物は Live を外した 3 つ。D35）。既存の React、Tauri 2、Vite+、shadcn 系の部品を使い、新しい Web サーバーや状態管理フレームワークは足さない（#12）。
 
 ### D2. 音声とファイルの処理は Rust、React は制御と表示だけ
 IPC で PCM を送らない。重い処理は desktop_shell が起こす worker で行い、command は待たずに返る。render は job_id を即返す。同時 render は 1 件で、live 中の render は v0.4 では拒否する（CPU の競合を避ける、#12）。
@@ -71,7 +71,7 @@ vc-render の変換ループを新しいライブラリ crate `crates/offline-re
 - 契約 fixture は `src-tauri/tests/fixtures/ipc/` に置き、TS のテストは相対パスで読む
 
 ### D14. 画面の切り替えはボタンの並び（実装時の判断（要レビュー））
-ナビゲーションは `aria-current="page"` を付けたボタンの並びにする。画面を移ったら移動先の見出しへフォーカスを移す。画面の一覧は `src/screens.ts` の 1 か所に置き、#114 はこの配列を絞って Live を外す。画面名は Live / File / Presets / Settings の表記のままにし、説明は日本語で書く。
+ナビゲーションは `aria-current="page"` を付けたボタンの並びにする。画面を移ったら移動先の見出しへフォーカスを移す。画面の一覧は `src/screens.ts` の 1 か所に置き、#114 は Live のないビルドでこの一覧を絞る（D35）。画面名は Live / File / Presets / Settings の表記のままにし、説明は日本語で書く。
 - 却下: タブ（tablist）にする案。項目間の移動が矢印キーになり、「Tab と Enter/Space で到達できる」というシナリオと合わない
 - 却下: ルーティングのライブラリを足す案。4 画面の切り替えに URL は要らない
 - 却下: 移動後もナビゲーションにフォーカスを残す案。画面が変わったことが読み上げで分からない
@@ -191,6 +191,17 @@ Live を含まない配布物（v1.0、05-12）には付けない。使わない
 - SDK の診断は command `get_diagnostics` を足す（D3 の 9 command の外）。Settings を開くと、変換と同じ方法で HRTF エンジンを 1 つ用意して捨てる。使えなければ `hrtf_unavailable` と、初期化の失敗は `details` に SDK の番号を出す
 - `libphonon` は link 時に読み込むので、dylib が欠けたアプリは起動できず、この画面では扱えない
 - 却下: 無音が何秒か続いたら拒否とみなす案。根拠のある秒数がなく、静かな入力と区別できない
+
+### D35. v1.0 は Live を無効にする（実装時の判断（要レビュー））
+- src-tauri の Cargo feature `live`（既定は無効）が唯一の指定。無効のビルドは `start_live`、`stop_live`、`set_parameters`、`set_live_muted` を登録せず、制御 thread も起こさないので、`levels`、`engine_state`、`engine_error` は送られない
+- 画面は command `app_features`（常に登録）でこの指定を読み、Live の画面を出すかを決める。分かるまでと失敗したときは出さない。フロントのビルドに別の指定はないので、2 つはずれない
+- Settings は残し、`list_devices` と `get_diagnostics` は両方のビルドで使える。Live のないビルドは、選んだデバイスを使わないと示す。変換はデバイスを使わない
+- 配布は `package.yml` が `live` を指定せず、マイクの権限も付けない（D32）。戻し方は `docs/release/macos-package.md` の 4.5
+- CI は無効の側を workspace の clippy と test で、有効の側を `-p voice-compass --features live` で検査する（MSRV と SDK 統合も同じ）
+- DTO、エラーコード、fixture は両方のビルドで同じにする
+- 却下: フロントに Vite の環境変数を足す案。指定が 2 つになり、片方だけが有効になる
+- 却下: command を登録したまま失敗を返す案。v1.0 で公開しないという受け入れ条件に合わない
+- 未実測: Live のないアプリでデバイスを列挙して、macOS がマイクの権限を要求しないこと
 
 ## Risks / Trade-offs
 

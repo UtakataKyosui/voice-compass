@@ -63,18 +63,25 @@ describe("package.yml の HRTF", () => {
   });
 });
 
-describe("package.yml のマイクの権限", () => {
+describe("package.yml の Live とマイクの権限", () => {
   const text = readFileSync(new URL("../workflows/package.yml", import.meta.url), "utf8");
   const config = JSON.parse(
     readFileSync(new URL("../../src-tauri/tauri.live.conf.json", import.meta.url), "utf8"),
   );
+  const withLive = /tauri build[^\n]*--features [^ \n]*\blive\b/.test(text);
 
-  it("用途の説明を足すビルドと、同じ entitlement の署名を対にする", () => {
-    expect(text).toContain("--config src-tauri/tauri.live.conf.json");
-    expect(text).toContain(`APP_ENTITLEMENTS: src-tauri/${config.bundle.macOS.entitlements}\n`);
+  it("v1.0 の配布物は Live を入れない（Issue #114）", () => {
+    expect(withLive).toBe(false);
   });
 
-  it("Live の設定にだけマイクの権限を書き、共通の設定には書かない", () => {
+  it("Live の feature、用途の説明を足す設定、entitlement の署名は、揃えて指定する", () => {
+    expect(text.includes("--config src-tauri/tauri.live.conf.json")).toBe(withLive);
+    expect(text.includes(`APP_ENTITLEMENTS: src-tauri/${config.bundle.macOS.entitlements}\n`)).toBe(
+      withLive,
+    );
+  });
+
+  it("共通の設定にはマイクの権限を書かない", () => {
     const base = readFileSync(new URL("../../src-tauri/tauri.conf.json", import.meta.url), "utf8");
     expect(base).not.toMatch(/infoPlist|entitlements/);
     // 同じディレクトリの Info.plist は、設定に書かなくてもすべてのビルドに入る。

@@ -162,6 +162,7 @@ describe("response の fixture", () => {
     await expect(call("list_devices")).resolves.toEqual(devices);
     await expect(call("list_presets")).resolves.toEqual(presets);
     await expect(call("get_diagnostics")).resolves.toEqual(responses.get_diagnostics);
+    await expect(call("app_features")).resolves.toEqual(responses.app_features);
     await expect(call("start_render", VALID.start_render as never)).resolves.toEqual(started);
   });
 });

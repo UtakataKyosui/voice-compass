@@ -230,6 +230,15 @@ pub struct Diagnostics {
     pub hrtf: Option<IpcError>,
 }
 
+/// `app_features` の結果。このビルドで有効な機能。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppFeatures {
+    /// DTO の版。
+    pub schema_version: u32,
+    /// Live の画面と command があるか（Cargo の feature `live`）。
+    pub live: bool,
+}
+
 /// 変換する音源の位置の指定。
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]

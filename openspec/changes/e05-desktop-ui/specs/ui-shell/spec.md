@@ -1,14 +1,18 @@
 ## ADDED Requirements
 
 ### Requirement: 4 画面のナビゲーション
-システムは Live / File / Presets / Settings の 4 画面を提供し、起動時に File 画面を表示しなければならない（SHALL）。greet とロゴの雛形画面を残してはならない（MUST NOT）。
+システムは Live / File / Presets / Settings の画面を提供し、起動時に File 画面を表示しなければならない（SHALL）。Live 画面は feature `live` を有効にしたビルドだけで出さなければならない（SHALL）。greet とロゴの雛形画面を残してはならない（MUST NOT）。
 
 #### Scenario: 起動
-- **WHEN** アプリを起動する
+- **WHEN** Live を有効にしたアプリを起動する
 - **THEN** File 画面が表示され、4 画面へのナビゲーションが見える
 
+#### Scenario: v1.0 の起動
+- **WHEN** Live を無効にしたアプリを起動する
+- **THEN** File 画面が表示され、ナビゲーションは File、Presets、Settings の 3 つになる
+
 ### Requirement: 画面の移動とフォーカス
-システムは 4 画面のすべてへ Tab と Enter/Space だけで移動できなければならない（SHALL）。移動したら移動先の見出しにフォーカスを移し、ナビゲーションは現在の画面を支援技術に伝えなければならない（SHALL）。起動直後はフォーカスを移してはならない（MUST NOT）。
+システムは表示するすべての画面へ Tab と Enter/Space だけで移動できなければならない（SHALL）。移動したら移動先の見出しにフォーカスを移し、ナビゲーションは現在の画面を支援技術に伝えなければならない（SHALL）。起動直後はフォーカスを移してはならない（MUST NOT）。
 
 #### Scenario: キーボードで画面を移動する
 - **WHEN** Tab で Settings のナビゲーション項目に移り、Enter か Space を押す

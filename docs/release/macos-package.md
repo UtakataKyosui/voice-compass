@@ -80,14 +80,22 @@ Apple Developer Program への登録が必要です。リポジトリの Setting
 
 ### 4.4 制限
 
-- `.app` の entitlement は `com.apple.security.device.audio-input` だけです（次の 4.5）。
+- v1.0 の `.app` は entitlement なしの hardened runtime です。Live を入れるときは 4.5 の entitlement を付けます。
 - 署名に成功しても、v1.0 のほかの条件（license の未確認の解消、実機の確認など）を満たしたことにはなりません。
 
-### 4.5 マイクの権限（Live）
+### 4.5 Live とマイクの権限（v1.0 は無効、v1.1 で戻す）
 
-Live はマイクを使うので、配布物に次の 2 つを付けます。ビルドに `--config src-tauri/tauri.live.conf.json` を足し、packaging に `APP_ENTITLEMENTS` を渡します。
+v1.0 の配布物には Live を入れません（Issue #114）。アプリの feature `live` が無効のビルドは、Live 画面を出さず、`start_live`、`stop_live`、`set_parameters`、`set_live_muted` を登録せず、`levels` などの Live の event を送りません。使わないマイクの権限も付けません。
 
-| 項目 | ファイル | 内容 |
+v1.1 で戻すときは、`package.yml` の次の 3 か所を同時に変えます。`.github/scripts/package-workflow.test.mjs` は 3 つが揃わないと失敗し、「v1.0 の配布物は Live を入れない」の項目は v1.1 で期待値を変えます。
+
+| 変える場所 | 追加する内容 |
+| --- | --- |
+| `tauri build` の feature | `--features steam-audio,live` |
+| `tauri build` の設定 | `--config src-tauri/tauri.live.conf.json` |
+| packaging の環境変数 | `APP_ENTITLEMENTS: src-tauri/Entitlements.live.plist` |
+
+| 付く項目 | ファイル | 内容 |
 | --- | --- | --- |
 | `NSMicrophoneUsageDescription` | `src-tauri/Info.live.plist` | 権限を求める画面に出る説明。ないと、マイクの要求でアプリが終了する |
 | `com.apple.security.device.audio-input` | `src-tauri/Entitlements.live.plist` | hardened runtime のアプリがマイクを使うための entitlement |
@@ -103,5 +111,6 @@ Live はマイクを使うので、配布物に次の 2 つを付けます。ビ
 - 資格情報を使う署名、notarization、staple、`spctl`、`codesign` の実行すべて（Linux では代役のコマンドで分岐と失敗の扱いだけを確かめています）
 - 未署名（ad-hoc 署名）の `.app` と `vc-render` が、Apple Silicon で起動できるか
 - macOS の `otool -L` と rpath、別の Mac へコピーした `.app` と CLI archive での読み込みと変換
-- マイクの権限を求める画面、entitlement を付けた署名と notarization、Live の実行
+- Live のない配布物で Settings がデバイスを列挙しても、マイクの権限を要求しないこと
+- （v1.1）マイクの権限を求める画面、entitlement を付けた署名と notarization、Live の実行
 - `.app` の起動と、File 画面からの変換（`.app` の中の `libphonon.dylib` の読み込みを含む）

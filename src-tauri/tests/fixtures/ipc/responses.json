@@ -24,6 +24,10 @@
       }
     ]
   },
+  "app_features": {
+    "schema_version": 1,
+    "live": false
+  },
   "get_diagnostics": {
     "schema_version": 1,
     "hrtf": {

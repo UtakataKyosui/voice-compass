@@ -2,12 +2,14 @@ import { useId } from "react";
 import { DeviceFields } from "@/components/device-fields";
 import { SdkDiagnostics } from "@/components/sdk-diagnostics";
 import { UnsupportedNotice } from "@/components/unsupported-notice";
+import { useFeatures } from "@/state/features";
 import { useSound } from "@/state/sound";
 
 export function SettingsScreen() {
   const devicesHeadingId = useId();
   const diagnosticsHeadingId = useId();
   const { engineState } = useSound();
+  const { live } = useFeatures();
 
   return (
     <div className="flex flex-col gap-8">
@@ -15,6 +17,12 @@ export function SettingsScreen() {
         <h2 id={devicesHeadingId} className="text-base font-medium">
           オーディオデバイス
         </h2>
+        {!live && (
+          <p className="text-sm text-muted-foreground">
+            この版には Live がないため、ここで選んだデバイスは使いません。ファイルの変換はデバイスを
+            使いません。
+          </p>
+        )}
         <DeviceFields
           prefix="既定の"
           disabled={engineState === "starting" || engineState === "running"}

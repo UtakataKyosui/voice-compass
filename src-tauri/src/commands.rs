@@ -12,13 +12,18 @@ use tauri::{AppHandle, Emitter as _, Runtime, State};
 
 use crate::devices::DeviceSource;
 use crate::dto::{
-    CancelRenderRequest, DeletePresetRequest, DeviceList, Diagnostics, EngineErrorEvent,
-    EngineStateEvent, ExportTrajectoryRequest, LevelsEvent, PresetList, RenderProgressEvent,
-    RevealOutputRequest, SavePresetRequest, SetLiveMutedRequest, SetParametersRequest,
-    StartLiveRequest, StartRenderRequest, StartRenderResponse, StopLiveRequest, decode,
+    AppFeatures, CancelRenderRequest, DeletePresetRequest, DeviceList, Diagnostics,
+    ExportTrajectoryRequest, PresetList, RenderProgressEvent, RevealOutputRequest, SCHEMA_VERSION,
+    SavePresetRequest, StartRenderRequest, StartRenderResponse, decode,
+};
+#[cfg(feature = "live")]
+use crate::dto::{
+    EngineErrorEvent, EngineStateEvent, LevelsEvent, SetLiveMutedRequest, SetParametersRequest,
+    StartLiveRequest, StopLiveRequest,
 };
 use crate::error::IpcError;
 use crate::export::write_trajectory;
+#[cfg(feature = "live")]
 use crate::live::{LiveEvents, LiveHandle};
 use crate::presets::PresetStore;
 use crate::render::{RenderEvents, RenderJobs};
@@ -34,6 +39,7 @@ impl<R: Runtime> WebviewEvents<R> {
     }
 }
 
+#[cfg(feature = "live")]
 impl<R: Runtime> LiveEvents for WebviewEvents<R> {
     fn engine_state(&self, event: EngineStateEvent) {
         // 送れないのはアプリの終了中だけで、知らせる先がない。
@@ -73,6 +79,16 @@ impl Presets {
     }
 }
 
+/// このビルドで有効な機能。画面は、ここにない機能を出さない。
+#[tauri::command]
+#[must_use]
+pub const fn app_features() -> AppFeatures {
+    AppFeatures {
+        schema_version: SCHEMA_VERSION,
+        live: cfg!(feature = "live"),
+    }
+}
+
 /// HRTF エンジンの診断。
 #[tauri::command(async)]
 #[must_use]
@@ -93,6 +109,7 @@ pub fn list_devices(devices: State<'_, DeviceSource>) -> Result<DeviceList, IpcE
     devices.list()
 }
 
+#[cfg(feature = "live")]
 /// Live を開始する。出力はミュートで始まる。
 ///
 /// # Errors
@@ -106,6 +123,7 @@ pub fn start_live(request: Value, live: State<'_, LiveHandle>) -> Result<(), Ipc
     live.start(decode::<StartLiveRequest>(request)?)
 }
 
+#[cfg(feature = "live")]
 /// Live を停止する。
 ///
 /// # Errors
@@ -120,6 +138,7 @@ pub fn stop_live(request: Value, live: State<'_, LiveHandle>) -> Result<(), IpcE
     live.stop()
 }
 
+#[cfg(feature = "live")]
 /// Live の位置を変える。
 ///
 /// # Errors
@@ -134,6 +153,7 @@ pub fn set_parameters(request: Value, live: State<'_, LiveHandle>) -> Result<(),
     live.set_position(request.position.params()?)
 }
 
+#[cfg(feature = "live")]
 /// Live のミュートを掛ける、または解く。
 ///
 /// # Errors

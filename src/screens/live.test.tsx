@@ -43,6 +43,9 @@ beforeEach(() => {
   mockIPC(
     (command, payload) => {
       const { request } = (payload ?? {}) as { request?: unknown };
+      if (command === "app_features") {
+        return { schema_version: 1, live: true };
+      }
       if (command === "list_devices") {
         return { schema_version: 1, devices };
       }
@@ -68,7 +71,7 @@ async function openLive(): Promise<UserEvent> {
   const user = userEvent.setup();
   render(<App />);
   const nav = screen.getByRole("navigation", { name: "画面の切り替え" });
-  await user.click(within(nav).getByRole("button", { name: "Live" }));
+  await user.click(await within(nav).findByRole("button", { name: "Live" }));
   await screen.findByRole("option", { name: "Phones" });
   return user;
 }

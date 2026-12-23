@@ -70,9 +70,7 @@ jobs:
         if: runner.os == 'macOS'
         env:
           STEAM_AUDIO_SDK_DIR: ${{ runner.temp }}/sdk/steamaudio
-        run: >-
-          vp run tauri build --features steam-audio --bundles app --config src-tauri/tauri.notices.conf.json
-          --config src-tauri/tauri.live.conf.json -- --locked
+        run: vp run tauri build --features steam-audio --bundles app --config src-tauri/tauri.notices.conf.json -- --locked
       - name: Build the CLI
         if: runner.os == 'macOS'
         env:
@@ -100,8 +98,6 @@ jobs:
           APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
-          # Live がマイクを使うので、署名し直すときもこの entitlement を付ける。
-          APP_ENTITLEMENTS: src-tauri/Entitlements.live.plist
         run: >-
           .github/scripts/package-macos.sh
           target/release/bundle/macos/voice-compass.app
