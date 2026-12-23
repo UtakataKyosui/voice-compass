@@ -103,6 +103,10 @@ JSON は -∞ を表せないので、`levels` の `rms_dbfs` と `peak_dbfs` �
 - 却下: SVG に `role="slider"` を付ける案。標準の部品があり、lint（useSemanticElements）にも合わない
 - 却下: Live が停止中でも位置の操作を有効にする案。音に反映されないのに動くように見える
 
+### D22. 仰角と距離の刻みと範囲外の値（実装時の判断（要レビュー））
+仰角は 1° 刻み（Shift で 10°）、距離は 0.1m 刻み（Shift で 1m）。スライダーと矢印キーは範囲の端で止まる。数値入力に打った範囲外の値は書き換えず、範囲を示して、command のエラー（`invalid_position`）で拒否する（D5）。
+- 却下: 数値入力の値を範囲に clamp する案。黙って別の値になる
+
 ## Risks / Trade-offs
 
 - [UI の state 更新が音声 callback を詰まらせる] → levels は DSP 側で集計し、desktop_shell が 20Hz に間引いて送る

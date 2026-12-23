@@ -32,6 +32,13 @@
 - **WHEN** 上面図のスライダーにフォーカスして右矢印を押し、続けて Shift と右矢印を押す
 - **THEN** 方位角は 1° 進み、さらに 10° 進む
 
+### Requirement: 仰角と距離の範囲外
+システムは範囲外の仰角と距離を、command のエラーで拒否しなければならない（SHALL）。画面は入力した値を書き換えてはならない（MUST NOT）。
+
+#### Scenario: 距離 0m
+- **WHEN** 距離に 0 を入力する
+- **THEN** 値は 0 のまま表示され、範囲が示され、set_parameters は `invalid_position` を返す
+
 ### Requirement: レベル表示
 システムは入力と出力の RMS・peak とクリップ警告を最大 20Hz で表示しなければならない（SHALL）。無信号は -∞dBFS と表示し、NaN を表示してはならない（MUST NOT）。メーターの更新が DSP をブロックしてはならない（MUST NOT）。
 
