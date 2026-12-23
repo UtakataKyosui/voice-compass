@@ -245,7 +245,8 @@ impl Chain {
         Ok(())
     }
 
-    /// 状態と長さと入力を検査する。chain の状態は変えない。
+    /// 状態と長さと位置を検査する。呼び出しの誤りなので、chain の状態は変えない。
+    /// 音声入力の値は [`check_input`] で検査する。
     fn check_process(
         &self,
         mono: &[f32],
@@ -259,12 +260,18 @@ impl Chain {
         if [mono.len(), left.len(), right.len()] != [self.block_frames; 3] {
             return Err(AudioError::new(ErrorCode::BufferLength));
         }
-        params.validate()?;
-        if let Some(index) = mono.iter().position(|v| !v.is_finite() || v.abs() > 1.0) {
+        params.validate()
+    }
+}
+
+/// 入力は finite かつ `[-1, 1]`。違反は、最初の frame の位置を付けて返す。
+fn check_input(mono: &[f32]) -> Result<(), AudioError> {
+    match mono.iter().position(|v| !v.is_finite() || v.abs() > 1.0) {
+        Some(index) => {
             let frame = u64::try_from(index).unwrap_or(u64::MAX);
-            return Err(AudioError::new(ErrorCode::NonFiniteSample).with_frame(frame));
+            Err(AudioError::new(ErrorCode::NonFiniteSample).with_frame(frame))
         }
-        Ok(())
+        None => Ok(()),
     }
 }
 
@@ -318,7 +325,9 @@ impl AudioProcessor for Chain {
     ) -> Result<(), AudioError> {
         // 呼び出しの誤りは `Faulted` にしない。
         self.check_process(mono, left, right, params)?;
-        match self.process_inner(mono, left, right, params) {
+        // 不正な音声入力は、段の失敗と同じく当該 block を無音にして `Faulted` にする
+        // （`docs/AUDIO_PIPELINE.md` の 8、9 節）。段には入力を渡さない。
+        match check_input(mono).and_then(|()| self.process_inner(mono, left, right, params)) {
             Ok(()) => {
                 self.state = State::Running;
                 self.has_input = true;
