@@ -46,6 +46,7 @@ ael.Component("repo_automation") {
         ref.invariant("distributed_files_match_notices")
         ref.invariant("unsigned_package_is_labelled")
         ref.invariant("bundled_libphonon_resolves_by_rpath")
+        ref.invariant("signing_secrets_stay_private")
     ]
 }
 
@@ -73,6 +74,23 @@ ael.Invariant("bundled_libphonon_resolves_by_rpath") {
     title = "同梱した libphonon は @rpath で読む"
     statement = "macOS の配布物で libphonon に link する binary は @rpath で参照し、配布物の中の dylib を指す rpath を持つ。違えば配布物を作らない（e07-release-quality の macos-package、Issue #116）。"
     scope = [ref.component("repo_automation"), ref.component("render_cli")]
+}
+
+ael.Invariant("signing_secrets_stay_private") {
+    category = "safety"
+    title = "署名の資格情報を漏らさない"
+    statement = "証明書、password、API の秘密鍵は GitHub Secrets から packaging の step にだけ渡し、出力、子 process の環境変数、コマンドの引数、配布物に出さない。資格情報の一部だけがある場合は未署名にせず失敗する（e07-release-quality の macos-package、Issue #117）。"
+    scope = [ref.component("repo_automation")]
+}
+
+impl.Bind(ref.invariant("signing_secrets_stay_private")) {
+    verified_by = [
+        impl.file(".github/scripts/package-macos.test.mjs")
+        impl.file(".github/scripts/package-workflow.test.mjs")
+    ]
+    unverified = [impl.Gap {
+        reason = "security と notarytool は代役でテストする。実際の keychain への取り込みと、Actions の log の表示は資格情報のある run でだけ確かめられる"
+    }]
 }
 
 impl.Bind(ref.invariant("bundled_libphonon_resolves_by_rpath")) {

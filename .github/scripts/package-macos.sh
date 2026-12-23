@@ -4,12 +4,14 @@
 # 使い方: package-macos.sh <.app> <vc-render> <libphonon.dylib> <依存の notice> <出力ディレクトリ>
 #
 # libphonon.dylib は .app の Contents/Frameworks と CLI archive の vc-render の隣に入れる。入力の
-# .app は書き換えない。台帳の SHA-256 と一致することを check-bundle で確かめてから ad-hoc 署名する
+# .app は書き換えない。台帳の SHA-256 と一致することを check-bundle で確かめてから署名する
 # （署名で hash が変わるので、この順にする）。vc-render が @rpath で読めることも確かめる。
 #
-# Developer ID 署名と notarization をしていない開発用の配布物として、名前に `unsigned` を付け、
-# UNSIGNED.txt を添える。出力ディレクトリは空か未作成であること。どの段階の失敗も全体を失敗にする。
-# package.yml の macOS の run が使う。ditto、hdiutil、lipo、otool、codesign は macOS のコマンドで、テストは代役を使う。
+# 資格情報（macos-signing.sh を参照）があれば Developer ID で署名し、notarization と staple をする。
+# なければ名前に `unsigned` を付け、UNSIGNED.txt を添える。出力ディレクトリは空か未作成であること。
+# どの段階の失敗も全体を失敗にする。GITHUB_OUTPUT があれば state=signed か unsigned を書く。
+# package.yml の macOS の run が使う。ditto、hdiutil、lipo、otool、codesign、security、xcrun、spctl は
+# macOS のコマンドで、テストは代役を使う。
 # macOS の /bin/bash（3.2）でも動くように書く。
 set -euo pipefail
 
@@ -28,6 +30,11 @@ fail() {
   echo "error: $1" >&2
   exit 1
 }
+
+# 資格情報は読み込んだ時点で環境変数から外れる。node などの子 process を動かす前に読む。
+# shellcheck source=macos-signing.sh
+source "$repo/.github/scripts/macos-signing.sh"
+state=$(signing_state)
 
 [[ -d "$app" && "$app" == *.app ]] || fail ".app がありません: $app"
 main_binary="$app/Contents/MacOS/voice-compass"
@@ -74,21 +81,17 @@ check_links() {
 check_links "$cli" @executable_path required
 check_links "$main_binary" @executable_path/../Frameworks optional
 
-# Developer ID がない間は ad-hoc 署名にする。変えた binary は署名し直さないと arm64 で起動できない。
-identity=-
-sign() {
-  codesign --force --sign "$identity" "$1"
-  codesign --verify --strict "$1"
-}
-
 version=$(node -p "require(process.argv[1]).version" "$repo/src-tauri/tauri.conf.json")
 [[ -n "$version" && "$version" != undefined ]] || fail "version を読めません"
-state=unsigned
-
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+trap 'signing_cleanup; rm -rf "$work"' EXIT
+suffix=-unsigned
+if [[ "$state" == signed ]]; then
+  suffix=""
+  signing_setup "$work"
+fi
 
 cli_name="vc-render-$version-macos-arm64"
 mkdir "$work/$cli_name"
@@ -99,7 +102,12 @@ cp "$phonon" "$work/$cli_name/libphonon.dylib"
 {
   echo "vc-render $version（macOS arm64）"
   echo
-  echo "Developer ID 署名と notarization をしていない開発用の配布物です。"
+  if [[ "$state" == signed ]]; then
+    echo "Developer ID で署名し、notarization に送った配布物です。ticket は埋め込めないので、"
+    echo "初回の起動で Gatekeeper がオンラインで確かめます。"
+  else
+    echo "Developer ID 署名と notarization をしていない開発用の配布物です。"
+  fi
   echo "使い方: ./vc-render --help"
   echo "libphonon.dylib（Steam Audio）は vc-render と同じディレクトリに置いてください。"
 } >"$work/$cli_name/README.txt"
@@ -107,9 +115,15 @@ node "$repo/.github/scripts/license-notices.mjs" check-bundle "$work/$cli_name" 
 # 中にある library を先に署名する。
 sign "$work/$cli_name/libphonon.dylib"
 sign "$work/$cli_name/vc-render"
-tar -czf "$out/$cli_name-$state.tar.gz" -C "$work" "$cli_name"
+if [[ "$state" == signed ]]; then
+  # 単体の実行ファイルには staple できないので、notarization だけをする。
+  ditto -c -k --keepParent "$work/$cli_name" "$work/cli-notarize.zip"
+  notarize "$work/cli-notarize.zip"
+  codesign --verify --strict --check-notarization -R=notarized "$work/$cli_name/vc-render"
+fi
+tar -czf "$out/$cli_name$suffix.tar.gz" -C "$work" "$cli_name"
 
-base="voice-compass-$version-macos-arm64-$state"
+base="voice-compass-$version-macos-arm64$suffix"
 mkdir "$work/dmg"
 bundle="$work/dmg/$(basename "$app")"
 ditto "$app" "$bundle"
@@ -119,15 +133,32 @@ node "$repo/.github/scripts/license-notices.mjs" check-bundle "$work/dmg" --deps
 sign "$bundle/Contents/Frameworks/libphonon.dylib"
 sign "$bundle"
 codesign --verify --deep --strict "$bundle"
+if [[ "$state" == signed ]]; then
+  # .app を先に staple してから zip と dmg に入れる。オフラインでも .app 単体で確かめられる。
+  ditto -c -k --keepParent "$bundle" "$work/app-notarize.zip"
+  notarize "$work/app-notarize.zip"
+  xcrun stapler staple "$bundle"
+  xcrun stapler validate "$bundle"
+  codesign --verify --deep --strict "$bundle"
+  spctl --assess --type execute --verbose=2 "$bundle"
+fi
 # upload-artifact は実行権限と symlink を落とすので、.app は zip にしてから渡す。
 ditto -c -k --keepParent "$bundle" "$out/$base.app.zip"
 ln -s /Applications "$work/dmg/Applications"
 hdiutil create -volname voice-compass -srcfolder "$work/dmg" -format UDZO "$out/$base.dmg"
 
-{
-  echo "この配布物は Developer ID 署名と notarization をしていない開発用のものです。"
-  echo "一般利用者向けの配布物ではありません（v1.0 は署名と notarization の成功が条件です）。"
-} >"$out/UNSIGNED.txt"
+if [[ "$state" == signed ]]; then
+  sign "$out/$base.dmg"
+  notarize "$out/$base.dmg"
+  xcrun stapler staple "$out/$base.dmg"
+  xcrun stapler validate "$out/$base.dmg"
+  spctl --assess --type open --context context:primary-signature --verbose=2 "$out/$base.dmg"
+else
+  {
+    echo "この配布物は Developer ID 署名と notarization をしていない開発用のものです。"
+    echo "一般利用者向けの配布物ではありません（v1.0 は署名と notarization の成功が条件です）。"
+  } >"$out/UNSIGNED.txt"
+fi
 
 if command -v sha256sum >/dev/null 2>&1; then
   hasher=(sha256sum)
@@ -135,4 +166,7 @@ else
   hasher=(shasum -a 256)
 fi
 (cd "$out" && "${hasher[@]}" -- *.tar.gz *.zip *.dmg >SHA256SUMS)
+if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+  echo "state=$state" >>"$GITHUB_OUTPUT"
+fi
 echo "ok: $out（$state）"

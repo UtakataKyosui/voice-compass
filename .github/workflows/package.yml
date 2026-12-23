@@ -17,12 +17,14 @@ jobs:
       matrix:
         include:
           - os: macos-15
-            artifact: voice-compass-macos-arm64-unsigned
+            artifact: voice-compass-macos-arm64
           - os: ubuntu-latest
             artifact: package-Linux-X64-experimental
           - os: windows-latest
             artifact: package-Windows-X64-experimental
     runs-on: ${{ matrix.os }}
+    # notarization の待ち時間を含めた上限。
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -82,8 +84,17 @@ jobs:
       - name: Check notices in the app bundle
         if: runner.os == 'macOS'
         run: node .github/scripts/license-notices.mjs check-bundle target/release/bundle/macos --deps target/notices/THIRD_PARTY_NOTICES_DEPENDENCIES.txt
+      # 署名の資格情報はこの step にだけ渡す（build の step や依存の build script に見せない）。
+      # 5 つとも未登録なら未署名で続行し、一部だけなら失敗する。登録の手順は docs/release/macos-package.md。
       - name: Package for macOS arm64
+        id: package
         if: runner.os == 'macOS'
+        env:
+          MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
         run: >-
           .github/scripts/package-macos.sh
           target/release/bundle/macos/voice-compass.app
@@ -107,7 +118,7 @@ jobs:
       # 3 OS の matrix は維持する。未対応の capability（native HRTF など）は各 OS で明示的に無効のままにする。
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: ${{ matrix.artifact }}
+          name: ${{ runner.os == 'macOS' && format('{0}-{1}', matrix.artifact, steps.package.outputs.state) || matrix.artifact }}
           path: ${{ runner.os == 'macOS' && format('{0}/macos-dist/', runner.temp) || 'target/release/bundle/' }}
           if-no-files-found: error
           retention-days: 7

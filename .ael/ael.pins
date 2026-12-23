@@ -10,7 +10,7 @@
     "invariant.bundled_libphonon_resolves_by_rpath": {
       "verifier_files": {
         ".github/scripts/package-macos.test.mjs": {
-          "content_hash": "485363aa8569bda3e3effd55ddf9333da932c4779beffa8519152a389d163195"
+          "content_hash": "89350642da6e67000b302596a515578fe62f346bfe8f0b34cb65a730cd0a2278"
         }
       }
     },
@@ -125,10 +125,20 @@
         }
       }
     },
+    "invariant.signing_secrets_stay_private": {
+      "verifier_files": {
+        ".github/scripts/package-macos.test.mjs": {
+          "content_hash": "89350642da6e67000b302596a515578fe62f346bfe8f0b34cb65a730cd0a2278"
+        },
+        ".github/scripts/package-workflow.test.mjs": {
+          "content_hash": "586789f9fcda967ad1b70c69565efa2636ce0790c92d13a7e6a7b1cd2416258c"
+        }
+      }
+    },
     "invariant.unsigned_package_is_labelled": {
       "verifier_files": {
         ".github/scripts/package-macos.test.mjs": {
-          "content_hash": "485363aa8569bda3e3effd55ddf9333da932c4779beffa8519152a389d163195"
+          "content_hash": "89350642da6e67000b302596a515578fe62f346bfe8f0b34cb65a730cd0a2278"
         }
       }
     },

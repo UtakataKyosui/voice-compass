@@ -5,7 +5,7 @@
 
 ## 1. 出力
 
-artifact `voice-compass-macos-arm64-unsigned` に次が入ります。
+artifact `voice-compass-macos-arm64-unsigned`（署名した run では `…-signed`）に次が入ります。表は未署名の名前で、署名した run の名前には `-unsigned` が付かず、`UNSIGNED.txt` もありません。
 
 | ファイル | 内容 |
 | --- | --- |
@@ -31,13 +31,60 @@ Linux と Windows の artifact（名前に `experimental`）は、ビルドが�
 
 ## 3. 未署名の配布物
 
-Developer ID 署名と notarization をしていないので、ダウンロードしたものは Gatekeeper が止めます。開発者が自分で試すためのもので、一般の利用者には配りません。
+署名の資格情報がない run は、未署名（ad-hoc 署名）と表示して続行します。ダウンロードしたものは Gatekeeper が止めます。開発者が自分で試すためのもので、一般の利用者には配りません。
 端末全体のセキュリティ機能は無効にしないでください。試す場合は、止められた後に「システム設定」の「プライバシーとセキュリティ」で、そのアプリだけを許可します（macOS 14 以降の実機では未確認）。
 
-## 4. 未実測
+## 4. Developer ID 署名と notarization
+
+### 4.1 登録する secret
+
+Apple Developer Program への登録が必要です。リポジトリの Settings → Secrets and variables → Actions に次の 5 つを登録します。**値を Issue、PR、commit、チャットに書かないでください。**
+
+| secret | 内容 | 作り方 |
+| --- | --- | --- |
+| `MACOS_CERTIFICATE_P12_BASE64` | 「Developer ID Application」の証明書と秘密鍵（`.p12`）の base64 | Keychain Access で秘密鍵ごと書き出し、`base64 -i certificate.p12` |
+| `MACOS_CERTIFICATE_PASSWORD` | 書き出すときに付けた password（空にしない） | |
+| `APPLE_API_KEY_P8_BASE64` | App Store Connect の Team API key（`AuthKey_<ID>.p8`）の base64 | Users and Access → Integrations で作り、`base64 -i AuthKey_<ID>.p8` |
+| `APPLE_API_KEY_ID` | 上の key の Key ID | |
+| `APPLE_API_ISSUER_ID` | Issuer ID | 同じ画面に表示される |
+
+`gh secret set <名前>` は値を標準入力から読むので、shell の履歴に値が残りません（例: `base64 -i certificate.p12 | gh secret set MACOS_CERTIFICATE_P12_BASE64`）。
+書き出した `.p12` と `.p8` はリポジトリの中に置かないでください。
+
+| 登録の状態 | 結果 |
+| --- | --- |
+| 5 つともない | 未署名で続行する |
+| 一部だけある | 失敗する（ない secret の名前を表示する） |
+| 5 つともある | 署名と notarization をする。失敗したら run が失敗し、未署名の配布物に落とさない |
+
+### 4.2 何をするか
+
+| 対象 | 署名 | notarization | staple | 確認 |
+| --- | --- | --- | --- | --- |
+| `.app`（中の `libphonon.dylib` を先に） | hardened runtime | する | する | `codesign --verify --deep --strict`、`spctl --assess --type execute`、`stapler validate` |
+| `.dmg` | する | する | する | `spctl --assess --type open`、`stapler validate` |
+| `vc-render` と `libphonon.dylib`（CLI archive） | hardened runtime | する | **できない** | `codesign --verify --strict --check-notarization` |
+
+単体の実行ファイルと tar.gz には ticket を埋め込めないので、CLI は初回の起動で Gatekeeper がオンラインで確かめます。`spctl --assess` は `.app` と `.dmg` にだけ使います。
+
+### 4.3 秘密の扱い
+
+- workflow は `workflow_dispatch` だけで動きます。fork の PR には secret が渡りません。
+- secret は packaging の 1 step の環境変数にだけ渡し、script は読んだ直後に環境変数から外します。build の step には渡りません。
+- 秘密鍵は権限 600 の一時ファイルに置き、password は `security -i` の標準入力で渡し、keychain は終了時に消します。
+- Key ID と Issuer ID は `notarytool` の引数になります。秘密鍵と password は引数にしません。
+- 書き込み権限のある人は、任意の branch で workflow を実行して、その branch の script に secret を渡せます。制限するには GitHub の environment（承認者の指定）を使います。今は設定していません。
+
+### 4.4 制限
+
+- `.app` は entitlement なしの hardened runtime です。アプリがマイクを使うようになったら、`com.apple.security.device.audio-input` の entitlement と `NSMicrophoneUsageDescription` が要ります。
+- 署名に成功しても、v1.0 のほかの条件（license の未確認の解消、実機の確認など）を満たしたことにはなりません。
+
+## 5. 未実測
 
 - Package workflow の実行と、artifact の中身
 - 実機でのインストール、起動、アンインストール（macOS 14 と、リリース時の現行 macOS）
+- 資格情報を使う署名、notarization、staple、`spctl`、`codesign` の実行すべて（Linux では代役のコマンドで分岐と失敗の扱いだけを確かめています）
 - 未署名（ad-hoc 署名）の `.app` と `vc-render` が、Apple Silicon で起動できるか
 - macOS の `otool -L` と rpath、別の Mac へコピーした `.app` と CLI archive での読み込みと変換
 - `.app` からの変換（アプリに変換の機能がないので、現状は確かめられません）
