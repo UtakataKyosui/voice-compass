@@ -35,6 +35,7 @@ pub use device::{
     ConfigRange, DeviceInfo, Direction, DirectionInfo, InputChannel, SampleKind, SampleType,
     StreamSpec,
 };
+pub use effects::{EqSettings, GainDb, ReverbWet};
 pub use error::LiveError;
 pub use input::{DiscardSink, InputLevel, InputStream, LevelMeter, MonoSink, open_input};
 pub use live_output::{LiveOutput, MuteSwitch, UNMUTE_START_GAIN};
@@ -61,7 +62,7 @@ pub use worker::{
     WorkerStatus,
 };
 
-/// Steam Audio の HRTF を掛ける processor を worker の上で作る関数。
+/// Steam Audio の HRTF を掛ける processor を worker の上で作る関数。worker が共通 chain に入れる。
 #[cfg(feature = "steam-audio")]
 pub fn hrtf_factory() -> ProcessorFactory<spatial_dsp::steam_audio::SteamAudioProcessor> {
     std::sync::Arc::new(spatial_dsp::steam_audio::SteamAudioProcessor::new)

@@ -18,6 +18,7 @@ steam-audio = ["spatial-dsp/steam-audio"]
 audio-core.workspace = true
 # Linux のビルドには ALSA の開発ファイル（libasound2-dev）が要る。
 cpal.workspace = true
+effects.workspace = true
 ringbuf.workspace = true
 rubato.workspace = true
 spatial-dsp.workspace = true

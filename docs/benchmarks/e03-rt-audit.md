@@ -36,7 +36,7 @@ callback と DSP worker の処理ループで、確保、lock、I/O、ログ、�
 
 ## 最悪 block 処理時間
 
-1 block（256 frames = 5.333ms）の、リサンプリング、HRTF、音量、出力側の ring への書き込みまでの最大値。`tests/rt_audit_sdk.rs` を release で 5 回実行し、各回 2000 block を測った。
+1 block（256 frames = 5.333ms）の、リサンプリング、HRTF、音量、出力側の ring への書き込みまでの最大値。以下の値は共通 chain を配線する前（#74 より前）の測定で、chain 込みの基準実機の値は未実測。`tests/rt_audit_sdk.rs` を release で 5 回実行し、各回 2000 block を測った。
 
 - 環境: Linux 6.18（x86_64、4 vCPU の開発用 container、Intel Xeon 2.30GHz）、Steam Audio 4.8.1。他の作業で負荷がある状態（load average 4〜6）で、基準実機ではない
 - 各回の最大値: 0.102ms、0.302ms、0.052ms、5.588ms、0.089ms

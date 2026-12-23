@@ -7,6 +7,7 @@ use std::num::NonZeroUsize;
 use std::sync::Arc;
 
 use audio_core::{AudioError, AudioProcessor};
+use effects::ReverbWet;
 
 use crate::backend::AudioBackend;
 use crate::control::{Delivery, Settings, SettingsSender, settings_queue};
@@ -33,6 +34,8 @@ pub struct PipelineConfig {
     pub channel: InputChannel,
     /// DSP block の長さ（既定 256）。
     pub block: BlockSize,
+    /// stereo reverb の wet（既定 OFF）。開始した後は変えられない。
+    pub reverb: ReverbWet,
 }
 
 /// 起動の進み具合。
@@ -104,6 +107,7 @@ impl Pipeline {
             output: output_tx,
             block: config.block,
             settings,
+            reverb: config.reverb,
             updates,
             status: Arc::clone(&status),
         })?;
@@ -119,7 +123,7 @@ impl Pipeline {
         })
     }
 
-    /// 位置と音量を 1 つの snapshot として送り、バージョンを返す。待たない。
+    /// 位置、EQ、ゲインを 1 つの snapshot として送り、バージョンを返す。待たない。
     ///
     /// # Errors
     ///

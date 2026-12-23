@@ -11,6 +11,17 @@
 - **WHEN** 同じ設定と同じ入力を、オフラインと block 単位のライブ経路で処理する
 - **THEN** 同じ環境での出力の差は 1e-6 以内
 
+### Requirement: ライブ経路の設定の適用
+ライブ経路は input gain、EQ、master gain を位置と同じ一括 snapshot で受け取り、block の先頭で chain に適用しなければならない（SHALL）。音量は chain の master gain の 1 か所だけで掛けなければならない（SHALL）。reverb の wet は開始時に決め、実行中に変えてはならない（MUST NOT）。録音の分岐点になる DSP worker の出力は、master gain と limiter の後で、モニタのミュートの前でなければならない（SHALL）。
+
+#### Scenario: EQ とゲインの同時変更
+- **WHEN** block の処理中に input gain、EQ、master gain を変えた snapshot が届く（EQ の crossfade 中ではない）
+- **THEN** 次の block の先頭から 3 つがそろって移り始める
+
+#### Scenario: 出力 callback の前の値
+- **WHEN** limiter が働く大きさの入力をライブ経路に通す
+- **THEN** 出力側の ring の値は 0.891251 以下で、先頭の 240 frames は無音である
+
 ### Requirement: HRTF は 100% wet
 システムは HRTF の出力を dry と混ぜてはならない（MUST NOT）。wet を調整できるのは reverb だけで、範囲は 0〜0.15、既定は 0 でなければならない（SHALL）。
 

@@ -6,10 +6,12 @@ use std::sync::{Arc, Mutex};
 use audio_core::{AudioError, AudioProcessor, ErrorCode, FlushResult, Params, Timing};
 use live_audio::fake::{FakeBackend, ManualRunner, PanProcessor, device, range_48k};
 use live_audio::{
-    BlockSize, Delivery, Direction, InputSamples, OutputSamples, Pipeline, PipelineConfig,
-    ProcessorFactory, RING_CAPACITY_FRAMES, SampleType, Settings, WorkerLaunch, WorkerStatus,
-    frame_ring, settings_queue,
+    BlockSize, Delivery, Direction, EqSettings, GainDb, InputSamples, OutputSamples, Pipeline,
+    PipelineConfig, ProcessorFactory, RING_CAPACITY_FRAMES, ReverbWet, SampleType, Settings,
+    WorkerLaunch, WorkerStatus, frame_ring, settings_queue,
 };
+
+use effects::LOOKAHEAD_FRAMES;
 
 fn settings(azimuth_deg: f32, gain: f32) -> Settings {
     Settings {
@@ -18,7 +20,8 @@ fn settings(azimuth_deg: f32, gain: f32) -> Settings {
             elevation_deg: 0.0,
             distance_m: 1.0,
         },
-        gain,
+        master_gain: GainDb::new(20.0 * gain.log10()).expect("-60〜0dB"),
+        ..Settings::default()
     }
 }
 
@@ -153,7 +156,8 @@ fn azimuth_and_gain_move_together_and_never_mix_old_and_new() {
         rig.run(256);
     }
     let azimuths = rig.azimuths.lock().expect("記録")[from..].to_vec();
-    let played = &rig.played[played_from..];
+    // chain の limiter は出力を 240 frames 遅らせるので、block の先頭もその分だけ後ろになる。
+    let played = &rig.played[played_from + LOOKAHEAD_FRAMES..];
     assert_eq!(azimuths[0].to_bits(), (-45.0_f32).to_bits(), "始点");
     assert_eq!(
         azimuths.last().map(|a| a.to_bits()),
@@ -171,8 +175,21 @@ fn azimuth_and_gain_move_together_and_never_mix_old_and_new() {
         let pan = (1.0 - pan_scale_left) - (1.0 - pan_scale_right);
         let position_progress = (pan * 90.0 + 45.0) / 90.0;
         let gain_progress = (1.0 - gain) / 0.5;
+        // chain のゲインの ramp は sample を出すたびに 1/960 進んでから掛けるので、ramp 中の
+        // block の先頭は位置より 1 sample 分先にある。
+        let ahead = if position_progress > 1e-4 && position_progress < 1.0 - 1e-4 {
+            1.0 / 960.0
+        } else {
+            0.0
+        };
+        // 更新前の位置のまま、ゲインだけが最初の 1 sample 分進んだ block もある。
+        let ahead = if position_progress <= 1e-4 && gain_progress > 1e-4 {
+            1.0 / 960.0
+        } else {
+            ahead
+        };
         assert!(
-            (position_progress - gain_progress).abs() < 1e-3,
+            (position_progress + ahead - gain_progress).abs() < 2e-4,
             "方位の進み {position_progress} と音量の進み {gain_progress} が食い違う"
         );
         compared += 1;
@@ -206,6 +223,7 @@ fn an_update_during_a_block_takes_effect_from_the_next_block() {
         output,
         block: BlockSize::Frames256,
         settings: settings(0.0, 1.0),
+        reverb: ReverbWet::OFF,
         updates,
         status: Arc::clone(&status),
     }
@@ -293,17 +311,23 @@ fn a_full_queue_never_blocks_and_keeps_only_the_latest() {
 
 #[test]
 fn invalid_settings_are_rejected_and_the_previous_ones_stay() {
+    // EQ とゲインの範囲外は、型を作る時点で拒否する。
+    for db in [0.1, -60.1, f32::NAN, f32::NEG_INFINITY] {
+        let error = GainDb::new(db).expect_err("範囲外");
+        assert_eq!(error.code, ErrorCode::InvalidParameter, "{db}");
+    }
+    for (low, high) in [(6.1, 0.0), (0.0, -6.1), (f32::NAN, 0.0)] {
+        let error = EqSettings::new(low, high).expect_err("範囲外");
+        assert_eq!(error.code, ErrorCode::InvalidParameter, "{low} {high}");
+    }
     let (mut sender, mut receiver) = settings_queue();
-    for bad in [
-        settings(f32::NAN, 1.0),
-        settings(0.0, -0.1),
-        settings(0.0, 1.5),
-        settings(0.0, f32::NAN),
-    ] {
+    let mut far = Settings::default();
+    far.position.distance_m = 20.0;
+    for bad in [settings(f32::NAN, 1.0), far] {
         let error = sender.send(bad).expect_err("範囲外");
         assert_eq!(error.code, ErrorCode::InvalidParameter, "{bad:?}");
     }
     assert_eq!(sender.version(), 0);
     assert!(receiver.latest().is_none(), "何も送らない");
-    assert_eq!(sender.send(settings(5.0, 0.0)), Ok(1), "0 は有効");
+    assert_eq!(sender.send(settings(5.0, 1.0)), Ok(1), "有効な値は送る");
 }

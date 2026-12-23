@@ -713,7 +713,7 @@ ael.Component("live_audio") {
     title = "リアルタイム音声経路"
     statement = "crates/live-audio。cpal の入出力 stream、bounded SPSC ring、専用 DSP worker、rubato によるクロック差の吸収、状態機械と安全停止を受け持つ（e03-realtime-audio、Issue #10）。"
     uses = [ael.Use(ref.component("dsp_core")) {
-        purpose = "DSP worker で AudioProcessor を block 単位で呼び、マイク入力に HRTF を掛ける。"
+        purpose = "DSP worker で共通 DSP chain（effects の Chain）を block 単位で呼び、マイク入力に EQ、HRTF、reverb、ゲイン、limiter を掛ける。"
     }]
     preserves = [
         ref.invariant("live_audio_loopback_judged_by_observation")
@@ -815,7 +815,7 @@ impl.Bind(ref.invariant("live_audio_dsp_off_callbacks")) {
 
 ael.Invariant("live_audio_settings_are_atomic") {
     title = "設定は一括で block 境界に適用する"
-    statement = "live_audio は位置と音量を 1 つの snapshot で受け取り、block の先頭でだけ適用する。制御側は queue が満杯でも待たない。"
+    statement = "live_audio は位置、input gain、EQ、master gain を 1 つの snapshot で受け取り、block の先頭でだけ適用する。制御側は queue が満杯でも待たない。"
     category = "consistency"
     scope = [ref.component("live_audio")]
 }
@@ -825,6 +825,7 @@ impl.Bind(ref.invariant("live_audio_settings_are_atomic")) {
         impl.symbol("azimuth_and_gain_move_together_and_never_mix_old_and_new", "crates/live-audio/tests/control.rs")
         impl.symbol("an_update_during_a_block_takes_effect_from_the_next_block", "crates/live-audio/tests/control.rs")
         impl.symbol("a_full_queue_never_blocks_and_keeps_only_the_latest", "crates/live-audio/tests/control.rs")
+        impl.symbol("eq_and_gains_change_together_at_the_next_block_boundary", "crates/live-audio/tests/chain.rs")
     ]
     unverified = [impl.Gap { reason = "移動中の聞こえ方は人が試聴していない" }]
 }
@@ -906,6 +907,7 @@ ael.Invariant("live_audio_output_peak_ceiling") {
 impl.Bind(ref.invariant("live_audio_output_peak_ceiling")) {
     verified_by = [
         impl.symbol("loud_dsp_output_never_exceeds_the_sample_peak_ceiling", "crates/live-audio/tests/session.rs")
+        impl.symbol("the_callback_limits_the_peak_on_its_own", "crates/live-audio/src/live_output.rs")
     ]
     unverified = [impl.Gap { reason = "デバイスの形式への変換と OS の音量の後の値は検査しない" }]
 }
@@ -939,6 +941,22 @@ impl.Bind(ref.invariant("live_audio_rt_no_alloc")) {
         impl.symbol("the_worker_loop_with_the_real_hrtf_does_not_allocate", "crates/live-audio/tests/rt_audit_sdk.rs")
     ]
     unverified = [impl.Gap { reason = "実機の backend と macOS の SDK 内の確保は検査しない。lock、IO、ログはコードの確認による" }]
+}
+
+ael.Invariant("live_audio_uses_the_common_chain") {
+    title = "ライブも共通 DSP chain を通す"
+    statement = "live_audio の DSP worker は HRTF の processor を必ず effects の Chain に入れて呼ぶ。出力側の ring へ積む値は master gain と limiter の後で、出力 callback のミュートの前である。"
+    category = "consistency"
+    scope = [ref.component("live_audio")]
+}
+
+impl.Bind(ref.invariant("live_audio_uses_the_common_chain")) {
+    verified_by = [
+        impl.symbol("the_live_worker_and_the_offline_chain_produce_the_same_output", "crates/live-audio/tests/chain.rs")
+        impl.symbol("the_worker_output_is_already_limited_and_delayed_by_the_lookahead", "crates/live-audio/tests/chain.rs")
+        impl.symbol("the_configured_reverb_reaches_the_live_output", "crates/live-audio/tests/chain.rs")
+    ]
+    unverified = [impl.Gap { reason = "実機での聞こえ方と、limiter の 240 frames を含む E2E 遅延は測っていない" }]
 }
 
 ael.Invariant("live_audio_latency_judged_with_100_samples") {
@@ -992,6 +1010,7 @@ ael.Operation(ref.component("live_audio"), "run_realtime") {
         ref.invariant("live_audio_output_peak_ceiling")
         ref.invariant("live_audio_no_auto_resume")
         ref.invariant("live_audio_rt_no_alloc")
+        ref.invariant("live_audio_uses_the_common_chain")
         ref.invariant("live_audio_latency_judged_with_100_samples")
     ]
     statement = "Running 中の入力 callback、DSP worker、出力 callback が守る約束（e03-realtime-audio の live-pipeline、live-control、live-safety、live-measurement、Issue #10）。"

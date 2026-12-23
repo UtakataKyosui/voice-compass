@@ -27,7 +27,7 @@ Issue #79、`e04-asmr-dsp` の effect-evaluation。基準実機の測定は未�
 
 - 目標（design の D9）: HRTF を除く effect の 1 block の最悪値が block 時間の 25%（約 1,333µs）以下。上の 4 設定はいずれも下回った
 - reverb の追加費用は p50 で約 3µs
-- limiter の lookahead は live の E2E 遅延に 240 frames（5ms）を足す。#10 の E2E p95 30ms の目標に対する影響は未実測
+- limiter の lookahead は live の E2E 遅延に 240 frames（5ms）を足す（#74 でライブ経路に配線した。内訳は `e03-live-latency.md`）。#10 の E2E p95 30ms の目標に対する影響は未実測
 - HRTF の費用は `hrtf-dsp-benchmark.md` にあり、ここには含まない。reverb ON の HRTF を含む chain 全体は未実測
 
 ## effect ごとの費用、トレードオフ、限界

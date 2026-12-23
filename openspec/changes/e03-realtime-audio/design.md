@@ -129,7 +129,7 @@ sinc 補間は full scale の入力で 1 をわずかに超える。`AudioProces
 - 却下: 超過を DSP の失敗にする案。大きな声の一瞬で経路が止まる
 
 ### D21. snapshot の中身と queue（実装時の判断（要レビュー））
-snapshot は位置（`Params`）と音量の線形ゲイン `[0, 1]`。増幅はしない。queue の容量は 4 で、満杯の間は制御側が最新の 1 件だけを持ち、次の制御の周回で送り直す。不正な値は制御側でエラーにして送らない。音量も位置と同じ 960 frames の ramp で変える（位置は block の先頭の値、音量は sample ごと。block の先頭の値は一致する）。
+snapshot は位置（`Params`）、input gain、EQ、master gain（-60〜0dB）。増幅はしない。（#74 で線形ゲイン `[0, 1]` から変更。e04-asmr-dsp の D17）queue の容量は 4 で、満杯の間は制御側が最新の 1 件だけを持ち、次の制御の周回で送り直す。不正な値は制御側でエラーにして送らない。ゲインも位置と同じ 960 frames の ramp で変える（位置は block の先頭の値、ゲインは sample ごと。block の先頭の値の差は 1 sample 分）。
 - 却下: 増幅を許す案。#10 はハウリングと過大音量を避けることを求め、上限の根拠がない
 - 却下: triple buffer で最新値だけを渡す案。#10 は bounded SPSC を指定している
 
@@ -163,7 +163,7 @@ Rust の確保は試験の global allocator で、SDK の確保と mutex は Lin
 
 ## Risks / Trade-offs
 
-- block 256 frames と蓄積 512 frames だけで約 16ms になる。デバイスの callback と変換を足すと 30ms に収まらない可能性がある
+- block 256 frames と蓄積 512 frames だけで約 16ms になる。共通 chain の limiter の先読み 240 frames（5ms、#74）が加わる。デバイスの callback と変換を足すと 30ms に収まらない可能性がある
 - Steam Audio の `process` は Linux x64 の 4.8.1 で確保と mutex の取得が 0 回だった（`tests/rt_audit_sdk.rs`、03-09）。macOS arm64 は未確認
 - 実機の 60 分試験とハウリング対策は手作業になり、CI では検証できない
 - macOS 以外の OS での挙動は、#10 の検証計画にない

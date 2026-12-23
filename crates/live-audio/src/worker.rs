@@ -1,6 +1,11 @@
-//! DSP worker: 入力側の ring から block を作り、HRTF を掛けて出力側の ring へ積む。
+//! DSP worker: 入力側の ring から block を作り、共通 DSP chain（[`effects::Chain`]）を通して
+//! 出力側の ring へ積む。
 //!
-//! HRTF とリサンプリングはこの worker だけで行う。callback は ring の読み書きだけをする。
+//! chain はファイル変換と同じ実装で、input gain、mono EQ、HRTF、任意の reverb、master gain、
+//! limiter、guard の順に処理する。出力側の ring へ積む値は master と limiter の後で、出力
+//! callback のミュートの前である（E-06 の録音の分岐点）。limiter は 240 frames の遅延を足す。
+//!
+//! chain とリサンプリングはこの worker だけで行う。callback は ring の読み書きだけをする。
 //! 処理ループ（[`DspWorker::run_available`]）は確保、ロック、I/O、ログをしない。
 //! processor は SDK のハンドルを持ち `Send` でないことがあるので、worker の thread の上で作る。
 
@@ -11,6 +16,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use audio_core::AudioProcessor;
+use effects::{Chain, ReverbWet};
 
 use crate::SAMPLE_RATE_HZ;
 use crate::control::{AppliedSettings, Settings, SettingsReceiver};
@@ -25,7 +31,7 @@ const IDLE_WAIT: Duration = Duration::from_millis(1);
 /// 停止で worker の終了を待つ上限。超えたら thread を切り離し、制御側を止めない。
 const JOIN_TIMEOUT: Duration = Duration::from_millis(500);
 
-/// worker の thread の上で processor を作る関数。
+/// worker の thread の上で HRTF の processor を作る関数。worker はそれを chain の中に入れる。
 pub type ProcessorFactory<P> = Arc<dyn Fn() -> P + Send + Sync>;
 
 /// worker が書き、制御側が読む観測値。
@@ -46,7 +52,7 @@ impl WorkerStatus {
         self.blocks.load(Ordering::Acquire)
     }
 
-    /// 1 block の処理時間（リサンプリング、DSP、出力側の ring への書き込み）の最大値。
+    /// 1 block の処理時間（リサンプリング、chain、出力側の ring への書き込み）の最大値。
     #[must_use]
     pub fn worst_block_time(&self) -> Duration {
         Duration::from_nanos(self.worst_block_nanos.load(Ordering::Relaxed))
@@ -73,7 +79,7 @@ impl WorkerStatus {
 
 /// worker を起動するための材料。
 pub struct WorkerLaunch<P> {
-    /// processor を作る関数。
+    /// HRTF の processor を作る関数。
     pub factory: ProcessorFactory<P>,
     /// 入力側の ring。
     pub input: FrameConsumer<f32>,
@@ -83,6 +89,8 @@ pub struct WorkerLaunch<P> {
     pub block: BlockSize,
     /// 起動時の設定。
     pub settings: Settings,
+    /// stereo reverb の wet。作った後は変えない。
+    pub reverb: ReverbWet,
     /// 以後の設定の受け口。
     pub updates: SettingsReceiver,
     /// 観測値の書き先。
@@ -97,20 +105,22 @@ impl<P> std::fmt::Debug for WorkerLaunch<P> {
     }
 }
 
-impl<P: AudioProcessor> WorkerLaunch<P> {
-    /// processor を作って prepare し、buffer を確保する。呼んだ thread が worker になる。
+impl<P: AudioProcessor + 'static> WorkerLaunch<P> {
+    /// HRTF の processor を作って chain に入れ、prepare して buffer を確保する。呼んだ thread が
+    /// worker になる。
     ///
     /// # Errors
     ///
-    /// processor の prepare か resampler の初期化に失敗したとき。
-    pub fn build(self) -> Result<DspWorker<P>, LiveError> {
+    /// chain の prepare か resampler の初期化に失敗したとき。
+    pub fn build(self) -> Result<DspWorker, LiveError> {
+        let chain_settings = self.settings.chain_settings(self.reverb);
         let settings = AppliedSettings::new(self.settings, self.updates)?;
         let frames = self.block.frames();
-        let mut processor = (self.factory)();
-        processor.prepare(SAMPLE_RATE_HZ, frames)?;
+        let mut chain = Chain::new(Box::new((self.factory)()), chain_settings);
+        chain.prepare(SAMPLE_RATE_HZ, frames)?;
         Ok(DspWorker {
             stage: InputStage::new(self.input, self.block)?,
-            processor,
+            chain,
             output: self.output,
             status: self.status,
             settings,
@@ -122,9 +132,9 @@ impl<P: AudioProcessor> WorkerLaunch<P> {
 }
 
 /// DSP の処理ループ。buffer は作成時に確保する。
-pub struct DspWorker<P> {
+pub struct DspWorker {
     stage: InputStage,
-    processor: P,
+    chain: Chain,
     output: FrameProducer<[f32; 2]>,
     status: Arc<WorkerStatus>,
     settings: AppliedSettings,
@@ -133,7 +143,7 @@ pub struct DspWorker<P> {
     right: Vec<f32>,
 }
 
-impl<P> std::fmt::Debug for DspWorker<P> {
+impl std::fmt::Debug for DspWorker {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("DspWorker")
             .field("stage", &self.stage)
@@ -141,7 +151,7 @@ impl<P> std::fmt::Debug for DspWorker<P> {
     }
 }
 
-impl<P: AudioProcessor> DspWorker<P> {
+impl DspWorker {
     /// 入力が足りる限り block を処理し、処理した数を返す。
     ///
     /// # Errors
@@ -167,21 +177,20 @@ impl<P: AudioProcessor> DspWorker<P> {
             let Some(block) = self.stage.next_block(self.output.depth())? else {
                 break;
             };
-            // sinc 補間は full scale の入力で 1 をわずかに超える。processor は範囲外を
+            // sinc 補間は full scale の入力で 1 をわずかに超える。chain は範囲外を
             // 拒否するので、ここで [-1, 1] に収める。
             for (slot, &sample) in self.mono.iter_mut().zip(block) {
                 *slot = sample.to_internal();
             }
             // 設定は block の先頭でだけ適用する。
-            if let Some(version) = self.settings.begin_block() {
+            if let Some(version) = self.settings.begin_block(&mut self.chain) {
                 self.status
                     .applied_version
                     .store(version, Ordering::Release);
             }
             let position = self.settings.next_position(self.mono.len());
-            self.processor
+            self.chain
                 .process(&self.mono, &mut self.left, &mut self.right, &position)?;
-            self.settings.apply_gain(&mut self.left, &mut self.right);
             self.output
                 .push(self.left.iter().zip(&self.right).map(|(&l, &r)| [l, r]));
             let nanos = u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);

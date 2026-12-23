@@ -12,8 +12,9 @@ use std::time::{Duration, Instant};
 use audio_core::{AudioError, AudioProcessor, FlushResult, Params, Timing};
 use live_audio::fake::{FakeBackend, PanProcessor, device, range_48k};
 use live_audio::{
-    Direction, InputSamples, LiveSession, LiveState, OutputSamples, PipelineConfig,
-    ProcessorFactory, SampleType, Settings, StreamErrorKind, ThreadRunner,
+    Direction, EqSettings, GainDb, InputSamples, LiveSession, LiveState, OutputSamples,
+    PipelineConfig, ProcessorFactory, ReverbWet, SampleType, Settings, StreamErrorKind,
+    ThreadRunner,
 };
 
 /// 監視中の thread が行った確保と解放の回数。
@@ -179,10 +180,13 @@ fn callbacks_and_the_worker_loop_do_not_allocate() {
         .start(&PipelineConfig {
             input_device: Some("mic".to_owned()),
             output_device: Some("phones".to_owned()),
+            // reverb の経路も監査する。
+            reverb: ReverbWet::new(0.15).expect("範囲内"),
             ..PipelineConfig::default()
         })
         .expect("開始");
-    let input = vec![0.5_f32; 2 * 480];
+    // EQ のブーストと合わせて、limiter も働く大きさ。
+    let input = vec![0.9_f32; 2 * 480];
     let mut output = vec![0_i16; 2 * 480];
     wait_until("Running", || {
         audited(|| session.backend().feed_input(InputSamples::F32(&input)));
@@ -195,7 +199,10 @@ fn callbacks_and_the_worker_loop_do_not_allocate() {
         if round % 7 == 0 {
             let mut settings = Settings::default();
             settings.position.azimuth_deg = f32::from(round % 180) - 90.0;
-            settings.gain = 0.5;
+            settings.master_gain = GainDb::new(-6.0).expect("範囲内");
+            settings.input_gain = GainDb::new(-f32::from(round % 3)).expect("範囲内");
+            let low = if round % 14 == 0 { 6.0 } else { -6.0 };
+            settings.eq = EqSettings::new(low, -low).expect("範囲内");
             session.update_settings(settings).expect("有効");
         }
         let before = session.metrics().blocks;
