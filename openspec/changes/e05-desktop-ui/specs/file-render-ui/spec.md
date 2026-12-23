@@ -22,6 +22,14 @@
 - **WHEN** Live が Running のときに start_render を呼ぶ
 - **THEN** エラーが返り、render は始まらない
 
+#### Scenario: HRTF のないビルド
+- **WHEN** `steam-audio` を含まないアプリで変換を始める
+- **THEN** 状態は Failed、code は `hrtf_unavailable` で、出力は作られない
+
+#### Scenario: 書くファイル
+- **WHEN** 軌跡 JSON を指定して変換する
+- **THEN** 作るのは出力の WAV だけで、位置ログと軌跡の写しは書かない
+
 ### Requirement: 状態と取消
 システムは render の状態を Idle/Running/Completed/Cancelled/Failed で表さなければならない（SHALL）。取消は次の処理 block 境界で受け付け、writer の終了後に Cancelled を通知しなければならない（SHALL）。取消では一時ファイルを破棄し、既存の出力ファイルを変えてはならない（MUST NOT）。
 

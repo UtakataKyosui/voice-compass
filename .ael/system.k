@@ -15,7 +15,7 @@ ael.Component("desktop_shell") {
     statement = "Tauri 2 アプリを起動し、プラグインの登録と IPC コマンドの提供を受け持つ Rust crate（voice-compass / voice_compass_lib）。"
     implements = [ref.interface("tauri_commands")]
     satisfies = [ref.requirement("ipc_contract_is_checked_on_both_sides")]
-    preserves = [ref.invariant("preset_files_are_never_silently_overwritten")]
+    preserves = [ref.invariant("preset_files_are_never_silently_overwritten"), ref.invariant("one_render_job_and_no_partial_output")]
     uses = [
         ael.Use(ref.component("live_audio")) {
             purpose = "Live の開始・停止と状態の event を UI に中継する（e05-desktop-ui、Issue #12）。"
@@ -29,6 +29,9 @@ ael.Component("desktop_shell") {
         ael.Use(ref.component("dsp_core")) {
             purpose = "位置と音の設定の範囲の検査を DSP の型と揃える（e05-desktop-ui、Issue #85）。"
         }
+        ael.Use(ref.component("audio_io")) {
+            purpose = "変換と書き出しの上書きの指定と、WAV のエラーの分類を使う（Issue #92）。"
+        }
     ]
 }
 
@@ -37,7 +40,7 @@ ael.Component("web_ui") {
     title = "Web UI"
     statement = "Vite+ でビルドし Tauri の WebView で動く React の画面。Rust 側の機能には Tauri コマンド経由でだけ触れる。"
     consumes = [ref.interface("tauri_commands")]
-    satisfies = [ref.requirement("web_ui_keyboard_navigation"), ref.requirement("web_ui_position_control"), ref.requirement("web_ui_elevation_distance"), ref.requirement("web_ui_preset_manager")]
+    satisfies = [ref.requirement("web_ui_keyboard_navigation"), ref.requirement("web_ui_position_control"), ref.requirement("web_ui_elevation_distance"), ref.requirement("web_ui_preset_manager"), ref.requirement("web_ui_file_render")]
     forbids = [ael.Forbid(ref.component("desktop_shell")) {
         reason = "UI から Rust 実装や DSP/SDK を直接参照しない（Epic #7 のレビュー観点）。境界は tauri_commands の IPC だけにする。"
     }]
@@ -184,6 +187,23 @@ impl.Bind(ref.invariant("preset_files_are_never_silently_overwritten")) {
     ]
 }
 
+ael.Invariant("one_render_job_and_no_partial_output") {
+    category = "safety"
+    title = "変換は 1 件ずつで、失敗と取消は出力を変えない"
+    statement = "同時に走る変換は 1 件で、Live の実行中は始めない。取消と失敗は既存の出力を変えず、一時ファイルを残さない。HRTF のないアプリは代替で変換せず失敗する。"
+    scope = [ref.component("desktop_shell")]
+}
+
+impl.Bind(ref.invariant("one_render_job_and_no_partial_output")) {
+    verified_by = [
+        impl.symbol("start_returns_while_running_and_only_one_job_runs", "src-tauri/tests/render.rs")
+        impl.symbol("shutdown_cancels_the_running_job_and_waits_for_it", "src-tauri/tests/render.rs")
+        impl.symbol("no_job_starts_while_live_is_running", "src-tauri/tests/render.rs")
+        impl.symbol("failures_carry_their_code_and_create_no_output", "src-tauri/tests/render.rs")
+        impl.symbol("an_app_without_hrtf_fails_instead_of_pretending", "src-tauri/tests/render.rs")
+    ]
+}
+
 impl.Bind(ref.component("web_ui")) {
     owns = [impl.glob("src/**")]
     code = [impl.symbol("App"), impl.symbol("SCREENS", file = "src/screens.ts")]
@@ -228,6 +248,17 @@ ael.Requirement("web_ui_preset_manager") {
 impl.Bind(ref.requirement("web_ui_preset_manager")) {
     verified_by = [
         impl.file("src/screens/presets.test.tsx")
+    ]
+}
+
+ael.Requirement("web_ui_file_render") {
+    title = "File 画面の変換"
+    statement = "web_ui は dialog で選んだ入力と保存先で変換を始め、進捗と状態を表示して取り消せる。指定と状態は画面を切り替えても残る。"
+}
+
+impl.Bind(ref.requirement("web_ui_file_render")) {
+    verified_by = [
+        impl.file("src/screens/file.test.tsx")
     ]
 }
 

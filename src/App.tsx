@@ -5,6 +5,7 @@ import { PresetWarnings } from "@/components/preset-warnings";
 import { Button } from "@/components/ui/button";
 import { SCREENS, type ScreenId, START_SCREEN } from "@/screens";
 import { PresetsProvider } from "@/state/presets";
+import { RenderProvider } from "@/state/render";
 import { SoundProvider } from "@/state/sound";
 import "./App.css";
 
@@ -64,7 +65,9 @@ function App() {
   return (
     <SoundProvider>
       <PresetsProvider>
-        <Shell />
+        <RenderProvider>
+          <Shell />
+        </RenderProvider>
       </PresetsProvider>
     </SoundProvider>
   );

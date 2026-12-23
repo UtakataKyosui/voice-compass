@@ -17,7 +17,7 @@ use trajectory::{Trajectory, TrajectoryError};
 use crate::convert::{Lengths, PositionSource, RenderError, TailMode, convert};
 use crate::engine::{self, EngineError, EngineKind, TestEnginePolicy};
 use crate::output::{GainDb, OutputStage};
-use crate::positions::TrajectoryPositions;
+use crate::positions::{TrajectoryPositions, Unlogged};
 use crate::sidecar::Staged;
 
 /// 音源の位置の指定。
@@ -32,6 +32,17 @@ pub enum Placement {
         /// 位置ログの出力先。`None` は出力の拡張子を `positions.jsonl` にしたパス。
         log: Option<PathBuf>,
     },
+    /// 軌跡に従い、位置ログと軌跡の写しは書かない。出力の WAV だけを作る（デスクトップアプリ）。
+    TrajectoryWithoutLog(TrajectorySource),
+}
+
+/// 軌跡 JSON の渡し方。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TrajectorySource {
+    /// ファイル。
+    File(PathBuf),
+    /// メモリ上の JSON。
+    Json(String),
 }
 
 /// 変換の指定。
@@ -210,6 +221,7 @@ impl From<WavError> for JobError {
 enum Source {
     Fixed(Params),
     Trajectory(Box<Loaded>),
+    Unlogged(Box<Trajectory>),
 }
 
 /// 読み込んで検査した軌跡。
@@ -280,6 +292,19 @@ fn load(request: &Request) -> Result<Source, JobError> {
             return Ok(Source::Fixed(*params));
         }
         Placement::Trajectory { path, log } => (path, log),
+        Placement::TrajectoryWithoutLog(source) => {
+            let json = match source {
+                TrajectorySource::File(path) => {
+                    if same_target(&request.output, path) {
+                        return Err(JobError::PathConflict(request.output.clone()));
+                    }
+                    fs::read_to_string(path).map_err(JobError::TrajectoryFile)?
+                }
+                TrajectorySource::Json(json) => json.clone(),
+            };
+            let trajectory = Trajectory::parse(&json).map_err(JobError::Trajectory)?;
+            return Ok(Source::Unlogged(Box::new(trajectory)));
+        }
     };
     let source = fs::read_to_string(path).map_err(JobError::TrajectoryFile)?;
     let trajectory = Trajectory::parse(&source).map_err(JobError::Trajectory)?;
@@ -338,6 +363,17 @@ impl Session<'_> {
             engine: self.engine.name,
             engine_kind: self.engine.kind,
         })
+    }
+
+    /// 出力の WAV だけを作る変換。
+    fn render_alone(
+        mut self,
+        positions: &mut impl PositionSource,
+        observe: &mut Observer<'_>,
+    ) -> Result<Outcome, JobError> {
+        let outcome = self.convert(positions, observe)?;
+        self.writer.finalize()?;
+        Ok(outcome)
     }
 
     /// 位置ログと軌跡の写しを伴う変換。WAV の確定に失敗したら、置いた 2 つも元に戻す。
@@ -418,12 +454,18 @@ fn render(
 ) -> Result<Outcome, JobError> {
     let source = load(request)?;
     let reader = WavReader::open(&request.input)?;
-    if let Source::Trajectory(loaded) = &source {
-        loaded
-            .trajectory
+    match &source {
+        Source::Fixed(_) => {}
+        Source::Unlogged(trajectory) => trajectory
             .ensure_within(reader.frames())
-            .map_err(JobError::Trajectory)?;
-        check_paths(request, loaded)?;
+            .map_err(JobError::Trajectory)?,
+        Source::Trajectory(loaded) => {
+            loaded
+                .trajectory
+                .ensure_within(reader.frames())
+                .map_err(JobError::Trajectory)?;
+            check_paths(request, loaded)?;
+        }
     }
     let engine = match chain {
         None => engine::create(request.engine_policy),
@@ -450,7 +492,7 @@ fn render(
     let tail = u64::try_from(tail).unwrap_or(u64::MAX);
     writer.ensure_capacity(reader.frames().saturating_add(tail))?;
 
-    let mut session = Session {
+    let session = Session {
         reader,
         engine,
         writer,
@@ -459,10 +501,7 @@ fn render(
     };
     match source {
         Source::Trajectory(loaded) => session.render_trajectory(&loaded, observe),
-        Source::Fixed(mut params) => {
-            let outcome = session.convert(&mut params, observe)?;
-            session.writer.finalize()?;
-            Ok(outcome)
-        }
+        Source::Fixed(mut params) => session.render_alone(&mut params, observe),
+        Source::Unlogged(trajectory) => session.render_alone(&mut Unlogged(&trajectory), observe),
     }
 }

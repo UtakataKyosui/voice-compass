@@ -118,6 +118,15 @@ JSON は -∞ を表せないので、`levels` の `rms_dbfs` と `peak_dbfs` �
 - 却下: 読めないファイルをすべて隔離する案。新しい版が書いた preset を古い版が移してしまう
 - 却下: 複製を UI の DTO だけで作る案。画面にない項目が落ちる
 
+### D24. 変換ジョブの扱い（実装時の判断（要レビュー））
+- アプリの変換は出力の WAV だけを作る。軌跡を指定しても位置ログと軌跡の写しは書かない（`Placement::TrajectoryWithoutLog`）。vc-render の挙動は変えない
+- 尾部は残し（Preserve）、出力の gain は 0 dB。音量は preset の音の設定（`tone`）で変える
+- アプリは試験用の代替エンジンを許可しない。`steam-audio` feature なしでビルドしたアプリの変換は `hrtf_unavailable` で失敗する。SDK の同梱と配布は E-07
+- `render_progress` は 100 ms に 1 回まで。終わりの event は間引かない。アプリの終了中は取り消して待ち、event を送らない
+- Live の実行中かどうかは `RenderJobs::set_live_running` で受ける。呼ぶ側は Live の worker（#86）
+- 完了の通知（notification plugin）は、この変更の受け入れ条件にないので送らない
+- 却下: CLI と同じく位置ログを常に書く案。利用者が選んでいないファイルが増え、上書きの確認が 3 ファイルになる
+
 ## Risks / Trade-offs
 
 - [UI の state 更新が音声 callback を詰まらせる] → levels は DSP 側で集計し、desktop_shell が 20Hz に間引いて送る
