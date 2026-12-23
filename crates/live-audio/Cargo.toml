@@ -6,6 +6,10 @@ rust-version.workspace = true
 publish = false
 description = "cpal を使うリアルタイム音声経路（Issue #10、E-03）。Tauri には依存しない"
 
+[dev-dependencies]
+# example の obs_check が録音の WAV を読む。
+hound = "3.5.1"
+
 [features]
 # 既定はオフ。オンにすると HRTF（Steam Audio）の processor を作る関数が入る。STEAM_AUDIO_SDK_DIR が必要。
 steam-audio = ["spatial-dsp/steam-audio"]

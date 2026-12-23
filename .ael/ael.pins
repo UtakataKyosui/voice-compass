@@ -252,6 +252,35 @@
         }
       }
     },
+    "invariant.live_audio_recording_check_rejects_bad_routing": {
+      "verifier_symbols": {
+        "crates::live-audio::tests::routing_check::a_delayed_copy_shows_as_more_bursts_or_a_longer_burst": {
+          "file": "crates/live-audio/tests/routing_check.rs",
+          "signature_hash": "7caa94ead525e884d27bdb0c5b84caae8601443e8026dd4a7759d80acb8cb7e8",
+          "body_hash": "5924ffe226658673df7859e0367ffc20e86cd1ef6a5958923d5804c86710fdec"
+        },
+        "crates::live-audio::tests::routing_check::a_mono_mix_is_reported": {
+          "file": "crates/live-audio/tests/routing_check.rs",
+          "signature_hash": "9fac98cd66ac311bb911eca45aecd9e62d55cfd3ee4ad8997542064bdd4ada4c",
+          "body_hash": "9f4ebd6440ac3e4e37568d3bc358173cd018df6e02501feecf46e3e94ed300de"
+        },
+        "crates::live-audio::tests::routing_check::a_silent_recording_is_reported": {
+          "file": "crates/live-audio/tests/routing_check.rs",
+          "signature_hash": "d94ded82383c53edae059a94da63366cb2388db827f5952ae289bbda4624e4eb",
+          "body_hash": "27ff70a2179ea61422412b92f12a6ca2efa6cad1d63377c5b0a3b81fde7b058c"
+        },
+        "crates::live-audio::tests::routing_check::an_aligned_copy_shows_as_a_level_change": {
+          "file": "crates/live-audio/tests/routing_check.rs",
+          "signature_hash": "587c7563cb746130e9cb109b02b5e579abac9d6f9f866b36e0f36e9f24120c07",
+          "body_hash": "99b4b7ae3a03e9c78fa18cd375225bf5383d65410453f86ca4360c3168fd50a4"
+        },
+        "crates::live-audio::tests::routing_check::swapped_channels_are_reported_for_every_burst": {
+          "file": "crates/live-audio/tests/routing_check.rs",
+          "signature_hash": "24d2a2dec06788a3dcb423a055947737a962b7d8386c35d3829fcf581e6bced1",
+          "body_hash": "20d7e18a49797902830fb9bc0d7f59e08260514c0bd52ad27992c83bef3d2305"
+        }
+      }
+    },
     "invariant.live_audio_rejects_before_open": {
       "verifier_symbols": {
         "crates::live-audio::tests::devices::output_without_48khz_is_rejected_with_reason": {

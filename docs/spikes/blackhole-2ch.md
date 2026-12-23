@@ -34,7 +34,7 @@ cargo run -p live-audio --example loopback_check -- <入力の device-id> <出�
 
 -60 dBFS は信号の有無を分ける値で、音質の合格基準ではありません。音量の減衰は、表示される peak を送った値（-20 dBFS）と比べて確かめます。
 
-この道具が確かめないもの: 音の途切れ、遅延、長時間の動作、OBS での見え方（#98）。
+この道具が確かめないもの: 音の途切れ、遅延、長時間の動作、OBS での見え方（[docs/OBS.md](../OBS.md)）。
 
 注意:
 
@@ -79,4 +79,4 @@ cargo run -p live-audio --example loopback_check -- <入力の device-id> <出�
 | 別のアプリが BlackHole へ再生中 | 無音の区間で音が届く | 未実測 |
 | BlackHole 16ch を指定 | 2ch で開けず、理由を表示する | 未実測 |
 
-確かめた「使えない設定」は、OBS の手順書（#98）の注意にも反映します。
+確かめた「使えない設定」は、[docs/OBS.md](../OBS.md) の注意にも反映します。
