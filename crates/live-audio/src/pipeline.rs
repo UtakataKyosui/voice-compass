@@ -11,7 +11,7 @@ use effects::ReverbWet;
 
 use crate::backend::AudioBackend;
 use crate::control::{Delivery, Settings, SettingsSender, settings_queue};
-use crate::device::InputChannel;
+use crate::device::{Direction, InputChannel, check_output_loop, select_device};
 use crate::error::LiveError;
 use crate::input::{InputStream, open_input};
 use crate::output::{OutputStream, StereoSource, open_output};
@@ -19,6 +19,7 @@ use crate::ring::{
     FrameConsumer, Prefill, RING_CAPACITY_FRAMES, RingMonitor, frame_ring, start_when_prefilled,
 };
 use crate::stage::BlockSize;
+use crate::tap::{TapSender, tap_channel};
 use crate::worker::{
     ProcessorFactory, Readiness, WorkerHandle, WorkerLaunch, WorkerRunner, WorkerStatus,
 };
@@ -61,6 +62,8 @@ pub struct Pipeline {
     output: OutputStream,
     worker: Box<dyn WorkerHandle>,
     settings: SettingsSender,
+    // 取り出すのは停止のときだけ。
+    tap: Option<TapSender>,
     status: Arc<WorkerStatus>,
     input_ring: RingMonitor,
     output_ring: RingMonitor,
@@ -73,7 +76,8 @@ impl Pipeline {
     ///
     /// # Errors
     ///
-    /// デバイスを開始前の判定で拒否したとき、backend が開けなかったとき、worker を作れないとき。
+    /// デバイスを開始前の判定で拒否したとき（入出力が同じ既知の仮想ループバックの
+    /// [`LiveError::OutputLoop`] を含む）、backend が開けなかったとき、worker を作れないとき。
     pub fn open<B, R, P, S, W>(
         backend: &B,
         config: &PipelineConfig,
@@ -90,6 +94,7 @@ impl Pipeline {
         W: FnOnce(FrameConsumer<[f32; 2]>) -> S,
     {
         let capacity = NonZeroUsize::new(RING_CAPACITY_FRAMES).unwrap_or(NonZeroUsize::MIN);
+        reject_loop(backend, config)?;
         let (input_tx, input_rx, input_ring) = frame_ring(capacity);
         let (output_tx, output_rx, output_ring) = frame_ring(capacity);
         let input = open_input(
@@ -100,7 +105,9 @@ impl Pipeline {
         )?;
         let output = open_output(backend, config.output_device.as_deref(), wrap(output_rx))?;
         let status = Arc::new(WorkerStatus::default());
-        let (sender, updates) = settings_queue();
+        let (sender, mut updates) = settings_queue();
+        let (tap, tap_receiver) = tap_channel();
+        updates.set_tap(tap_receiver);
         let worker = runner.spawn(WorkerLaunch {
             factory,
             input: input_rx,
@@ -116,6 +123,7 @@ impl Pipeline {
             output,
             worker,
             settings: sender,
+            tap: Some(tap),
             status,
             input_ring,
             output_ring,
@@ -161,6 +169,21 @@ impl Pipeline {
             }
         }
         Ok(Progress::Running)
+    }
+
+    /// 出力の分岐先の受け渡し口。[`Self::take_tap`] の後は `None`。
+    pub(crate) fn tap_mut(&mut self) -> Option<&mut TapSender> {
+        self.tap.as_mut()
+    }
+
+    /// 受け渡し口を取り出す。停止の後も、worker が受け口を返すまで制御側が持つ。
+    pub(crate) fn take_tap(&mut self) -> Option<TapSender> {
+        self.tap.take()
+    }
+
+    /// stream を止めずに、worker を止めて終了を待つ。
+    pub(crate) fn stop_worker(&mut self) {
+        self.worker.stop();
     }
 
     /// 出力、入力の順に止める。worker には停止を指示するだけで、終了は待たない。
@@ -211,5 +234,17 @@ impl Pipeline {
     #[must_use]
     pub fn output_ring(&self) -> &RingMonitor {
         &self.output_ring
+    }
+}
+
+/// 開く前に、入力と出力が同じ既知の仮想ループバックでないことを確かめる。選べないデバイスは、
+/// 後の [`open_input`] と [`open_output`] がそれぞれの理由で拒否する。
+fn reject_loop<B: AudioBackend>(backend: &B, config: &PipelineConfig) -> Result<(), LiveError> {
+    let devices = backend.devices()?;
+    let input = select_device(&devices, config.input_device.as_deref(), Direction::Input);
+    let output = select_device(&devices, config.output_device.as_deref(), Direction::Output);
+    match (input, output) {
+        (Ok(input), Ok(output)) => check_output_loop(&input.id, &output.id),
+        _ => Ok(()),
     }
 }

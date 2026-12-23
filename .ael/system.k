@@ -718,8 +718,16 @@ ael.Component("live_audio") {
     preserves = [
         ref.invariant("live_audio_loopback_judged_by_observation")
         ref.invariant("live_audio_recording_check_rejects_bad_routing")
+        ref.invariant("live_audio_rejects_known_loopback")
+        ref.invariant("live_audio_tap_released_to_control")
     ]
     forbids = [
+        ael.Forbid(ref.component("live_record")) {
+            reason = "Issue #99（e06-record-routing の D10）: 録音は出力の受け口を通して live_capture が組み合わせる。live_audio は録音を知らない。"
+        }
+        ael.Forbid(ref.component("live_capture")) {
+            reason = "Issue #99（D10）: live_capture が live_audio を使う向きに限る。"
+        }
         ael.Forbid(ref.component("desktop_shell")) {
             reason = "Issue #10（e03-realtime-audio の D1）: UI なしで合成クロック差の試験と測定ができるよう、リアルタイム経路は Tauri に依存しない。"
         }
@@ -939,6 +947,7 @@ impl.Bind(ref.invariant("live_audio_rt_no_alloc")) {
     verified_by = [
         impl.symbol("callbacks_and_the_worker_loop_do_not_allocate", "crates/live-audio/tests/rt_audit.rs")
         impl.symbol("the_worker_loop_with_the_real_hrtf_does_not_allocate", "crates/live-audio/tests/rt_audit_sdk.rs")
+        impl.symbol("recording_keeps_the_worker_and_the_callbacks_allocation_free", "crates/live-capture/tests/rt_audit.rs")
     ]
     unverified = [impl.Gap { reason = "実機の backend と macOS の SDK 内の確保は検査しない。lock、IO、ログはコードの確認による" }]
 }
@@ -988,11 +997,44 @@ impl.Bind(ref.invariant("live_audio_latency_judged_with_100_samples")) {
     unverified = [impl.Gap { reason = "実機の遅延と 60 分の安定性は測っていない" }]
 }
 
+ael.Invariant("live_audio_rejects_known_loopback") {
+    category = "safety"
+    title = "同じ仮想ループバックへの出力を拒否する"
+    statement = "live_audio は入力と出力の ID が同じで、それが既知の仮想ループバック（BlackHole の公式のビルド）のとき、stream を開かずに output_loop を返す。物理の全二重デバイスは ID が同じでも拒否しない（e06-record-routing の audio-routing、D9、Issue #99）。"
+    scope = [ref.component("live_audio")]
+}
+
+impl.Bind(ref.invariant("live_audio_rejects_known_loopback")) {
+    verified_by = [
+        impl.symbol("the_same_known_loopback_for_input_and_output_is_refused_before_opening", "crates/live-audio/tests/tap.rs")
+        impl.symbol("physical_duplex_devices_and_different_ids_are_not_refused", "crates/live-audio/tests/tap.rs")
+        impl.symbol("every_known_id_is_refused_and_a_name_alone_is_not", "crates/live-audio/tests/tap.rs")
+    ]
+    unverified = [impl.Gap { reason = "macOS の実機が返す BlackHole の ID は確かめていない。ID の違う経路で作るループは判定の対象外" }]
+}
+
+ael.Invariant("live_audio_tap_released_to_control") {
+    category = "safety"
+    title = "出力の受け口は制御側で破棄する"
+    statement = "live_audio の DSP worker は出力の受け口を破棄せず制御側へ返し、制御側は終わりの理由を知らせる前に受け口を破棄しない（e06-record-routing の D10、Issue #99）。"
+    scope = [ref.component("live_audio")]
+}
+
+impl.Bind(ref.invariant("live_audio_tap_released_to_control")) {
+    verified_by = [
+        impl.symbol("a_worker_thread_never_drops_a_tap", "crates/live-audio/tests/tap.rs")
+        impl.symbol("a_failed_worker_does_not_end_the_tap_before_the_session_does", "crates/live-audio/tests/tap.rs")
+        impl.symbol("stop_fault_and_drop_end_the_tap_once_with_the_reason", "crates/live-audio/tests/tap.rs")
+    ]
+    unverified = [impl.Gap { reason = "終わらない worker を切り離した直後に session を破棄すると、受け口は worker の thread の終了と一緒に破棄されうる" }]
+}
+
 ael.Operation(ref.component("live_audio"), "start") {
     title = "ライブ経路の開始"
     preserves = [
         ref.invariant("live_audio_rejects_before_open")
         ref.invariant("live_audio_selected_channel_only")
+        ref.invariant("live_audio_rejects_known_loopback")
     ]
     statement = "選んだ入出力デバイスで stream を開き、DSP worker を起動して Running にする（e03-realtime-audio の live-device、live-pipeline、live-safety、Issue #10）。"
     pre = [
@@ -1009,6 +1051,7 @@ ael.Operation(ref.component("live_audio"), "start") {
         "unsupported_rate" = "入力か出力が 48kHz に対応しない。stream を開かない。"
         "unsupported_sample_format" = "f32/i16/u16 以外。stream を開かない。"
         "invalid_channel" = "存在しない入力 ch。"
+        "output_loop" = "入力と出力が同じ既知の仮想ループバックデバイス。stream を開かない。"
         "permission_denied" = "OS がマイクの権限を拒否した。Running にならない。"
     }
 }
@@ -1028,6 +1071,7 @@ ael.Operation(ref.component("live_audio"), "run_realtime") {
         ref.invariant("live_audio_uses_the_common_chain")
         ref.invariant("live_audio_resource_record_names_the_machine")
         ref.invariant("live_audio_latency_judged_with_100_samples")
+        ref.invariant("live_audio_tap_released_to_control")
     ]
     statement = "Running 中の入力 callback、DSP worker、出力 callback が守る約束（e03-realtime-audio の live-pipeline、live-control、live-safety、live-measurement、Issue #10）。"
     pre = ["状態は Running。"]
@@ -1314,7 +1358,7 @@ impl.Bind(ref.component("live_record").operation("record")) {
         impl.symbol("a_denied_start_creates_no_file", "crates/live-record/tests/failures.rs")
     ]
     unverified = [impl.Gap {
-        reason = "live_audio の DSP worker との接続、monitor mute 中の収録点、上書き指定（#96）、UI の通知（#100）は未実装。実際のディスク満杯と権限拒否は差し替えた書き込み先でだけ確かめた"
+        reason = "上書き指定（#96）、UI の通知（#100）は未実装。実際のディスク満杯と権限拒否は差し替えた書き込み先でだけ確かめた"
     }]
 }
 
@@ -1390,6 +1434,63 @@ ael.Decision("e06_record_crate_and_blackhole_routing") {
         "silent_drop_on_overrun" = "欠落を隠して続けると録音が壊れていることに気づけない。"
     }
     governs = [ref.component("live_record"), ref.component("live_record").operation("record")]
+}
+
+ael.Component("live_capture") {
+    runtime = "rust_library_crate"
+    title = "ライブと録音の組み合わせ"
+    statement = "crates/live-capture。live_audio の出力の受け口を live_record の queue につなぎ、停止と Faulted で録音を確定する（e06-record-routing の D10、Issue #99）。"
+    uses = [
+        ael.Use(ref.component("live_audio")) { purpose = "LiveSession に出力の受け口を付け、停止と Faulted の通知を受ける。" }
+        ael.Use(ref.component("live_record")) { purpose = "録音 queue と writer を始め、停止か中断を指示して結果を受け取る。" }
+        ael.Use(ref.component("dsp_core")) { purpose = "LiveSession の型引数の AudioProcessor を指定する。" }
+    ]
+    forbids = [
+        ael.Forbid(ref.component("desktop_shell")) { reason = "Issue #99（D10）: 画面なしで試験できるようにし、desktop_shell から使われる側にする。" }
+        ael.Forbid(ref.component("render_cli")) { reason = "Issue #13: 録音はライブ経路の機能で CLI を知らない。" }
+    ]
+    preserves = [
+        ref.invariant("monitor_and_record_are_independent")
+        ref.invariant("recording_finalized_on_stop_and_fault")
+    ]
+}
+
+impl.Bind(ref.component("live_capture")) {
+    owns = [impl.glob("crates/live-capture/**")]
+    code = [impl.file("crates/live-capture/src/lib.rs")]
+}
+
+ael.Invariant("monitor_and_record_are_independent") {
+    category = "consistency"
+    title = "monitor の mute と録音は独立"
+    statement = "録音には mute と Unmute の ramp の前の、master と limiter の後の値が入り、録音の開始と停止は monitor の出力と mute の状態を変えない（e06-record-routing の audio-routing、D7、Issue #99）。"
+    scope = [ref.component("live_capture")]
+}
+
+impl.Bind(ref.invariant("monitor_and_record_are_independent")) {
+    verified_by = [
+        impl.symbol("the_wav_matches_the_monitor_signal_sample_by_sample", "crates/live-capture/tests/capture.rs")
+        impl.symbol("a_muted_monitor_records_the_same_sound_as_an_unmuted_one", "crates/live-capture/tests/capture.rs")
+        impl.symbol("starting_and_stopping_a_recording_does_not_change_the_monitor", "crates/live-capture/tests/capture.rs")
+    ]
+    unverified = [impl.Gap { reason = "実機の音では確かめていない。画面からの操作は #96" }]
+}
+
+ael.Invariant("recording_finalized_on_stop_and_fault") {
+    category = "consistency"
+    title = "停止と Faulted で録音を確定する"
+    statement = "録音中の停止は呼び出し側の操作なしで <name>.wav に、Faulted は .partial.wav（原因は中断）に確定し、指示は writer の IO を待たない（e06-record-routing の audio-routing、live-record、D3、D4、Issue #99）。"
+    scope = [ref.component("live_capture")]
+}
+
+impl.Bind(ref.invariant("recording_finalized_on_stop_and_fault")) {
+    verified_by = [
+        impl.symbol("stopping_the_live_path_completes_the_recording_by_itself", "crates/live-capture/tests/capture.rs")
+        impl.symbol("a_faulted_live_path_finalizes_the_recording_as_partial", "crates/live-capture/tests/capture.rs")
+        impl.symbol("a_fault_does_not_wait_for_a_stalled_writer", "crates/live-capture/tests/capture.rs")
+        impl.symbol("dropping_the_session_completes_the_recording", "crates/live-capture/tests/capture.rs")
+    ]
+    unverified = [impl.Gap { reason = "desktop_shell の停止の操作とはまだつないでいない。実機の切断では確かめていない" }]
 }
 
 # ---- E-07 品質保証・配布・ドキュメント（OpenSpec change: e07-release-quality、Issue #14）----

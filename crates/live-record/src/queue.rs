@@ -12,6 +12,8 @@ use ringbuf::traits::{Observer, Producer};
 pub(crate) struct Shared {
     /// 制御側が停止を求めた。
     pub(crate) stop: AtomicBool,
+    /// ライブ経路の異常で止められた。
+    pub(crate) interrupted: AtomicBool,
     /// queue が満杯になった。
     pub(crate) overrun: AtomicBool,
     /// writer が失敗して止まった。

@@ -13,6 +13,8 @@ pub enum LiveError {
     DeviceNotFound { id: String },
     /// 既定のデバイスがない。
     NoDefaultDevice { direction: Direction },
+    /// 入力と同じ既知の仮想ループバックデバイスを出力に選んだ。IPC の error code は `output_loop`。
+    OutputLoop { id: String },
     /// デバイスがその向き（入力または出力）を持たない。
     DirectionNotSupported { direction: Direction },
     /// 48kHz に対応しない。`supported` は対応レート（Hz）の範囲。
@@ -48,6 +50,10 @@ impl fmt::Display for LiveError {
             Self::NoDefaultDevice { direction } => {
                 write!(f, "既定の{direction}デバイスがありません")
             }
+            Self::OutputLoop { id } => write!(
+                f,
+                "入力と出力に同じ仮想ループバックデバイスは選べません（音が戻り続けます）: {id}"
+            ),
             Self::DirectionNotSupported { direction } => {
                 write!(f, "このデバイスは{direction}に対応していません")
             }

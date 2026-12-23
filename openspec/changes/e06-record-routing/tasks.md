@@ -6,7 +6,7 @@
 
 ## 2. 経路（audio-routing）
 
-- [ ] 2.1 monitor mute と record の分離、Stop/Faulted での finalize、ループの拒否を作る（06-05、#99）
+- [x] 2.1 monitor mute と record の分離、Stop/Faulted での finalize、ループの拒否を作る（06-05、#99）
 - [ ] 2.2 BlackHole 2ch の実機検証と使えない設定を記録する（06-03、#97）
 - [ ] 2.3 `docs/OBS.md` を書き、左右定位の録画で確かめる（06-04、#98）
 

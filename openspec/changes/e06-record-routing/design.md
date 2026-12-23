@@ -67,6 +67,25 @@ BlackHole 2ch を採用し、利用者が公式配布から入れる。名前だ
 ### D9. ループの拒否
 既知の仮想ループバックデバイスを入力に選んだとき、同じ ID への出力を拒否する。物理の全二重インターフェースは拒否しない。任意の外部ループを自動検知できるとは保証しない（#13）。
 
+#### D7、D9 の実装時の判断（要レビュー、#99）
+- ライブ経路の異常で止まった録音は `.partial.wav` にし、原因を中断（`Interrupted`）にする。利用者の停止は `<name>.wav`。Faulted でも `.wav` にする案は、D4 の「異常時は `.partial.wav`」と、routing-failures の切断の扱いに合わないので採らない。
+- 録音は Running の間だけ始められる。Starting で受け付ける案は、始まらずに終わる Live の空のファイルができるので採らない。
+- ミュートを解いた直後の monitor には ramp が掛かるが、録音には掛からない。monitor の出力側の ring があふれて捨てた frame も、録音には入る。
+- 録音の 0 frame は、開始の指示の後に DSP worker が処理した最初の block。出力側の ring に積み済みでまだ鳴っていない分は含まない。monitor で聞こえた時点に合わせる案は、ring の深さの分だけ過去の音を持つ buffer が要るので採らない。
+- 停止の指示の後に処理した block は入れない。
+- 録音の開始、停止、失敗は、monitor の mute と Live の状態を変えない。
+- ループの判定は、cpal の ID（`coreaudio:BlackHole<ch>ch_UID`、ch は 2、16、64、128、256）が入力と出力で一致することで行う。UID は BlackHole v0.7.1 の `BlackHole.c` と `create_installer.sh` で確かめた。実機の macOS が返す ID は未確認。
+- 名前に `BlackHole` を含むかで判定する案は、名前で判断することになるので採らない。ID が同じならすべて拒否する案は、物理の全二重インターフェースを拒否するので採らない。
+- 一覧にない仮想デバイス、独自にビルドした BlackHole、Aggregate Device と Multi-Output Device を通す経路、別の ID の組でできるループは検知できない。
+
+### D10. 録音の分岐と組み合わせる場所（実装時の判断（要レビュー、#99））
+live_audio と live_record は互いに依存しない。live_audio は PCM の受け口（`OutputTap`）だけを持ち、DSP worker が master/limiter の後の block を渡す。組み合わせは新しい crate `crates/live-capture`（`Recorder`）で行い、desktop_shell はこれを使う。
+- 受け口は bounded SPSC で worker へ送り、worker は使い終えたら返す。破棄は制御側で行う。
+- 停止と Faulted は、session が制御側で終わりの理由を知らせる。worker の応答を待たないので、worker や writer が止まっていても録音の確定が始まる。
+- live_audio が live_record に直接依存する案と、その逆は、既存の依存の決まりに反するので採らない。
+- 組み合わせを src-tauri に置く案は、試験に Tauri のビルドが要り、画面なしで確かめられないので採らない。
+- producer の破棄で録音の終わりを伝える案は、Faulted と停止を区別できず、止まった worker では終わらないので採らない。
+
 ## Risks / Trade-offs
 
 - OS 標準だけではアプリ間の仮想デバイスを作れない → 外部の BlackHole を使い、ライセンス（GPL-3.0）と導入が利用者の責任であることを docs に書く

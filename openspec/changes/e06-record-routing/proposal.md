@@ -26,6 +26,7 @@
 ## Impact
 
 - 新しい crate: `crates/live-record`
-- `crates/live-audio`（DSP worker から録音 queue へ push する口）
+- `crates/live-audio`（DSP worker の出力の受け口、ループの拒否）
+- 新しい crate: `crates/live-capture`（live-audio と live-record の組み合わせ）
 - `src-tauri`（録音 command と event）、`src/`（録音 UI）
 - `docs/OBS.md`

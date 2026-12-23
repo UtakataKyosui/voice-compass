@@ -128,7 +128,9 @@ impl<S: Storage> Writer<S> {
             } else if overrun {
                 break Some(FailureCause::QueueOverrun);
             } else if ending {
-                break None;
+                // 中断の印は停止より先に立つので、終了の条件を見た後で読めば取りこぼさない。
+                let interrupted = self.shared.interrupted.load(Ordering::Acquire);
+                break interrupted.then_some(FailureCause::Interrupted);
             } else {
                 thread::sleep(POLL);
             }
@@ -202,6 +204,29 @@ fn room(limit: u64, written: u64, available: usize) -> usize {
     usize::try_from(limit.saturating_sub(written)).map_or(available, |room| room.min(available))
 }
 
+/// 録音を止める指示だけを出す口（[`Recording::stopper`]）。どれも atomic の書き込みだけで、
+/// 待たず、確保しない。
+#[derive(Debug, Clone)]
+pub struct RecordStopper {
+    shared: Arc<Shared>,
+}
+
+impl RecordStopper {
+    /// 停止を指示する。writer は積まれた frame を書き切り、目的の名前で確定する。以後の
+    /// [`RecordProducer::push`] は何も積まない。
+    pub fn stop(&self) {
+        self.shared.stop.store(true, Ordering::Release);
+    }
+
+    /// ライブ経路の異常として止める。writer は積まれた frame を書き切り、`.partial.wav` として
+    /// 確定して、[`FailureCause::Interrupted`] を報告する。先に別の失敗があれば、それを報告する。
+    pub fn interrupt(&self) {
+        // 停止より先に立てる。writer は停止を見てから、この印を読む。
+        self.shared.interrupted.store(true, Ordering::Release);
+        self.stop();
+    }
+}
+
 /// 録音の制御側の口。[`stop`](Self::stop) か drop で、queue を書き切って確定する。
 pub struct Recording {
     shared: Arc<Shared>,
@@ -223,7 +248,16 @@ impl Recording {
         self.shared.written_frames.load(Ordering::Relaxed)
     }
 
-    /// writer が終了したか。`stop` の前に `true` なら、失敗か producer の破棄で止まっている。
+    /// 停止の指示だけを出す口を作る。結果は [`Recording::stop`] で受け取る。
+    #[must_use]
+    pub fn stopper(&self) -> RecordStopper {
+        RecordStopper {
+            shared: Arc::clone(&self.shared),
+        }
+    }
+
+    /// writer が終了したか。停止の指示を出していないのに `true` なら、失敗か producer の破棄で
+    /// 止まっている。
     #[must_use]
     pub fn is_finished(&self) -> bool {
         self.thread.as_ref().is_none_or(JoinHandle::is_finished)

@@ -7,10 +7,15 @@
 //! 止めて worker を切り離す。Faulted からは [`LiveSession::reset`] でだけ Stopped に戻る。
 //! どの経路でも、再生を自動で再開しない。
 //!
+//! 出力の分岐先（[`LiveSession::attach_tap`]、録音）は Running の間だけ付けられる。ミュートとは
+//! 独立で、付け外しは monitor の出力を変えない。停止と Faulted では外し、理由を [`TapEnd`] で
+//! 制御側に知らせる。
+//!
 //! 切断、経路の切り替え、サンプルレートの変更、権限拒否は backend の error callback で知り、
 //! 次の [`LiveSession::poll`] で Faulted にする（Issue #70）。
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use audio_core::{AudioError, AudioProcessor};
@@ -24,6 +29,7 @@ use crate::error::LiveError;
 use crate::live_output::{LiveOutput, MuteSwitch};
 use crate::pipeline::{Pipeline, PipelineConfig, Progress};
 use crate::ring::RingStats;
+use crate::tap::{OutputTap, TapSender};
 use crate::worker::{ProcessorFactory, WorkerRunner};
 
 /// 進捗がないとみなすまでの時間。
@@ -78,6 +84,29 @@ pub struct StateChange {
     pub state: LiveState,
     /// その時点で分かっている原因。
     pub cause: Option<Cause>,
+}
+
+/// 出力の分岐先を外した理由。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TapEnd {
+    /// [`LiveSession::detach_tap`] で外した。
+    Detached,
+    /// 利用者の停止か、session の破棄。
+    Stopped,
+    /// ライブ経路が Faulted になった。原因は [`LiveSession::cause`]。
+    Faulted,
+}
+
+/// [`TapId`] の払い出し。session を作り直しても同じ番号にならない。
+static NEXT_TAP: AtomicU64 = AtomicU64::new(1);
+
+/// 付けた出力の分岐先を指す番号。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TapId(u64);
+
+struct Tapped {
+    id: TapId,
+    on_end: Box<dyn FnOnce(TapEnd) + Send>,
 }
 
 /// 状態の変化の受け口。UI へ中継する側が持つ。
@@ -160,6 +189,9 @@ pub struct LiveSession<B, R, P> {
     metrics: Metrics,
     events: HeapProd<StateChange>,
     receiver: Option<EventReceiver>,
+    tapped: Option<Tapped>,
+    // 止めたが、worker がまだ受け口を返していない経路の受け渡し口。
+    retired: Vec<TapSender>,
 }
 
 impl<B, R, P> std::fmt::Debug for LiveSession<B, R, P> {
@@ -191,6 +223,8 @@ where
             metrics: Metrics::default(),
             events,
             receiver: Some(EventReceiver { queue }),
+            tapped: None,
+            retired: Vec::new(),
         }
     }
 
@@ -270,8 +304,82 @@ where
         }
     }
 
+    /// 出力の分岐先を付けられることを確かめる。
+    ///
+    /// # Errors
+    ///
+    /// Running でないとき、すでに付いているとき、外した分岐先が worker からまだ戻らないとき
+    /// `InvalidState`。
+    pub fn check_tap_attachable(&mut self) -> Result<(), LiveError> {
+        // 付いている間は、戻り口を読まない（終わりを知らせる前に分岐先を破棄しないため）。
+        if self.state != LiveState::Running || self.tapped.is_some() {
+            return Err(LiveError::InvalidState);
+        }
+        let room = self
+            .active
+            .as_mut()
+            .and_then(|active| active.pipeline.tap_mut())
+            .is_some_and(TapSender::has_room);
+        if room {
+            Ok(())
+        } else {
+            Err(LiveError::InvalidState)
+        }
+    }
+
+    /// DSP worker が次の block から、出力側の ring へ積む値を `tap` にも渡すようにする。
+    /// ミュートの状態と monitor の出力は変えない。同時に付けられるのは 1 つ。
+    ///
+    /// `on_end` は、外すときにこのメソッドを呼んだのと同じ制御側で 1 回だけ呼ぶ
+    /// （[`TapEnd`]）。worker の応答を待たないので、worker が止まっていても呼ばれる。
+    /// `on_end` で IO や待ちをすると制御の周回が止まるので、しない。`tap` は worker から戻った後に
+    /// 制御側で破棄する。
+    ///
+    /// # Errors
+    ///
+    /// [`LiveSession::check_tap_attachable`] と同じ。`tap` は呼んだ thread で破棄し、`on_end` は
+    /// 呼ばない。
+    pub fn attach_tap(
+        &mut self,
+        tap: Box<dyn OutputTap>,
+        on_end: impl FnOnce(TapEnd) + Send + 'static,
+    ) -> Result<TapId, LiveError> {
+        self.check_tap_attachable()?;
+        let sent = self
+            .active
+            .as_mut()
+            .and_then(|active| active.pipeline.tap_mut())
+            .is_some_and(|sender| sender.attach(tap));
+        if !sent {
+            return Err(LiveError::InvalidState);
+        }
+        let id = TapId(NEXT_TAP.fetch_add(1, Ordering::Relaxed));
+        self.tapped = Some(Tapped {
+            id,
+            on_end: Box::new(on_end),
+        });
+        Ok(id)
+    }
+
+    /// `id` の分岐先を外す。すでに外れていれば何もしない。`on_end` は戻る前に呼ぶ。分岐先の
+    /// 破棄は、worker が返した後の [`LiveSession::poll`] などで行う。
+    pub fn detach_tap(&mut self, id: TapId) {
+        if self.tapped.as_ref().is_none_or(|tapped| tapped.id != id) {
+            return;
+        }
+        self.end_tap(TapEnd::Detached);
+        if let Some(sender) = self
+            .active
+            .as_mut()
+            .and_then(|active| active.pipeline.tap_mut())
+        {
+            sender.detach();
+        }
+    }
+
     /// 起動を進め、異常を調べる。`now` は単調に増える任意の起点からの時刻。
     pub fn poll(&mut self, now: Duration) -> LiveState {
+        self.collect_taps();
         match self.state {
             LiveState::Starting => self.poll_starting(now),
             LiveState::Running => self.poll_running(now),
@@ -290,11 +398,15 @@ where
             return Ok(());
         }
         self.enter(LiveState::Stopping);
+        self.end_tap(TapEnd::Stopped);
         let mut result = Ok(());
-        if let Some(active) = self.active.take() {
+        if let Some(mut active) = self.active.take() {
             active.switch.mute();
             self.metrics = observe(&active.pipeline);
+            let tap = active.pipeline.take_tap();
             result = active.pipeline.stop();
+            // worker の終了を待った後なので、受け口はここで戻っている。
+            self.retire(tap);
         }
         self.enter(LiveState::Stopped);
         result
@@ -358,12 +470,43 @@ where
         }));
     }
 
+    fn end_tap(&mut self, end: TapEnd) {
+        if let Some(tapped) = self.tapped.take() {
+            (tapped.on_end)(end);
+        }
+    }
+
+    fn retire(&mut self, tap: Option<TapSender>) {
+        self.retired.extend(tap);
+        self.collect_taps();
+    }
+
+    /// worker が返した分岐先を破棄する。worker が端を手放した受け渡し口は捨てる。
+    fn collect_taps(&mut self) {
+        let keep = usize::from(self.tapped.is_some());
+        if let Some(sender) = self
+            .active
+            .as_mut()
+            .and_then(|active| active.pipeline.tap_mut())
+        {
+            sender.collect(keep);
+        }
+        self.retired.retain_mut(|sender| {
+            let released = sender.is_released();
+            sender.collect(0);
+            !released
+        });
+    }
+
     /// stream を止めて Faulted にする。worker の終了は待たない。
     fn fault(&mut self, cause: Cause) {
-        if let Some(active) = self.active.take() {
+        self.end_tap(TapEnd::Faulted);
+        if let Some(mut active) = self.active.take() {
             active.switch.mute();
             self.metrics = observe(&active.pipeline);
+            let tap = active.pipeline.take_tap();
             active.pipeline.abort();
+            self.retire(tap);
         }
         self.cause = Some(cause);
         self.enter(LiveState::Faulted);
@@ -414,6 +557,23 @@ where
             self.fault(cause);
         } else if let Err(error) = active.pipeline.advance() {
             self.fault(Cause::StartFailed(error));
+        }
+    }
+}
+
+impl<B, R, P> Drop for LiveSession<B, R, P> {
+    /// 停止せずに破棄しても、分岐先を外して知らせ、worker の上で破棄させない。
+    fn drop(&mut self) {
+        if let Some(tapped) = self.tapped.take() {
+            (tapped.on_end)(TapEnd::Stopped);
+        }
+        if let Some(mut active) = self.active.take() {
+            active.switch.mute();
+            let tap = active.pipeline.take_tap();
+            active.pipeline.stop_worker();
+            if let Some(mut tap) = tap {
+                tap.collect(0);
+            }
         }
     }
 }

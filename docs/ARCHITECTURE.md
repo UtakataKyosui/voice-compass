@@ -13,6 +13,7 @@ voice-compass/
 │   ├── audio-io/       # WAV の読み書き
 │   ├── effects/        # 共通 DSP chain と ASMR 向けの effect
 │   ├── live-audio/     # cpal を使うリアルタイム音声経路（Linux では libasound2-dev が要る）
+│   ├── live-capture/   # live-audio の出力を live-record の録音へつなぐ
 │   ├── live-record/    # ライブの処理結果の WAV 録音（bounded SPSC と writer thread）
 │   ├── offline-render/ # WAV のオフライン変換（vc-render とアプリが共有）
 │   ├── preset/         # ASMR preset の schema と検証
@@ -38,6 +39,7 @@ voice-compass/
 | `audio-io` | hound による WAV の読み書き | 音声処理の crate には依存しない |
 | `effects` | 順序を固定した共通 DSP chain（gain、EQ、reverb、limiter、guard） | `audio-core` |
 | `live-record` | ライブの処理結果の録音（DSP worker からの bounded SPSC、writer thread、分割、`.part`/`.partial`） | `audio-io`、`ringbuf`（`live-audio` には依存しない） |
+| `live-capture` | ライブ経路の出力の受け口と録音の組み合わせ、停止と Faulted での録音の確定 | `audio-core`、`live-audio`、`live-record` |
 | `preset` | ASMR preset の JSON の読み書きと検証（File IO はしない） | `audio-core`、`effects`、`trajectory` |
 | `offline-render` | WAV のオフライン変換（変換ループ、位置ログ、進捗の通知と取消） | `audio-core`、`audio-io`、`effects`、`spatial-dsp`、`trajectory` |
 | `spatial-dsp` | 空間化 DSP | `audio-core`、`steam-audio-sys`（feature） |

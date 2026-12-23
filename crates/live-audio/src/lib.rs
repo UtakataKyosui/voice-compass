@@ -22,6 +22,7 @@ pub mod ring;
 pub mod routing_check;
 pub mod session;
 pub mod stage;
+pub mod tap;
 pub mod worker;
 
 pub use backend::{
@@ -33,8 +34,8 @@ pub use control::{
 };
 pub use cpal_backend::CpalBackend;
 pub use device::{
-    ConfigRange, DeviceInfo, Direction, DirectionInfo, InputChannel, SampleKind, SampleType,
-    StreamSpec,
+    ConfigRange, DeviceInfo, Direction, DirectionInfo, InputChannel, KNOWN_LOOPBACK_DEVICE_IDS,
+    SampleKind, SampleType, StreamSpec, check_output_loop,
 };
 pub use effects::{EqSettings, GainDb, ReverbWet};
 pub use error::LiveError;
@@ -56,8 +57,10 @@ pub use routing_check::{
 };
 pub use session::{
     Cause, EventReceiver, LiveSession, LiveState, Metrics, NO_PROGRESS_TIMEOUT, StateChange,
+    TapEnd, TapId,
 };
 pub use stage::{BlockSize, InputStage};
+pub use tap::OutputTap;
 pub use worker::{
     DspWorker, ProcessorFactory, Readiness, ThreadRunner, WorkerHandle, WorkerLaunch, WorkerRunner,
     WorkerStatus,

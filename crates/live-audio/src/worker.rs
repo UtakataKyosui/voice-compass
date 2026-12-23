@@ -3,7 +3,8 @@
 //!
 //! chain はファイル変換と同じ実装で、input gain、mono EQ、HRTF、任意の reverb、master gain、
 //! limiter、guard の順に処理する。出力側の ring へ積む値は master と limiter の後で、出力
-//! callback のミュートの前である（E-06 の録音の分岐点）。limiter は 240 frames の遅延を足す。
+//! callback のミュートの前である。同じ値を [`crate::tap::OutputTap`] にも渡す（録音の分岐、
+//! Issue #99）。limiter は 240 frames の遅延を足す。
 //!
 //! chain とリサンプリングはこの worker だけで行う。callback は ring の読み書きだけをする。
 //! 処理ループ（[`DspWorker::run_available`]）は確保、ロック、I/O、ログをしない。
@@ -24,6 +25,7 @@ use crate::convert::DeviceSample;
 use crate::error::LiveError;
 use crate::ring::{FrameConsumer, FrameProducer};
 use crate::stage::{BlockSize, InputStage};
+use crate::tap::TapReceiver;
 
 /// 入力が足りないときに worker が待つ長さ。block 256 frames（5.3ms）より短くする。
 const IDLE_WAIT: Duration = Duration::from_millis(1);
@@ -91,7 +93,7 @@ pub struct WorkerLaunch<P> {
     pub settings: Settings,
     /// stereo reverb の wet。作った後は変えない。
     pub reverb: ReverbWet,
-    /// 以後の設定の受け口。
+    /// 以後の設定の受け口。[`crate::Pipeline`] が作ったものは、出力の分岐先の受け渡しも持つ。
     pub updates: SettingsReceiver,
     /// 観測値の書き先。
     pub status: Arc<WorkerStatus>,
@@ -114,7 +116,9 @@ impl<P: AudioProcessor + 'static> WorkerLaunch<P> {
     /// chain の prepare か resampler の初期化に失敗したとき。
     pub fn build(self) -> Result<DspWorker, LiveError> {
         let chain_settings = self.settings.chain_settings(self.reverb);
-        let settings = AppliedSettings::new(self.settings, self.updates)?;
+        let mut updates = self.updates;
+        let tap = updates.take_tap();
+        let settings = AppliedSettings::new(self.settings, updates)?;
         let frames = self.block.frames();
         let mut chain = Chain::new(Box::new((self.factory)()), chain_settings);
         chain.prepare(SAMPLE_RATE_HZ, frames)?;
@@ -122,6 +126,7 @@ impl<P: AudioProcessor + 'static> WorkerLaunch<P> {
             stage: InputStage::new(self.input, self.block)?,
             chain,
             output: self.output,
+            tap,
             status: self.status,
             settings,
             mono: vec![0.0; frames],
@@ -136,6 +141,7 @@ pub struct DspWorker {
     stage: InputStage,
     chain: Chain,
     output: FrameProducer<[f32; 2]>,
+    tap: Option<TapReceiver>,
     status: Arc<WorkerStatus>,
     settings: AppliedSettings,
     mono: Vec<f32>,
@@ -158,6 +164,8 @@ impl DspWorker {
     ///
     /// DSP かリサンプラーが失敗したとき。[`WorkerStatus::failed`] にも残し、以後は処理しない。
     pub fn run_available(&mut self) -> Result<usize, LiveError> {
+        // 入力が届かない間も、受け口の付け外しは進める。
+        self.apply_tap_commands();
         if self.status.failed() {
             return Ok(0);
         }
@@ -166,6 +174,12 @@ impl DspWorker {
             self.status.failed.store(true, Ordering::Release);
         }
         result
+    }
+
+    fn apply_tap_commands(&mut self) {
+        if let Some(tap) = self.tap.as_mut() {
+            tap.apply_commands();
+        }
     }
 
     fn process_blocks(&mut self) -> Result<usize, LiveError> {
@@ -182,7 +196,8 @@ impl DspWorker {
             for (slot, &sample) in self.mono.iter_mut().zip(block) {
                 *slot = sample.to_internal();
             }
-            // 設定は block の先頭でだけ適用する。
+            // 受け口の付け外しと設定は、block の先頭でだけ適用する。
+            self.apply_tap_commands();
             if let Some(version) = self.settings.begin_block(&mut self.chain) {
                 self.status
                     .applied_version
@@ -191,6 +206,9 @@ impl DspWorker {
             let position = self.settings.next_position(self.mono.len());
             self.chain
                 .process(&self.mono, &mut self.left, &mut self.right, &position)?;
+            if let Some(tap) = self.tap.as_mut() {
+                tap.push(&self.left, &self.right);
+            }
             self.output
                 .push(self.left.iter().zip(&self.right).map(|(&l, &r)| [l, r]));
             let nanos = u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);

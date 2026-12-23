@@ -1979,6 +1979,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "live-capture"
+version = "0.1.0"
+dependencies = [
+ "audio-core",
+ "audio-io",
+ "hound",
+ "live-audio",
+ "live-record",
+ "tempfile",
+]
+
+[[package]]
 name = "live-record"
 version = "0.1.0"
 dependencies = [

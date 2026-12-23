@@ -8,6 +8,11 @@
 //! `<name>.partial.wav`。[`SPLIT_FRAMES`] を超えると `<name>_002.wav` … に分ける。
 //! 既存のファイルは置き換えない（上書きの指定は Issue #96）。
 //!
+//! # 停止
+//!
+//! [`Recording::stop`] は書き切って確定するまで待つ。待てない場所（ライブ経路の制御の周回など）
+//! では [`Recording::stopper`] で指示だけを出す。
+//!
 //! # 呼び出し側の約束
 //!
 //! - monitor mute の前、master/limiter の後の信号を渡す。
@@ -25,7 +30,7 @@ use std::path::PathBuf;
 pub use files::{FileStorage, Storage};
 pub use queue::{PushOutcome, RecordProducer};
 pub use report::{FailureCause, FileState, RecordError, RecordReport, SavedFile};
-pub use writer::Recording;
+pub use writer::{RecordStopper, Recording};
 
 /// queue の容量（stereo frames）。48kHz で 2 秒。
 pub const QUEUE_CAPACITY_FRAMES: usize = 96_000;

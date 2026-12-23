@@ -47,3 +47,14 @@
 #### Scenario: 60 分を跨ぐ録音
 - **WHEN** 61 分録音する
 - **THEN** 2 ファイルが作られ、つなげた frame 数に欠落がない
+
+### Requirement: ライブ経路の異常で止める
+システムはライブ経路の異常で録音を止めるとき、受領済み queue を drain して header を確定し、`.partial.wav` として残して、中断を原因として通知しなければならない（SHALL）。止める指示は writer の IO を待ってはならない（MUST NOT）。
+
+#### Scenario: 中断
+- **WHEN** 録音中にライブ経路の異常で止める
+- **THEN** 積まれた frame は `.partial.wav` に残り、原因は中断になる
+
+#### Scenario: writer が止まっている間の中断
+- **WHEN** writer が書き込みで止まっている間にライブ経路が Faulted になる
+- **THEN** ライブ経路は待たずに Faulted になり、録音は writer が戻った後に確定する
