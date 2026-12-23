@@ -91,6 +91,11 @@ block ごとに `block_index`、`start_frame`、`time_s`、`azimuth_deg`、`elev
 - 終端の検査は、読み込みと分けた `ensure_within(input_frames)` にする。`time_s == input_frames / 48000` は受け付ける（終端より「後」だけを拒否）。判定に使う長さは tail を含まない入力長。却下: tail を含む出力長にする案。#9 の「ファイル終端」は入力の終端と読む
 - crate の依存は `audio-core`、`serde`、`serde_json` だけ
 
+### D10. 聴感テストの固定出力と評価票（実装時の判断、要レビュー）
+- 軌跡と生成手順は `fixtures/listening/`、評価票は Markdown で `docs/listening/e02-evaluation.md`。結果は評価票に記入して PR で残す。却下: CSV。試聴条件と所感を一緒に書きにくい
+- 盲検は、左右 8 試行に加えて、前後と上下も 8 試行ずつにする。#9 が定める試行数は左右だけで、前後と上下の数は記録のための手順であって合格基準ではない。正解の順は script に固定し、位置ログと軌跡の写しは `key/` に分ける
+- 入力は #21 の生成器の雑音（同じ seed）を 4 秒と 8 秒に長くする。却下: 1 秒の `listening_noise_f32` をそのまま使う案。軌跡の終端が入力長を超える
+
 ## Risks / Trade-offs
 
 - block 先頭での評価は、block 長 1024 frames（約 21ms）単位の階段状の位置変化になる。HRTF エンジンの補間が弱いとクリックが出うる。#19 の検証結果によっては block 内の補間を足す必要がある
@@ -101,4 +106,3 @@ block ごとに `block_index`、`start_frame`、`time_s`、`azimuth_deg`、`elev
 ## Open Questions
 
 - 軌跡 JSON のファイルサイズやキー数の上限
-- 聴感テストの評価票の形式（Markdown の表か CSV か）と、結果を置く場所
