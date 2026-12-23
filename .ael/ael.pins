@@ -147,6 +147,20 @@
         }
       }
     },
+    "invariant.live_audio_rt_no_alloc": {
+      "verifier_symbols": {
+        "crates::live-audio::tests::rt_audit::callbacks_and_the_worker_loop_do_not_allocate": {
+          "file": "crates/live-audio/tests/rt_audit.rs",
+          "signature_hash": "cbeef433c40d0c930a984802156d9710e51459a5e8340f76c1c30ea045cbfcc3",
+          "body_hash": "d0afde0c5d3c5999905c87c6ac529eea632017cacc51dc080959d541c52f3f86"
+        },
+        "crates::live-audio::tests::rt_audit_sdk::the_worker_loop_with_the_real_hrtf_does_not_allocate": {
+          "file": "crates/live-audio/tests/rt_audit_sdk.rs",
+          "signature_hash": "db88b0b61b1ac6836e54173698931aa57157f8e0ff2ba366a7a571aa56c0df04",
+          "body_hash": "c4b63f7db50ca39db610a314059fa4ede51ac571f006397894466976a08a2345"
+        }
+      }
+    },
     "invariant.live_audio_selected_channel_only": {
       "verifier_symbols": {
         "crates::live-audio::tests::input::stereo_input_defaults_to_the_first_channel_without_averaging": {

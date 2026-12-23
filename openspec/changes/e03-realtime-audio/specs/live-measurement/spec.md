@@ -32,6 +32,10 @@
 - **WHEN** allocation を検出する仕組みを有効にしてパイプラインを動かす
 - **THEN** callback と DSP worker の処理ループで allocation が 0 回である
 
+#### Scenario: 監視が効くことの確認
+- **WHEN** worker の処理でわざと確保する
+- **THEN** 監視がその確保を数える
+
 #### Scenario: 監査の記録
 - **WHEN** RT 安全性の監査を行う
-- **THEN** 使用スレッドの一覧と最悪 block 処理時間が記録される
+- **THEN** 使用スレッドの一覧、最悪 block 処理時間とその環境、自動の検査で検出できないものが記録される

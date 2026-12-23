@@ -57,7 +57,7 @@ step() {
 
 step smoke crates/steam-audio-sys/smoke/run-smoke.sh "$sdk_dir" "$out_dir/smoke" "$zip"
 step test cargo test --locked -p spatial-dsp --features steam-audio -- --nocapture
-step live cargo test --locked -p live-audio --features steam-audio --test hrtf -- --nocapture
+step live cargo test --locked -p live-audio --features steam-audio --test hrtf --test rt_audit_sdk -- --nocapture
 step bench cargo run --locked --release -p spatial-dsp --features steam-audio --example dsp_bench -- \
   --blocks 128,256,512,1024 --runs 5 --output "$out_dir/benchmark.json" \
   --sdk-zip-sha256 4a0aa5ec1176f38f0b0993a37c2259d9e86f27e22d5e24f83ec4c3cb9a1d5449 \

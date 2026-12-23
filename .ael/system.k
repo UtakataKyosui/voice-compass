@@ -725,6 +725,21 @@ impl.Bind(ref.invariant("live_audio_no_auto_resume")) {
     unverified = [impl.Gap { reason = "実機の backend が何を報告するかは確かめていない" }]
 }
 
+ael.Invariant("live_audio_rt_no_alloc") {
+    title = "RT 経路は確保しない"
+    statement = "live_audio の callback と DSP worker の処理ループはヒープの確保と解放をしない。"
+    category = "safety"
+    scope = [ref.component("live_audio")]
+}
+
+impl.Bind(ref.invariant("live_audio_rt_no_alloc")) {
+    verified_by = [
+        impl.symbol("callbacks_and_the_worker_loop_do_not_allocate", "crates/live-audio/tests/rt_audit.rs")
+        impl.symbol("the_worker_loop_with_the_real_hrtf_does_not_allocate", "crates/live-audio/tests/rt_audit_sdk.rs")
+    ]
+    unverified = [impl.Gap { reason = "実機の backend と macOS の SDK 内の確保は検査しない。lock、IO、ログはコードの確認による" }]
+}
+
 ael.Operation(ref.component("live_audio"), "start") {
     title = "ライブ経路の開始"
     preserves = [
@@ -761,6 +776,7 @@ ael.Operation(ref.component("live_audio"), "run_realtime") {
         ref.invariant("live_audio_muted_until_unmute")
         ref.invariant("live_audio_output_peak_ceiling")
         ref.invariant("live_audio_no_auto_resume")
+        ref.invariant("live_audio_rt_no_alloc")
     ]
     statement = "Running 中の入力 callback、DSP worker、出力 callback が守る約束（e03-realtime-audio の live-pipeline、live-control、live-safety、live-measurement、Issue #10）。"
     pre = ["状態は Running。"]

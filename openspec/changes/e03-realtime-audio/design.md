@@ -152,10 +152,14 @@ backend の error callback の切断、経路の切り替え、構成の変更�
 - 却下: error callback で直接ミュートする案。制御の周回（20ms）の遅れは小さく、callback に状態を持たせる必要が増える
 - 却下: 定期的な列挙でレートを比べる案。対応レートの一覧は現在のレートを示さない
 
+### D26. RT 安全性の検査の方法（実装時の判断（要レビュー））
+Rust の確保は試験の global allocator で、SDK の確保と mutex は Linux（glibc）の試験で `malloc` の一群と `pthread_mutex_lock` を横取りして数える。最悪 block 時間はリサンプリングから出力側の ring への書き込みまでを worker が測る。I/O、ログ、再入はコードの確認で扱う。
+- 却下: `assert_no_alloc` などの crate を足す案。依存が増え、SDK の確保は数えられない
+
 ## Risks / Trade-offs
 
 - block 256 frames と蓄積 512 frames だけで約 16ms になる。デバイスの callback と変換を足すと 30ms に収まらない可能性がある
-- Steam Audio の `process` が RT 安全（allocation なし）かは未確認。worker で動かすので callback よりは影響が小さいが、監査（03-09）で確かめる
+- Steam Audio の `process` は Linux x64 の 4.8.1 で確保と mutex の取得が 0 回だった（`tests/rt_audit_sdk.rs`、03-09）。macOS arm64 は未確認
 - 実機の 60 分試験とハウリング対策は手作業になり、CI では検証できない
 - macOS 以外の OS での挙動は、#10 の検証計画にない
 - 実機の backend が切断、レート変更、権限拒否をどう報告するかは未確認。macOS の権限拒否がエラーでなく無音になる場合は検知できない（#70 の実機確認で調べる）
