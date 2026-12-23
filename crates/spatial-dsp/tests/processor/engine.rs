@@ -1,6 +1,6 @@
 //! Steam Audio 4.8.1 の実エンジンでの検査（feature `steam-audio`）。
 
-use audio_core::{AudioProcessor, Params};
+use audio_core::{AudioProcessor, FlushStatus, Params};
 use spatial_dsp::steam_audio::SteamAudioProcessor;
 
 use crate::renderer::{Mode, render, render_by_zero_extension};
@@ -87,6 +87,62 @@ fn engine_silence_stays_silent() {
                     "{name} {blocks} block: 無音の出力は abs <= 1e-7"
                 );
             }
+        }
+    }
+}
+
+/// 無音を `process` に通してから `flush` し、先頭の `L` frames も tail も含む生の出力を返す。
+fn process_and_flush_silence(p: &mut SteamAudioProcessor, params: &Params) -> [Vec<f32>; 2] {
+    let (mut left, mut right) =
+        render_by_zero_extension(p, B, &silence(4 * B), params, 0).expect("無音の process");
+    let (mut l, mut r) = (vec![0.0; B], vec![0.0; B]);
+    loop {
+        let result = p.flush(&mut l, &mut r).expect("flush");
+        left.extend_from_slice(&l[..result.valid_frames]);
+        right.extend_from_slice(&r[..result.valid_frames]);
+        if result.status == FlushStatus::Complete {
+            break;
+        }
+    }
+    [left, right]
+}
+
+/// 信号を処理した後でも、`reset` すれば HRTF の履歴が残らず、無音は無音になる
+/// （`docs/AUDIO_PIPELINE.md` の 10 節の 6、Issue #101）。
+///
+/// `flush` すると履歴は出力しきって消えるので、`process` だけで雑音を入れて `reset` する。
+/// 残った履歴は先頭の `L` frames に現れるので、出力は切り詰めずに調べる。
+#[test]
+fn engine_silence_stays_silent_after_reset() {
+    let input = noise(4 * B, 12345, 0.5);
+    for (name, params) in directions() {
+        let with_history = || {
+            let mut p = prepared(B);
+            render_by_zero_extension(&mut p, B, &input, &params, 0).expect("雑音の process");
+            p
+        };
+
+        // 対照: reset しなければ、無音の入力にも履歴が出る。下の検査が空でないことを示す。
+        let kept = process_and_flush_silence(&mut with_history(), &params);
+        assert!(
+            kept.iter().all(|ch| peak(ch) > 1e-7),
+            "{name}: reset の前には履歴が残っている"
+        );
+
+        let mut p = with_history();
+        p.reset().expect("reset");
+        let timing = p.timing();
+        for ch in process_and_flush_silence(&mut p, &params) {
+            assert_eq!(
+                ch.len(),
+                4 * B + timing.latency_frames + timing.tail_frames,
+                "{name}: process と flush の全出力"
+            );
+            assert!(
+                peak(&ch) <= 1e-7,
+                "{name}: reset 後の無音の出力は abs <= 1e-7（peak {}）",
+                peak(&ch)
+            );
         }
     }
 }

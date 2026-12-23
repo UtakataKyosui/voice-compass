@@ -893,3 +893,98 @@ fn flush_without_input_stays_empty_however_often_it_is_called() {
         }
     }
 }
+
+/// 全部の段を有効にしても、固定 fixture の無音は無音のまま出る。信号を流した後の `reset` でも
+/// 同じ（`docs/AUDIO_PIPELINE.md` の 10 節の 6、Issue #101）。
+///
+/// `flush` すると各段の履歴は出力しきって消えるので、信号は `process` だけで入れて `reset` する。
+#[test]
+fn silent_input_stays_silent_with_every_stage_enabled() {
+    let settings = ChainSettings {
+        eq: EqSettings::new(6.0, 6.0).expect("範囲内"),
+        reverb: ReverbWet::new(0.15).expect("範囲内"),
+        ..ChainSettings::default()
+    };
+    let silent = audio_core::fixtures::silence(1_025);
+    let make = || prepared(Mock::boxed(64, 100, (1.0, 1.0)), settings, 256);
+    let is_silent =
+        |(left, right): (Vec<f32>, Vec<f32>)| left.iter().chain(&right).all(|v| v.abs() <= 1e-7);
+    let with_history = || {
+        let mut chain = make();
+        let (mut l, mut r) = (vec![0.0; 256], vec![0.0; 256]);
+        for chunk in sine(1_000.0, 0.8).chunks(256) {
+            let mut mono = chunk.to_vec();
+            mono.resize(256, 0.0);
+            chain
+                .process(&mono, &mut l, &mut r, &front())
+                .expect("process");
+        }
+        chain
+    };
+
+    assert!(
+        is_silent(stream(&mut make(), &silent, 256)),
+        "最初: 無音は abs <= 1e-7"
+    );
+    // 対照: reset しなければ、無音の入力にも履歴が出る。下の検査が空でないことを示す。
+    assert!(
+        !is_silent(stream(&mut with_history(), &silent, 256)),
+        "reset の前には履歴が残っている"
+    );
+    let mut chain = with_history();
+    chain.reset().expect("reset");
+    assert!(
+        is_silent(stream(&mut chain, &silent, 256)),
+        "信号の後の reset 後: 無音は abs <= 1e-7"
+    );
+}
+
+/// 不正な入力と位置は、段の処理に入る前に拒否し、出力にも状態にも触れない（Issue #101）。
+#[test]
+fn non_finite_input_and_invalid_positions_are_rejected_without_side_effects() {
+    let mut chain = prepared(Mock::boxed(0, 0, (1.0, 1.0)), ChainSettings::default(), 128);
+    let (mut l, mut r) = (vec![0.5; 128], vec![0.5; 128]);
+    for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        let mut mono = [0.0; 128];
+        mono[5] = bad;
+        let error = chain
+            .process(&mono, &mut l, &mut r, &front())
+            .expect_err("非有限の入力");
+        assert_eq!(
+            (error.code, error.frame),
+            (ErrorCode::NonFiniteSample, Some(5)),
+            "{bad}"
+        );
+    }
+    let invalid = [
+        Params {
+            azimuth_deg: f32::NAN,
+            ..front()
+        },
+        Params {
+            elevation_deg: f32::NAN,
+            ..front()
+        },
+        Params {
+            distance_m: f32::INFINITY,
+            ..front()
+        },
+    ];
+    for params in invalid {
+        let error = chain
+            .process(&[0.25; 128], &mut l, &mut r, &params)
+            .expect_err("不正な位置");
+        assert_eq!(error.code, ErrorCode::InvalidParameter, "{params:?}");
+    }
+    assert!(
+        l.iter().chain(&r).all(|v| v.to_bits() == 0.5_f32.to_bits()),
+        "出力の buffer は変えない"
+    );
+    chain
+        .process(&[0.0; 128], &mut l, &mut r, &front())
+        .expect("Faulted にならない");
+    assert!(
+        l.iter().chain(&r).all(|v| v.to_bits() == 0),
+        "拒否した入力は limiter の遅延線に残らない"
+    );
+}

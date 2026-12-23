@@ -1,6 +1,6 @@
 ## 1. テスト（dsp-quality-tests、audio-regression）
 
-- [ ] 1.1 DSP の数値テストを固定 fixture で足す（07-01、#101）
+- [x] 1.1 DSP の数値テストを固定 fixture で足す（07-01、#101）
 - [ ] 1.2 baseline を同梱した音響回帰テストを作る（07-02、#102）
 
 ## 2. 計測（resource-soak）
