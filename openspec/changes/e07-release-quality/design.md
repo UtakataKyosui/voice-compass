@@ -24,6 +24,12 @@
 ### D2. 音響回帰の baseline は同梱
 数秒の固定入力と baseline WAV を `tests/fixtures/regression/` に置く（利用者の回答）。同じ engine/data の baseline と比べ、frame 長、finite、無音 |x| ≤ 1e-7、peak ≤ 0.891251、左右 ch の向きを検査する。SDK 変更時は hash 一致を求めず、差分波形と聴感をレビューしてから PR で baseline を更新する（#14）。
 
+#### D2 の実装時の判断（要レビュー）
+- baseline は engine と platform ごとに持つ。いま置くのは代替 processor だけで、CI の `rust` job が比べる。platform 間の差を吸収する許容差を設ける案は、macOS を測っておらず根拠がないので採らない。
+- 差分波形の許容差は `docs/AUDIO_PIPELINE.md` の「同じ環境で 1e-6 以下」を使う。完全一致（hash）の案は #14 の確定仕様に反する。
+- Steam Audio の baseline はまだ置かない。入力が既知の出力から内蔵 HRTF の応答を逆算でき、公開リポジトリと CI の artifact に置く条件が未確認のため。`sdk-integration` job では波形を比べず「比べていない」と出力し、有限性、peak、無音、左右の向きだけを検査する。条件を確かめたら足す。失敗にする案は `sdk-integration` を常に赤くするので採らない。baseline の有無はディレクトリではなくテストの code で決め、消えた baseline を黙って飛ばさない。
+- baseline はテストが自動で更新しない。承認はリポジトリの owner が、差分の数値と人の聴感の記録を見て行う（`tests/fixtures/regression/README.md`）。
+
 ### D3. 計測と soak
 基準機は Apple Silicon Mac、有線入出力、48kHz。OS/CPU/RAM/機器/commit を記録する。60 分 soak 後の crash = 0、warm-up 後の dropout = 0、停止/開始 20 回、切断・権限拒否・スリープ復帰を試す。RSS の増加は 5 分の warm-up から 60 分までで 20MiB 以下を目標とし、allocator の一時増加と継続リークを分けて記録する。未達なら原因を直すか、根拠付きの ADR で判定する（#14）。記録は `docs/benchmarks/` に置く（利用者の回答）。
 

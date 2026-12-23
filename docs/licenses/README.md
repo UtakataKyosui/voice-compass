@@ -25,6 +25,7 @@
 | Steam Audio SDK | する（macOS の配布物だけ） | 未確認 | 展開した zip の `THIRDPARTY.md`。SDK 本体はタグの `LICENSE.md`（Apache-2.0）。`texts/Apache-2.0.txt` は同じ license の標準の本文 |
 | Steam Audio の内蔵 HRTF | する（libphonon に内蔵） | 未確認 | 元データと利用条件を示す資料が未確認 |
 | 音声 fixture | しない | 確認済み | 本リポジトリの generator が作る。外部音源はない |
+| 音響回帰の固定入力と baseline | しない | 確認済み | 入力は本リポジトリの generator、baseline は代替 processor の出力。内蔵 HRTF を畳み込んだ出力は、公開の条件が未確認なので置いていない |
 | 追加の HRIR | なし | — | 追加していない。足すときは台帳に `kind: "hrir"` の項目を作る |
 
 配布する素材の未確認は、`check --require-confirmed` が失敗にします。**v1.0 のリリース判定ではこれが通る必要があります。現状は通りません**（アイコン、Steam Audio SDK、内蔵 HRTF）。

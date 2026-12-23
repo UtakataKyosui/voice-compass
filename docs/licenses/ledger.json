@@ -198,6 +198,32 @@
           "sha256": "ca18a1eeec78d3e21429495f67c55ed159a04a6586e328085fbf79916c6b405a"
         }
       ]
+    },
+    {
+      "id": "regression-audio",
+      "name": "音響回帰の固定入力と baseline",
+      "kind": "audio",
+      "url": "tests/fixtures/regression/README.md",
+      "version": "tests/fixtures/regression/README.md の表",
+      "hash": null,
+      "license": "MIT（本プロジェクトの LICENSE）",
+      "licenseTexts": [],
+      "distributed": false,
+      "status": "confirmed",
+      "files": [
+        {
+          "path": "tests/fixtures/regression/input.wav",
+          "sha256": "0a2435fe7c7251fd016a549a3754bff0b030bf6a5ab98b244ff0be35148e2f27"
+        },
+        {
+          "path": "tests/fixtures/regression/baseline/test-engine/move.wav",
+          "sha256": "e67ab440f4c303f3aee9df8867852bf1913f3e59fca7df5d1b614dddaffdb685"
+        },
+        {
+          "path": "tests/fixtures/regression/baseline/test-engine/right.wav",
+          "sha256": "9dd92e66ecd6915b88e0fda6772d1119e01b32ef7ea3ae0370c6e7b2b3eef906"
+        }
+      ]
     }
   ]
 }

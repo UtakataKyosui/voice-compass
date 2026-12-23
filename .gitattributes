@@ -1,4 +1,5 @@
-# 生成物の WAV は commit しない。万一追加されても diff の対象にしない。
+# 生成物の WAV は commit しない。例外は tests/fixtures/regression/ の固定入力と baseline
+# （更新の手順は同じ場所の README.md）。どちらも text の diff の対象にしない。
 *.wav binary
 
 # license 台帳の検査は SHA-256 と全文の一致を見る。Windows の checkout で改行が変わらないようにする。

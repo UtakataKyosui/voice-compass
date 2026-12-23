@@ -1,0 +1,4 @@
+{"schema_version":1,"keyframes":[
+  {"time_s":0,"azimuth_deg":-90,"elevation_deg":0,"distance_m":1},
+  {"time_s":2,"azimuth_deg":90,"elevation_deg":0,"distance_m":1}
+]}
