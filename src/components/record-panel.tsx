@@ -1,4 +1,5 @@
 import { save } from "@tauri-apps/plugin-dialog";
+import { CheckField } from "@/components/check-field";
 import { ErrorNotice } from "@/components/error-notice";
 import { PathField } from "@/components/path-field";
 import { Button } from "@/components/ui/button";
@@ -94,7 +95,7 @@ export function RecordPanel({ running }: { running: boolean }) {
   }
 
   return (
-    <section aria-label="録音" className="flex flex-col gap-2">
+    <section aria-label="録音" className="flex flex-col gap-2 border-t pt-5">
       <PathField
         label="録音先"
         action="録音先を選ぶ"
@@ -102,15 +103,15 @@ export function RecordPanel({ running }: { running: boolean }) {
         disabled={active || pending}
         onChoose={() => void choose()}
       />
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
+      <div className="pl-37">
+        <CheckField
           checked={overwrite}
           disabled={active || pending}
-          onChange={(event) => recording.setOverwrite(event.target.checked)}
-        />
-        録音先にファイルがあれば上書きする
-      </label>
+          onChange={recording.setOverwrite}
+        >
+          録音先にファイルがあれば上書きする
+        </CheckField>
+      </div>
       <p className="text-sm text-muted-foreground">
         形式は 48kHz stereo の 32-bit
         float（固定）です。ミュート中も録音します。上書きする場合、元のファイルは録音を最後まで保存できたときだけ置き換えます。

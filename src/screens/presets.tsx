@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ErrorNotice } from "@/components/error-notice";
 import { PresetEditor } from "@/components/preset-editor";
 import { TextField } from "@/components/text-field";
+import { MiniDial } from "@/components/top-view";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Preset } from "@/ipc/types";
@@ -24,18 +25,19 @@ function PresetRow({ preset, onEdit }: { preset: Preset; onEdit: (id: string) =>
   }
 
   return (
-    <li aria-label={name} className="flex flex-wrap items-center gap-2">
-      <span className="min-w-40 text-sm font-medium">{name}</span>
+    <li aria-label={name} className="flex flex-wrap items-center gap-2 py-2">
+      <MiniDial azimuth={position.azimuth_deg} />
+      <span className="min-w-40 flex-1 text-sm font-medium">{name}</span>
       {builtin && <Badge variant="outline">同梱（読み取り専用）</Badge>}
-      <Button size="sm" onClick={() => applyPreset(preset)}>
+      <Button size="sm" variant="outline" onClick={() => applyPreset(preset)}>
         読み込む
       </Button>
-      <Button size="sm" variant="outline" onClick={() => void duplicate()}>
+      <Button size="sm" variant="ghost" onClick={() => void duplicate()}>
         複製
       </Button>
       {!builtin && (
         <>
-          <Button size="sm" variant="outline" onClick={() => onEdit(id)}>
+          <Button size="sm" variant="ghost" onClick={() => onEdit(id)}>
             編集
           </Button>
           {/* 削除は元に戻せないので、2 回押して確定する。 */}
@@ -68,10 +70,10 @@ export function PresetsScreen() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 pb-6">
       {error && <ErrorNotice error={error} />}
       {applied && <p className="text-sm">読み込み中の preset: {applied.name}</p>}
-      <ul aria-label="preset の一覧" className="flex flex-col gap-2">
+      <ul aria-label="preset の一覧" className="flex flex-col divide-y border-y">
         {presets.map((preset) => (
           <PresetRow key={preset.id} preset={preset} onEdit={setEditingId} />
         ))}

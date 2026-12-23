@@ -1,3 +1,4 @@
+import { ActionBar } from "@/components/action-bar";
 import { DeviceFields } from "@/components/device-fields";
 import { ErrorNotice } from "@/components/error-notice";
 import { LevelMeters } from "@/components/level-meters";
@@ -29,9 +30,17 @@ export function LiveScreen() {
   const status = running && muted ? "実行中です（ミュート中）" : STATE_TEXT[engineState];
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-1 flex-col gap-6">
       <DeviceFields disabled={active} />
-      <div className="flex flex-col gap-2">
+      <LevelMeters running={running} />
+      <p className="text-sm text-muted-foreground">
+        Live に反映するのは位置だけです。preset の
+        EQ、reverb、音量は反映しません。位置の操作は実行中だけ使えます。
+      </p>
+      <PositionControl position={position} disabled={!running} onChange={setPosition} />
+      {running && liveError && <ErrorNotice error={liveError} />}
+      <RecordPanel running={running} />
+      <ActionBar>
         <div className="flex flex-wrap items-center gap-2">
           <Button disabled={active || pending || !usable} onClick={() => void start()}>
             開始
@@ -44,24 +53,16 @@ export function LiveScreen() {
               {muted ? "ミュートを解除" : "ミュート"}
             </Button>
           )}
+          <p role="status" className="ml-2 text-sm font-medium">
+            {status}
+          </p>
         </div>
-        <p role="status" className="text-sm">
-          {status}
-        </p>
         {!(active || usable) && (
           <p className="text-sm">開始するには、使える入力と出力のデバイスを選んでください。</p>
         )}
         {error && <ErrorNotice error={error} />}
         {engineError && <ErrorNotice error={engineError} />}
-      </div>
-      <LevelMeters running={running} />
-      <RecordPanel running={running} />
-      <p className="text-sm text-muted-foreground">
-        Live に反映するのは位置だけです。preset の
-        EQ、reverb、音量は反映しません。位置の操作は実行中だけ使えます。
-      </p>
-      <PositionControl position={position} disabled={!running} onChange={setPosition} />
-      {running && liveError && <ErrorNotice error={liveError} />}
+      </ActionBar>
     </div>
   );
 }

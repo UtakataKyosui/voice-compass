@@ -32,14 +32,17 @@ function Shell() {
 
   return (
     <div className="flex h-screen">
-      <nav aria-label="画面の切り替え" className="w-44 shrink-0 border-r bg-sidebar p-3">
+      <nav aria-label="画面の切り替え" className="w-36 shrink-0 border-r bg-sidebar px-2 py-4">
         <ul className="flex flex-col gap-1">
           {screens.map(({ id, label, icon: Icon }) => (
             <li key={id}>
               <Button
-                variant={id === currentId ? "default" : "ghost"}
+                variant="ghost"
                 size="lg"
-                className={cn("w-full justify-start", FOCUS_OUTLINE)}
+                className={cn(
+                  "w-full justify-start text-sidebar-foreground hover:bg-sidebar-accent/60 aria-[current]:bg-sidebar-accent aria-[current]:font-semibold aria-[current]:text-sidebar-accent-foreground",
+                  FOCUS_OUTLINE,
+                )}
                 aria-current={id === currentId ? "page" : undefined}
                 onClick={() => open(id)}
               >
@@ -50,12 +53,18 @@ function Shell() {
           ))}
         </ul>
       </nav>
-      <main aria-labelledby={headingId} className="flex-1 overflow-y-auto p-6">
+      <main
+        aria-labelledby={headingId}
+        className="flex min-w-0 flex-1 scroll-pb-28 flex-col overflow-y-auto px-6 pt-5"
+      >
         <h1
           id={headingId}
           ref={headingRef}
           tabIndex={-1}
-          className={cn("mb-4 w-fit rounded-sm text-xl font-semibold outline-none", FOCUS_OUTLINE)}
+          className={cn(
+            "mb-4 w-fit shrink-0 rounded-sm text-xl font-semibold outline-none",
+            FOCUS_OUTLINE,
+          )}
         >
           {current?.label}
         </h1>

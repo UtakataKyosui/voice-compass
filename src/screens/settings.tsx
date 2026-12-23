@@ -12,9 +12,9 @@ export function SettingsScreen() {
   const { live } = useFeatures();
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-8 pb-6">
       <section aria-labelledby={devicesHeadingId} className="flex flex-col gap-4">
-        <h2 id={devicesHeadingId} className="text-base font-medium">
+        <h2 id={devicesHeadingId} className="text-base font-semibold">
           オーディオデバイス
         </h2>
         {!live && (
@@ -30,7 +30,7 @@ export function SettingsScreen() {
       </section>
 
       <section aria-labelledby={diagnosticsHeadingId} className="flex flex-col gap-4">
-        <h2 id={diagnosticsHeadingId} className="text-base font-medium">
+        <h2 id={diagnosticsHeadingId} className="text-base font-semibold">
           診断
         </h2>
         <dl className="flex flex-col gap-4 text-sm">
