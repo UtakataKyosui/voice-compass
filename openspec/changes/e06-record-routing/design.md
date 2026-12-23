@@ -52,6 +52,13 @@ monitor mute と record start/stop は別の制御。グローバル Stop/Faulte
 ### D8. 仮想デバイスと OBS
 BlackHole 2ch を採用し、利用者が公式配布から入れる。名前だけで正常動作を断定しない。推奨経路は Voice Compass output → BlackHole 2ch → OBS Audio Input Capture。OBS のモニタは有線ヘッドホンへ出し、モニタ先に BlackHole を指定しない。マイク直音の別ソースと二重モニタは OFF。Audio MIDI/OBS/アプリを 48kHz に揃え、OBS で stereo を保つ（#13）。
 
+#### D8 の実装時の判断（要レビュー、#97）
+- 往復の確認は `live_audio` の `loopback` と example `loopback_check` にする。アプリの画面や command に組み込む案は、画面がまだなく、#99 の範囲と重なるので採らない。
+- ID は必ず指定する。名前に `BlackHole` を含むデバイスを自動で選ぶ案は、名前で判断することになるので採らない。
+- 信号の有無は sample peak -60 dBFS（送る信号は -20 dBFS）で分ける。これは有無の判定で、品質の合格基準ではない。測った peak は毎回表示する。
+- 2ch より多い入力の先頭 2ch を使う案は、本体の出力が 2ch を要求するので採らない。
+- cpal は macOS で stream を開くときにデバイスのサンプルレートを 48kHz に変えようとする。このため「48kHz で開けた」は、開く前の Audio MIDI 設定が 48kHz だったことを意味しない。手順では開く前の値を別に記録する。
+
 ### D9. ループの拒否
 既知の仮想ループバックデバイスを入力に選んだとき、同じ ID への出力を拒否する。物理の全二重インターフェースは拒否しない。任意の外部ループを自動検知できるとは保証しない（#13）。
 

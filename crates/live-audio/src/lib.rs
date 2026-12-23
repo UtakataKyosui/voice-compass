@@ -13,6 +13,7 @@ pub mod error;
 pub mod fake;
 pub mod input;
 pub mod live_output;
+pub mod loopback;
 pub mod measure;
 pub mod output;
 pub mod pipeline;
@@ -36,6 +37,10 @@ pub use device::{
 pub use error::LiveError;
 pub use input::{DiscardSink, InputLevel, InputStream, LevelMeter, MonoSink, open_input};
 pub use live_output::{LiveOutput, MuteSwitch, UNMUTE_START_GAIN};
+pub use loopback::{
+    Ear, LoopbackProbe, Observation, Problem as LoopbackProblem, SIGNAL_FLOOR,
+    judge as judge_loopback,
+};
 pub use output::{OutputStream, StereoSource, TestSignal, open_output};
 pub use pipeline::{Pipeline, PipelineConfig, Progress};
 pub use ring::{

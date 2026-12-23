@@ -21,6 +21,8 @@ pub enum LiveError {
     UnsupportedSampleFormat { offered: Vec<SampleKind> },
     /// 出力が 2ch に対応しない。
     UnsupportedChannels { offered: Vec<u16> },
+    /// 左右の往復の確認に使う入力が 2ch で開けない。
+    NotStereoInput { channels: u16 },
     /// 存在しない入力チャネル（1 始まり）。
     InvalidChannel { requested: u16, available: u16 },
     /// OS が権限を拒否した。
@@ -78,6 +80,10 @@ impl fmt::Display for LiveError {
             Self::UnsupportedChannels { offered } => write!(
                 f,
                 "{OUTPUT_CHANNELS}ch の出力に対応していません（対応 ch 数: {offered:?}）"
+            ),
+            Self::NotStereoInput { channels } => write!(
+                f,
+                "左右の往復の確認には 2ch の入力が要ります（このデバイスは {channels}ch で開きます）"
             ),
             Self::InvalidChannel {
                 requested,
