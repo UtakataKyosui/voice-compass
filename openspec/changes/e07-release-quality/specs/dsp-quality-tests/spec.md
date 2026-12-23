@@ -10,3 +10,11 @@ DSP の各段（audio buffer、位置、補間、無音、不正値）に固定 
 #### Scenario: 無音
 - **WHEN** 無音を入力する
 - **THEN** 出力の全サンプルの絶対値は 1e-7 以下
+
+#### Scenario: 効果を有効にした chain の無音
+- **WHEN** EQ と reverb を最大にした chain に無音を入力する（信号を流して reset した後を含む）
+- **THEN** 出力の全サンプルの絶対値は 1e-7 以下
+
+#### Scenario: chain への不正値
+- **WHEN** chain に NaN、±Inf の入力か、非有限の位置を与える
+- **THEN** 段の処理に入る前に拒否し、chain は `Faulted` にならない
