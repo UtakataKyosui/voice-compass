@@ -11,6 +11,7 @@ pub mod error;
 pub mod fake;
 pub mod input;
 pub mod output;
+pub mod ring;
 
 pub use backend::{
     AudioBackend, InputSamples, OutputSamples, StreamErrorKind, StreamErrors, StreamHandle,
@@ -23,6 +24,10 @@ pub use device::{
 pub use error::LiveError;
 pub use input::{DiscardSink, InputLevel, InputStream, LevelMeter, MonoSink, open_input};
 pub use output::{OutputStream, StereoSource, TestSignal, open_output};
+pub use ring::{
+    FrameConsumer, FrameProducer, PREFILL_FRAMES, RING_CAPACITY_FRAMES, RingMonitor, RingStats,
+    frame_ring,
+};
 
 /// 内部と入出力デバイスのサンプルレート（Hz）。他のレートへの変換はしない。
 pub const SAMPLE_RATE_HZ: u32 = 48_000;

@@ -1,0 +1,223 @@
+//! callback と DSP worker を分ける bounded SPSC ring と、overflow/underflow のカウンタ。
+//!
+//! 入力側は入力 callback が書き worker が読み、出力側は worker が書き出力 callback が読む。
+//! 単位は frame（mono は `f32`、stereo は `[f32; 2]`）。どの操作も待たず、確保もロックもしない。
+
+use std::num::NonZeroUsize;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use ringbuf::traits::{Consumer, Observer, Producer, Split};
+use ringbuf::{HeapCons, HeapProd, HeapRb};
+
+use crate::backend::StreamHandle;
+use crate::error::LiveError;
+use crate::input::MonoSink;
+use crate::output::StereoSource;
+
+/// ring の容量の初期値（frames）。実際に溜まっている量（queue 深さ）とは別。
+pub const RING_CAPACITY_FRAMES: usize = 4096;
+
+/// 出力 stream を始める前に出力側の ring へ溜める量（frames）。
+pub const PREFILL_FRAMES: usize = 512;
+
+#[derive(Debug, Default)]
+struct Counters {
+    overflow_events: AtomicU64,
+    overflow_frames: AtomicU64,
+    underflow_events: AtomicU64,
+    underflow_frames: AtomicU64,
+}
+
+fn count(events: &AtomicU64, frames: &AtomicU64, missing: usize) {
+    if missing > 0 {
+        events.fetch_add(1, Ordering::Relaxed);
+        frames.fetch_add(
+            u64::try_from(missing).unwrap_or(u64::MAX),
+            Ordering::Relaxed,
+        );
+    }
+}
+
+/// overflow と underflow の累計。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct RingStats {
+    /// frame を捨てた書き込みの回数。
+    pub overflow_events: u64,
+    /// 捨てた frames。
+    pub overflow_frames: u64,
+    /// 不足した読み出しの回数。
+    pub underflow_events: u64,
+    /// ゼロで埋めた frames。
+    pub underflow_frames: u64,
+}
+
+/// ring の書き込み側。
+pub struct FrameProducer<F> {
+    inner: HeapProd<F>,
+    counters: Arc<Counters>,
+}
+
+/// ring の読み出し側。
+pub struct FrameConsumer<F> {
+    inner: HeapCons<F>,
+    counters: Arc<Counters>,
+}
+
+/// ring の容量、queue 深さ、カウンタを、RT でないスレッドから読む。
+pub struct RingMonitor {
+    capacity: usize,
+    depth: Box<dyn Fn() -> usize + Send + Sync>,
+    counters: Arc<Counters>,
+}
+
+macro_rules! opaque_debug {
+    ($($name:ident$(<$frame:ident>)?),*) => {$(
+        impl$(<$frame>)? std::fmt::Debug for $name$(<$frame>)? {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.debug_struct(stringify!($name)).finish_non_exhaustive()
+            }
+        }
+    )*};
+}
+opaque_debug!(FrameProducer<F>, FrameConsumer<F>, RingMonitor);
+
+/// 容量 `capacity` frames の ring を作る。確保はここでだけ行う。
+#[must_use]
+pub fn frame_ring<F: Copy + Default + Send + Sync + 'static>(
+    capacity: NonZeroUsize,
+) -> (FrameProducer<F>, FrameConsumer<F>, RingMonitor) {
+    let (producer, consumer) = HeapRb::<F>::new(capacity.get()).split();
+    let counters = Arc::new(Counters::default());
+    let observer = producer.observe();
+    let monitor = RingMonitor {
+        capacity: capacity.get(),
+        depth: Box::new(move || observer.occupied_len()),
+        counters: Arc::clone(&counters),
+    };
+    (
+        FrameProducer {
+            inner: producer,
+            counters: Arc::clone(&counters),
+        },
+        FrameConsumer {
+            inner: consumer,
+            counters,
+        },
+        monitor,
+    )
+}
+
+impl<F: Copy + Default> FrameProducer<F> {
+    /// 空きの分だけ書く。入らない新しい frame は捨てて overflow を数える。
+    pub fn push<I: ExactSizeIterator<Item = F>>(&mut self, frames: I) {
+        let total = frames.len();
+        let written = self.inner.push_iter(frames);
+        count(
+            &self.counters.overflow_events,
+            &self.counters.overflow_frames,
+            total.saturating_sub(written),
+        );
+    }
+
+    /// いま溜まっている frames。
+    #[must_use]
+    pub fn depth(&self) -> usize {
+        self.inner.occupied_len()
+    }
+}
+
+impl<F: Copy + Default> FrameConsumer<F> {
+    /// `write` をちょうど `frames` 回呼ぶ。足りない分は無音を渡して underflow を数える。
+    pub fn pop_or_silence<W: FnMut(F)>(&mut self, frames: usize, mut write: W) {
+        let mut popped = 0;
+        for frame in self.inner.pop_iter().take(frames) {
+            write(frame);
+            popped += 1;
+        }
+        for _ in popped..frames {
+            write(F::default());
+        }
+        count(
+            &self.counters.underflow_events,
+            &self.counters.underflow_frames,
+            frames - popped,
+        );
+    }
+
+    /// 溜まっている分を `out` の先頭から読み、読んだ frames を返す。underflow は数えない。
+    /// 読み手がまとまる量を待つ側（DSP worker）のための口。
+    pub fn pop_available(&mut self, out: &mut [F]) -> usize {
+        self.inner.pop_slice(out)
+    }
+
+    /// いま溜まっている frames。
+    #[must_use]
+    pub fn depth(&self) -> usize {
+        self.inner.occupied_len()
+    }
+}
+
+impl MonoSink for FrameProducer<f32> {
+    fn push<I: ExactSizeIterator<Item = f32>>(&mut self, frames: I) {
+        FrameProducer::push(self, frames);
+    }
+}
+
+impl StereoSource for FrameConsumer<[f32; 2]> {
+    fn pull<W: FnMut([f32; 2])>(&mut self, frames: usize, write: W) {
+        self.pop_or_silence(frames, write);
+    }
+}
+
+impl RingMonitor {
+    /// 容量（frames）。
+    #[must_use]
+    pub fn capacity(&self) -> usize {
+        self.capacity
+    }
+
+    /// 実際の queue 深さ（frames）。
+    #[must_use]
+    pub fn depth(&self) -> usize {
+        (self.depth)()
+    }
+
+    /// overflow と underflow の累計。
+    #[must_use]
+    pub fn stats(&self) -> RingStats {
+        let load = |value: &AtomicU64| value.load(Ordering::Relaxed);
+        RingStats {
+            overflow_events: load(&self.counters.overflow_events),
+            overflow_frames: load(&self.counters.overflow_frames),
+            underflow_events: load(&self.counters.underflow_events),
+            underflow_frames: load(&self.counters.underflow_frames),
+        }
+    }
+}
+
+/// 出力の起動前の蓄積の状況。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Prefill {
+    /// まだ [`PREFILL_FRAMES`] に満たず、始めていない。
+    Waiting,
+    /// 出力を始めた。
+    Started,
+}
+
+/// 出力側の ring に [`PREFILL_FRAMES`] 以上溜まっていれば、出力 stream を始める。
+/// 制御側が `Started` になるまで呼ぶ。
+///
+/// # Errors
+///
+/// stream の開始に失敗したとき。
+pub fn start_when_prefilled(
+    output_ring: &RingMonitor,
+    stream: &mut dyn StreamHandle,
+) -> Result<Prefill, LiveError> {
+    if output_ring.depth() < PREFILL_FRAMES {
+        return Ok(Prefill::Waiting);
+    }
+    stream.start()?;
+    Ok(Prefill::Started)
+}
