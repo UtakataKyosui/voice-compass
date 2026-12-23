@@ -1971,6 +1971,7 @@ version = "0.1.0"
 dependencies = [
  "audio-core",
  "cpal",
+ "hound",
  "ringbuf",
  "rubato",
  "spatial-dsp",

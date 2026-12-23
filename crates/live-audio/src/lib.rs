@@ -18,6 +18,7 @@ pub mod measure;
 pub mod output;
 pub mod pipeline;
 pub mod ring;
+pub mod routing_check;
 pub mod session;
 pub mod stage;
 pub mod worker;
@@ -46,6 +47,10 @@ pub use pipeline::{Pipeline, PipelineConfig, Progress};
 pub use ring::{
     FrameConsumer, FrameProducer, PREFILL_FRAMES, RING_CAPACITY_FRAMES, RingMonitor, RingStats,
     SUSTAINED_XRUN_CALLBACKS, frame_ring,
+};
+pub use routing_check::{
+    BURST_FRAMES, BURSTS_PER_SIDE, Burst, BurstSignal, PATTERN_FRAMES, RecordingProblem,
+    find_bursts, judge_recording,
 };
 pub use session::{
     Cause, EventReceiver, LiveSession, LiveState, Metrics, NO_PROGRESS_TIMEOUT, StateChange,

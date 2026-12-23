@@ -711,7 +711,10 @@ ael.Component("live_audio") {
     uses = [ael.Use(ref.component("dsp_core")) {
         purpose = "DSP worker で AudioProcessor を block 単位で呼び、マイク入力に HRTF を掛ける。"
     }]
-    preserves = [ref.invariant("live_audio_loopback_judged_by_observation")]
+    preserves = [
+        ref.invariant("live_audio_loopback_judged_by_observation")
+        ref.invariant("live_audio_recording_check_rejects_bad_routing")
+    ]
     forbids = [
         ael.Forbid(ref.component("desktop_shell")) {
             reason = "Issue #10（e03-realtime-audio の D1）: UI なしで合成クロック差の試験と測定ができるよう、リアルタイム経路は Tauri に依存しない。"
@@ -869,6 +872,24 @@ impl.Bind(ref.invariant("live_audio_loopback_judged_by_observation")) {
         impl.symbol("only_48khz_stereo_devices_are_opened_whatever_the_name", "crates/live-audio/tests/loopback.rs")
     ]
     unverified = [impl.Gap { reason = "BlackHole と macOS の実機では実行していない（docs/spikes/blackhole-2ch.md）" }]
+}
+
+ael.Invariant("live_audio_recording_check_rejects_bad_routing") {
+    title = "録画の左右の判定は崩れた経路を合格にしない"
+    statement = "live_audio の録画の判定は、左右の入れ替わり、両側に出た音、音の数と長さと音量の違い、無音の録音を問題として返す（e06-record-routing の audio-routing、Issue #98）。"
+    category = "consistency"
+    scope = [ref.component("live_audio")]
+}
+
+impl.Bind(ref.invariant("live_audio_recording_check_rejects_bad_routing")) {
+    verified_by = [
+        impl.symbol("swapped_channels_are_reported_for_every_burst", "crates/live-audio/tests/routing_check.rs")
+        impl.symbol("a_mono_mix_is_reported", "crates/live-audio/tests/routing_check.rs")
+        impl.symbol("a_delayed_copy_shows_as_more_bursts_or_a_longer_burst", "crates/live-audio/tests/routing_check.rs")
+        impl.symbol("an_aligned_copy_shows_as_a_level_change", "crates/live-audio/tests/routing_check.rs")
+        impl.symbol("a_silent_recording_is_reported", "crates/live-audio/tests/routing_check.rs")
+    ]
+    unverified = [impl.Gap { reason = "OBS の録画では実行していない（docs/OBS.md）。30ms より短い遅れの二重音は見逃すことがある" }]
 }
 
 ael.Invariant("live_audio_output_peak_ceiling") {
