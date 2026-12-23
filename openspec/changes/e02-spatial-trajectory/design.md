@@ -61,6 +61,12 @@ block `k` の先頭フレーム `k * block_frames` を 48000 で割った時刻�
 ### D6. ライブ更新は 20ms ramp
 ライブ（手動更新）では、新しい位置に向けて方位（最短角度）、仰角、距離を 20ms（960 frames）かけて線形に変える。ramp 中も block 先頭で評価する。この ramp はオフラインのキーフレーム描画には使わない。
 
+実装時の判断（要レビュー）:
+
+- ramp は `spatial_dsp::ramp::PositionRamp` に置き、E-03 #10 の DSP worker（#67）はこれを使う。時間軸だけの計算で、確保もロックもしない。却下: #10 に回す案。#57 の受け入れ条件がこの Issue で 960 frames の変化を求める
+- 目標が同じ値なら ramp を始め直さない。違う値なら、今の位置から 20ms を数え直す
+- 値は block 先頭で評価する。新しい目標を受けた block は元の位置を使い、block 長が 960 frames 以上なら次の block で目標に到達する
+
 ### D7. 位置ログは JSON Lines
 block ごとに `block_index`、`start_frame`、`time_s`、`azimuth_deg`、`elevation_deg`、`distance_m`、`gain` を 1 行の JSON で書く。`--position-log <path>` で出力先を指定する。再現のため、入力の軌跡 JSON をそのまま残す（コピーするか、レポートに SHA-256 を書くかは Open Questions）。
 
@@ -89,5 +95,4 @@ block ごとに `block_index`、`start_frame`、`time_s`、`azimuth_deg`、`elev
 - 位置ログの既定の出力先と、`--position-log` を省いたときにログを書くか。#9 は「残す」とだけ定める
 - 再現用の軌跡をログと一緒にコピーするか、実行レポートに SHA-256 を書くだけにするか
 - 軌跡 JSON のファイルサイズやキー数の上限
-- ライブ ramp の実装場所（E-03 #10 のリアルタイム経路が未着手のため、ramp の型だけを先に `spatial-dsp` に置くか、#10 に回すか）
 - 聴感テストの評価票の形式（Markdown の表か CSV か）と、結果を置く場所

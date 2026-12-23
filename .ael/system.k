@@ -419,6 +419,34 @@ impl.Bind(ref.component("dsp_core").operation("apply_position")) {
     ]
 }
 
+ael.Operation(ref.component("dsp_core"), "ramp_position") {
+    title = "ライブの位置更新の ramp"
+    statement = "ライブの手動更新で、今の位置から新しい位置へ 20ms（960 frames）かけて線形に変える（e02-spatial-trajectory の spatial-position、Issue #9、#57）。"
+    pre = ["始点と目標は Params::validate を通る。"]
+    post = [
+        "方位は最短の向き、仰角と距離は線形で、960 frames で目標に到達する。"
+        "block の位置は block 先頭の値。同じ目標を繰り返しても ramp は始め直さない。"
+        "確保、ロック、IO をしない。"
+    ]
+    errors = {
+        "invalid_parameter" = "Params::validate を通らない目標は InvalidParameter で拒否し、状態を変えない。"
+    }
+}
+
+impl.Bind(ref.component("dsp_core").operation("ramp_position")) {
+    code = [
+        impl.symbol("PositionRamp::set_target", "crates/spatial-dsp/src/ramp.rs")
+        impl.symbol("PositionRamp::next_block", "crates/spatial-dsp/src/ramp.rs")
+    ]
+    verified_by = [
+        impl.symbol("left_to_right_moves_forward_and_arrives_after_960_frames", "crates/spatial-dsp/src/ramp.rs")
+        impl.symbol("each_block_uses_the_value_at_its_head", "crates/spatial-dsp/src/ramp.rs")
+        impl.symbol("repeating_the_target_does_not_restart_the_ramp", "crates/spatial-dsp/src/ramp.rs")
+        impl.symbol("invalid_positions_are_rejected_without_changing_the_state", "crates/spatial-dsp/src/ramp.rs")
+        impl.symbol("offline_evaluation_has_no_ramp_delay", "crates/trajectory/tests/interpolation.rs")
+    ]
+}
+
 ael.Decision("e02_trajectory_outside_dsp_core") {
     title = "軌跡を DSP コアの外に置く"
     statement = "軌跡 JSON の読み込みと補間は trajectory crate に置き、DSP コアは block ごとの Params だけを受け取る。"

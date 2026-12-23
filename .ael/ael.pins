@@ -182,6 +182,45 @@
         }
       }
     },
+    "operation.dsp_core::ramp_position": {
+      "signatures": {
+        "crates::spatial-dsp::src::ramp::PositionRamp::next_block": {
+          "file": "crates/spatial-dsp/src/ramp.rs",
+          "signature_hash": "c21cd97f2232ecf1242bfb05dfd96ef774d3bc3f15bba74ab2c6f6ca53f1bc41"
+        },
+        "crates::spatial-dsp::src::ramp::PositionRamp::set_target": {
+          "file": "crates/spatial-dsp/src/ramp.rs",
+          "signature_hash": "da1f4f13d7d3ee3575447c8216d63173ff73f79edc53bb3f86a64702325cd4d1"
+        }
+      },
+      "verifier_symbols": {
+        "crates::spatial-dsp::src::ramp::tests::each_block_uses_the_value_at_its_head": {
+          "file": "crates/spatial-dsp/src/ramp.rs",
+          "signature_hash": "122e23e0c8fcbbf1ad57e1e0173cdb8fecd0089f3c16c999450e410be28b4844",
+          "body_hash": "c7d472b0128ac0f29d84e1cdb8f17cdba7a1b3ca39e7ba55b386300c248ac0ee"
+        },
+        "crates::spatial-dsp::src::ramp::tests::invalid_positions_are_rejected_without_changing_the_state": {
+          "file": "crates/spatial-dsp/src/ramp.rs",
+          "signature_hash": "00a281bb416492f2abd2434f3565fbd91d0ef1eb484c4fef98ac55297dbe8cad",
+          "body_hash": "b3e58caf84f7f1a49a40c5a51e0ac8855ded08df2e4891100cd3fde44e96b464"
+        },
+        "crates::spatial-dsp::src::ramp::tests::left_to_right_moves_forward_and_arrives_after_960_frames": {
+          "file": "crates/spatial-dsp/src/ramp.rs",
+          "signature_hash": "a7b9cc786b4cc95c52c10fea98e56300ad5c15b4c26fd03eb5c374a44a9c2ddc",
+          "body_hash": "78fca480aa2284a22bc4e7c0598970424fa2ea86b0fe32980d87dee07e08ab1a"
+        },
+        "crates::spatial-dsp::src::ramp::tests::repeating_the_target_does_not_restart_the_ramp": {
+          "file": "crates/spatial-dsp/src/ramp.rs",
+          "signature_hash": "b2c5e66620fd4ba62cd3cc9d83507dac485431f66c715bea509b48ed581a7130",
+          "body_hash": "f6391170690544ed916834becec637da594395fa6c6bce270f18be40bedffe4b"
+        },
+        "crates::trajectory::tests::interpolation::offline_evaluation_has_no_ramp_delay": {
+          "file": "crates/trajectory/tests/interpolation.rs",
+          "signature_hash": "630316c45e5ecb5905f5fa00dbcaa9179f7323c7aa381a452b2c1c164d929cc9",
+          "body_hash": "c0a0de3f01a56bc95a47dd3d85db9554634564436a3bbfc44ff3dec5f6c0de7a"
+        }
+      }
+    },
     "operation.trajectory::ensure_within": {
       "signatures": {
         "crates::trajectory::src::lib::Trajectory::ensure_within": {

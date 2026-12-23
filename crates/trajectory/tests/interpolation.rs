@@ -110,3 +110,25 @@ fn a_block_is_evaluated_at_its_first_frame() {
         "{expected}"
     );
 }
+
+/// オフラインの評価は軌跡の値そのもので、20ms の ramp による遅れがない（Issue #57）。
+#[test]
+fn offline_evaluation_has_no_ramp_delay() {
+    // block 1 の先頭（1024 frames）でキーを打つと、その block から新しい位置になる。
+    let step = 1024.0 / 48_000.0;
+    let t = trajectory(&[
+        key(0.0, -90.0, 0.0, 1.0),
+        key(step - 1e-6, -90.0, 0.0, 1.0),
+        key(step, 90.0, 0.0, 1.0),
+    ]);
+    assert_eq!(
+        t.position_at_frame(0).azimuth_deg.to_bits(),
+        (-90.0_f32).to_bits(),
+        "block 0"
+    );
+    assert_eq!(
+        t.position_at_frame(1024).azimuth_deg.to_bits(),
+        90.0_f32.to_bits(),
+        "block 1 から新しい位置"
+    );
+}

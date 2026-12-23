@@ -4,7 +4,7 @@
 - [x] 1.1 `Params::validate` の距離を `[0.1, 10]` m にし、距離 0/NaN/Inf のテストを足す。`docs/AUDIO_PIPELINE.md` を更新する（#53）
 - [x] 1.2 processor の出力段に距離ゲイン `min(1, 1/distance_m)` を入れる（#53）
 - [x] 1.3 block 先頭の位置を block 全体に使う契約と、6 方向のレンダリング（#56）
-- [ ] 1.4 ライブ手動更新の 20ms ramp（#57）
+- [x] 1.4 ライブ手動更新の 20ms ramp（#57）
 
 ## 2. 軌跡（trajectory）
 
