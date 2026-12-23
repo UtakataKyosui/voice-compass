@@ -260,7 +260,8 @@ flush は「足りないとき」だけ呼ぶ。足りているときは呼ば�
 
 - パラメータは block 先頭で 1 回だけスナップショットして適用する。block の途中では変わらない。
 - 静的な音源方向（オフライン）は、全 block で同じ `Params` を渡す。
-- 時間変化するパラメータは `Params` を block ごとに差し替える。急変による不連続（クリック）を避けるため、DSP 内部で前 block のスナップショットから今 block のスナップショットへ、1 block 内で線形に補間する。方位角は最短経路（±180 deg をまたぐときは短い側）で補間する。最初の block と `reset` 直後は補間せず、スナップショットをそのまま使う。補間の細かい方式（角度のベクトル補間など）は #8 で調整してよいが、「block 先頭でスナップショット」「次の block 先頭で目標値に到達」は変えない。
+- 時間変化するパラメータは `Params` を block ごとに差し替える。processor は渡された値を block 全体に適用し、前の block の値との補間はしない。オフラインのキーフレームには追加の ramp をかけない（#9）。ライブの手動更新は 20ms の ramp を block 先頭で評価する（`spatial_dsp::ramp::PositionRamp`）。方向の切替の平滑化は HRTF エンジン側の処理で、検証は #19。
+- offline の renderer は、入力の block `k` の位置を時刻 `k * block_frames / 48000` で評価する。出力は先頭の遅延 L を除くので、その block の位置が効くのは出力の frame `k * block_frames - L` からになる。
 - 不正な `Params`: offline は `InvalidParameter` で中止する。live は不正なスナップショットを捨てて直前の値を使い、counter を増やす（`Faulted` にはしない）。
 - 所有権: 設定の書き手は UI 側（IPC ハンドラ）、読み手は DSP worker だけ。受け渡しは lock-free な単一スロット（最新値上書き）を使い、DSP 側は mutex を待たない。
 

@@ -408,11 +408,14 @@ impl.Bind(ref.component("dsp_core").operation("apply_position")) {
     code = [
         impl.symbol("distance_gain", "crates/spatial-dsp/src/distance.rs")
         impl.symbol("apply_distance_gain", "crates/spatial-dsp/src/distance.rs")
+        impl.symbol("PositionSource::position", "crates/voice-compass-cli/src/convert.rs")
     ]
     verified_by = [
         impl.symbol("representative_distances_give_the_specified_gains", "crates/spatial-dsp/src/distance.rs")
         impl.symbol("distance_scales_the_energy_by_the_square_of_the_gain", "crates/voice-compass-cli/tests/spatial.rs")
         impl.symbol("engine_distance_scales_the_whole_output_including_the_tail", "crates/spatial-dsp/tests/processor/engine.rs")
+        impl.symbol("a_position_given_during_a_block_applies_from_the_next_block", "crates/voice-compass-cli/src/convert.rs")
+        impl.symbol("impulses_render_in_six_directions_and_left_right_are_mirrored", "crates/voice-compass-cli/tests/spatial.rs")
     ]
 }
 

@@ -148,6 +148,10 @@
         "crates::spatial-dsp::src::distance::distance_gain": {
           "file": "crates/spatial-dsp/src/distance.rs",
           "signature_hash": "45ae201301bbb6d9239b81e07afe5710641c55077df8294edd009cb498ae7c9e"
+        },
+        "crates::voice-compass-cli::src::convert::PositionSource::position": {
+          "file": "crates/voice-compass-cli/src/convert.rs",
+          "signature_hash": "a33a9e5fae80836e55f29b10ac101ec97830c1e880d8798530f2c773f749e0c4"
         }
       },
       "verifier_symbols": {
@@ -161,10 +165,20 @@
           "signature_hash": "7c39ebd7f3099eb8fad3c83480c095cf55432d9ecb5902cd2bd9af454d7fab2f",
           "body_hash": "c9a92c58f59aec36a52d1f34bf2471ef714cf7f6d5fa431b61797320decc141b"
         },
+        "crates::voice-compass-cli::src::convert::tests::a_position_given_during_a_block_applies_from_the_next_block": {
+          "file": "crates/voice-compass-cli/src/convert.rs",
+          "signature_hash": "fbdde3c44b5493fc6923997a2e50ef638fdd141222710b26db253b7eb1f14141",
+          "body_hash": "9f32a7ce06a73cec9a885ed2309195a2f5fa0ba79ee34c47f9fd7d51ea9ff301"
+        },
         "crates::voice-compass-cli::tests::spatial::distance_scales_the_energy_by_the_square_of_the_gain": {
           "file": "crates/voice-compass-cli/tests/spatial.rs",
           "signature_hash": "c34e71a4d0078a42cf5f94c2d0cd43d97cdf562fe40eee697b7953d08b6e1fcb",
           "body_hash": "a211189933ed35b217da206e223de9c8542d80a3212b1821b0e9f45e2522e84d"
+        },
+        "crates::voice-compass-cli::tests::spatial::impulses_render_in_six_directions_and_left_right_are_mirrored": {
+          "file": "crates/voice-compass-cli/tests/spatial.rs",
+          "signature_hash": "7cb12b0f61ff509c4de2098f8007e3c4e89af9794c40e7eb4f51cfd5bf242789",
+          "body_hash": "e6efd220fbb269342c7f90dd61396bc2a2fe46df504d9f02bd293b6da7e6e49a"
         }
       }
     },
