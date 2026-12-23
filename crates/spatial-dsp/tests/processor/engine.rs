@@ -501,3 +501,31 @@ fn engine_flush_keeps_the_response_of_the_last_frame() {
         "末尾のインパルスの応答が flush の出力に現れる"
     );
 }
+
+/// 距離は出力の振幅だけを `min(1, 1/d)` 倍にする。tail も同じ倍率になる（Issue #53）。
+#[test]
+fn engine_distance_scales_the_whole_output_including_the_tail() {
+    let input = noise(3 * B, 5, 0.5);
+    let render_at = |distance_m| {
+        let params = Params {
+            distance_m,
+            ..RIGHT
+        };
+        let out = render(&mut prepared(B), B, &input, &params, Mode::Preserve).expect("描画");
+        (out.left, out.right)
+    };
+    let (near_l, near_r) = render_at(1.0);
+    assert!(rms(&near_l[3 * B..]) > 0.0, "tail がある");
+    for (distance, gain) in [(0.1, 1.0), (2.0, 0.5), (10.0, 0.1)] {
+        let (l, r) = render_at(distance);
+        let scaled = |x: &[f32]| x.iter().map(|v| v * gain).collect::<Vec<f32>>();
+        assert!(
+            max_abs_diff(&l, &scaled(&near_l)) <= 1e-6,
+            "左 {distance} m"
+        );
+        assert!(
+            max_abs_diff(&r, &scaled(&near_r)) <= 1e-6,
+            "右 {distance} m"
+        );
+    }
+}

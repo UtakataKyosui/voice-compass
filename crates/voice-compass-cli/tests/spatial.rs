@@ -19,8 +19,12 @@ impl FrameSink for Collected {
     }
 }
 
-/// 1 秒の雑音を `azimuth_deg` に置き、(左の energy, 右の energy) を返す。
+/// 1 秒の雑音を `azimuth_deg`、距離 1 m に置き、(左の energy, 右の energy) を返す。
 fn energies(azimuth_deg: f32) -> (f64, f64) {
+    energies_at(azimuth_deg, 1.0)
+}
+
+fn energies_at(azimuth_deg: f32, distance_m: f32) -> (f64, f64) {
     let input = audio_core::fixtures::noise(48_000, audio_core::fixtures::NOISE_SEED)
         .expect("seed は 0 でない");
     let mut engine = engine::create(TestEnginePolicy::Allow).expect("作れる");
@@ -29,7 +33,7 @@ fn energies(azimuth_deg: f32) -> (f64, f64) {
     let params = Params {
         azimuth_deg,
         elevation_deg: 0.0,
-        distance_m: 1.0,
+        distance_m,
     };
     let lengths = convert(
         &mut input.as_slice(),
@@ -79,4 +83,19 @@ fn engine_name_tells_hrtf_and_test_engine_apart() {
 fn without_hrtf_the_default_policy_fails() {
     let error = engine::create(TestEnginePolicy::default()).expect_err("黙って代替を使わない");
     assert_eq!(error, engine::EngineError::HrtfUnavailable, "理由");
+}
+
+/// どちらの processor でも、距離は出力の振幅を `min(1, 1/d)` 倍にする（Issue #53）。
+#[test]
+fn distance_scales_the_energy_by_the_square_of_the_gain() {
+    let (near_l, near_r) = energies_at(90.0, 1.0);
+    for (distance_m, gain) in [(0.1, 1.0), (2.0, 0.5), (10.0, 0.1)] {
+        let (l, r) = energies_at(90.0, distance_m);
+        for (far, near) in [(l, near_l), (r, near_r)] {
+            assert!(
+                (far / near - gain * gain).abs() < 1e-4,
+                "{distance_m} m: {far} / {near}"
+            );
+        }
+    }
 }

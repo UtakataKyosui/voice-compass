@@ -8,7 +8,8 @@ pub mod processor;
 pub use buffer::{InterleavedBuffer, PlanarBuffer};
 pub use peak::{SAMPLE_PEAK_CEILING, limit_sample_peak};
 pub use processor::{
-    AudioError, AudioProcessor, ErrorCode, FlushResult, FlushStatus, Params, Timing,
+    AudioError, AudioProcessor, ErrorCode, FlushResult, FlushStatus, MAX_DISTANCE_M,
+    MIN_DISTANCE_M, Params, Timing,
 };
 
 /// 線形のゲインをデシベルへ変換する。0 以下は負の無限大になる。

@@ -101,7 +101,10 @@ ael.Component("dsp_core") {
     uses = [ael.Use(ref.component("steam_audio_sys")) {
         purpose = "spatial-dsp の feature steam-audio で、Steam Audio の binaural effect を safe な API に包む。"
     }]
-    preserves = [ref.invariant("sample_peak_ceiling")]
+    preserves = [
+        ref.invariant("sample_peak_ceiling")
+        ref.invariant("position_out_of_range_rejected")
+    ]
     forbids = [
         ael.Forbid(ref.component("desktop_shell")) {
             reason = "DSP コアは GUI（Tauri）に依存しない。リアルタイム処理とオフライン変換の両方で再利用するため（Issue #8、#10）。"
@@ -341,6 +344,30 @@ ael.Operation(ref.component("dsp_core"), "apply_position") {
     errors = {
         "invalid_parameter" = "非 finite、仰角範囲外、距離が [0.1, 10] m の外。InvalidParameter を返し、clamp しない。"
     }
+}
+
+ael.Invariant("position_out_of_range_rejected") {
+    category = "safety"
+    title = "範囲外の位置を拒否する"
+    statement = "Params::validate は、非有限値、仰角 [-90, 90] 外、距離 [0.1, 10] m 外の位置を InvalidParameter で拒否する。"
+    description = "黙って clamp しない（e02-spatial-trajectory の spatial-position、Issue #9、#53）。"
+    scope = [ref.component("dsp_core")]
+}
+
+impl.Bind(ref.invariant("position_out_of_range_rejected")) {
+    verified_by = [impl.symbol("invalid_params_are_rejected_with_invalid_parameter", "crates/audio-core/src/processor.rs")]
+}
+
+impl.Bind(ref.component("dsp_core").operation("apply_position")) {
+    code = [
+        impl.symbol("distance_gain", "crates/spatial-dsp/src/distance.rs")
+        impl.symbol("apply_distance_gain", "crates/spatial-dsp/src/distance.rs")
+    ]
+    verified_by = [
+        impl.symbol("representative_distances_give_the_specified_gains", "crates/spatial-dsp/src/distance.rs")
+        impl.symbol("distance_scales_the_energy_by_the_square_of_the_gain", "crates/voice-compass-cli/tests/spatial.rs")
+        impl.symbol("engine_distance_scales_the_whole_output_including_the_tail", "crates/spatial-dsp/tests/processor/engine.rs")
+    ]
 }
 
 ael.Decision("e02_trajectory_outside_dsp_core") {

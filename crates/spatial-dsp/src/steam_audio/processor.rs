@@ -17,6 +17,7 @@ use audio_core::{AudioError, AudioProcessor, ErrorCode, FlushResult, FlushStatus
 
 use super::ffi::Engine;
 use crate::coords::{Direction, direction_from_params};
+use crate::distance::apply_distance_gain;
 
 /// 対応する最小の `block_frames`。SDK 4.8.1 は 4〜7 frames で NaN を返し、それ未満の短い
 /// frame では応答が 1 block に収まらないので、実測で正しく動いた 64 frames を下限にする。
@@ -59,6 +60,8 @@ pub struct SteamAudioProcessor {
     prepared: Option<Prepared>,
     /// 直近の `process` で使った方向。flush の無音入力にも同じ方向を使う。
     last_direction: Direction,
+    /// 直近の `process` で使った距離（m）。flush の出力にも同じ距離ゲインを掛ける。
+    last_distance_m: f32,
     /// flush でこれまでに出力した frames。
     flushed_frames: usize,
     /// `prepare` または `reset` の後に、`process` が 1 度でも成功したか。
@@ -84,6 +87,7 @@ impl SteamAudioProcessor {
                 y: 0.0,
                 z: -1.0,
             },
+            last_distance_m: 1.0,
             flushed_frames: 0,
             has_input: false,
         }
@@ -128,7 +132,9 @@ impl SteamAudioProcessor {
         prepared
             .engine
             .apply(mono, [direction.x, direction.y, direction.z], left, right)?;
+        apply_distance_gain(params.distance_m, left, right);
         self.last_direction = direction;
+        self.last_distance_m = params.distance_m;
         Ok(())
     }
 
@@ -139,6 +145,7 @@ impl SteamAudioProcessor {
         right: &mut [f32],
     ) -> Result<FlushResult, AudioError> {
         let direction = self.last_direction;
+        let distance_m = self.last_distance_m;
         let flushed = self.flushed_frames;
         let has_input = self.has_input;
         let prepared = self.require_prepared()?;
@@ -159,6 +166,7 @@ impl SteamAudioProcessor {
                 left,
                 right,
             )?;
+            apply_distance_gain(distance_m, left, right);
         }
         self.flushed_frames += valid_frames;
         let status = if self.flushed_frames >= total {
