@@ -68,6 +68,7 @@ struct Open<C> {
 struct Streams {
     input: Option<Open<InputCallback>>,
     output: Option<Open<OutputCallback>>,
+    start_error: Option<LiveError>,
 }
 
 impl std::fmt::Debug for Streams {
@@ -75,6 +76,7 @@ impl std::fmt::Debug for Streams {
         f.debug_struct("Streams")
             .field("input_open", &self.input.is_some())
             .field("output_open", &self.output.is_some())
+            .field("start_error", &self.start_error)
             .finish()
     }
 }
@@ -120,6 +122,16 @@ impl FakeBackend {
     /// 以後の stream を開く操作を失敗させる。
     pub fn fail_open(&self, error: LiveError) {
         *self.open_error.borrow_mut() = Some(error);
+    }
+
+    /// 接続されているデバイスを差し替える。切断と再接続の試験に使う。開いた stream は残る。
+    pub fn set_devices(&self, devices: Vec<DeviceInfo>) {
+        *self.devices.borrow_mut() = devices;
+    }
+
+    /// 以後の stream の開始を失敗させる。`None` で戻す。
+    pub fn fail_start(&self, error: Option<LiveError>) {
+        lock(&self.streams).start_error = error;
     }
 
     /// 開いている入力 stream の構成。閉じていれば `None`。
@@ -194,6 +206,11 @@ struct FakeStream {
 impl FakeStream {
     fn set_run(&self, run: Run) -> Result<(), LiveError> {
         let mut streams = lock(&self.streams);
+        if run == Run::Running
+            && let Some(error) = &streams.start_error
+        {
+            return Err(error.clone());
+        }
         let open = match self.direction {
             Direction::Input => streams.input.as_mut().map(|open| &mut open.run),
             Direction::Output => streams.output.as_mut().map(|open| &mut open.run),
