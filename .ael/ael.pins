@@ -871,6 +871,13 @@
         }
       }
     },
+    "invariant.release_is_not_passed_without_evidence": {
+      "verifier_files": {
+        ".github/scripts/release-check.test.mjs": {
+          "content_hash": "27800fc847c356855b4ee80f1802ab8bcf51f422516deff943f3fa5e39d8b44c"
+        }
+      }
+    },
     "invariant.sample_peak_ceiling": {
       "verifier_symbols": {
         "crates::audio-core::src::peak::tests::non_finite_values_become_silence_and_are_counted": {

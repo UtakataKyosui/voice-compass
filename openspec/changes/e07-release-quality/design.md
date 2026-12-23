@@ -71,6 +71,13 @@
 ### D5. 公開と version
 GitHub Releases へ手動承認付きで公開する。アプリと CLI の version を揃え、雛形の 0.1.0 を機能完成の証拠にしない（#14）。
 
+#### D5 の実装時の判断（要レビュー）
+- 検査は `.github/scripts/release-check.mjs` に置き、CI の `license-notices` job で `check` を実行する。`vp test` だけに置く案は、docs だけの変更で動かないので採らない。
+- `check` は未実測があっても通し、`gate` は全項目の合格を求める。CI で `gate` を実行する案は、実機の確認が済むまで全 PR を止めるので採らない。
+- 「合格」の判定は、証拠のリンクと、リンク先の節に未実測などの語がないことまでにする。証拠の内容と URL の先は人が確かめる。
+- 公開の workflow は作らず、手順を checklist に書いて人が行う。承認の仕組み（GitHub の environment など）は公開の実績ができてから決める。
+- `soak` と `e2e` は Live の経路の計測で、v1.0 の配布物に Live はないが、#14 の確定仕様が求めるので必須の項目にする。外す案は、確定仕様を変えるので採らない。
+
 ### D6. license 台帳
 SDK 本体、内蔵 HRTF、追加 HRIR、音源、アイコンごとに URL/tag/hash/利用条件/同梱 notice を記録する。SDK のライセンスだけで全素材を確認済みとしない（#14）。
 

@@ -58,14 +58,30 @@ ael.Component("web_ui") {
 ael.Component("repo_automation") {
     runtime = "node_ci_script"
     title = "リポジトリ自動化"
-    statement = "CI から呼ばれる判定スクリプト。Claude Code Plugin 追加だけの PR を自動マージ対象と判定し、配布物の素材と license notice の一致を検査する。"
+    statement = "CI から呼ばれる判定スクリプト。Claude Code Plugin 追加だけの PR を自動マージ対象と判定し、配布物の素材と license notice の一致、version と release checklist を検査する。"
     preserves = [
         ref.invariant("distributed_files_match_notices")
+        ref.invariant("release_is_not_passed_without_evidence")
         ref.invariant("unsigned_package_is_labelled")
         ref.invariant("bundled_libphonon_resolves_by_rpath")
         ref.invariant("signing_secrets_stay_private")
         ref.invariant("microphone_permission_matches_usage_description")
     ]
+}
+
+ael.Invariant("release_is_not_passed_without_evidence") {
+    title = "証拠のない項目を合格にしない"
+    statement = "release checklist は証拠のない項目と未実測の証拠を合格にせず、アプリと CLI の version の不一致を通さない。"
+    description = "検査は .github/scripts/release-check.mjs で、CI は check、公開の前に人が gate を実行する（e07-release-quality の release-gate、Issue #108）。"
+    category = "consistency"
+    scope = [ref.component("repo_automation")]
+}
+
+impl.Bind(ref.invariant("release_is_not_passed_without_evidence")) {
+    verified_by = [impl.file(".github/scripts/release-check.test.mjs")]
+    unverified = [impl.Gap {
+        reason = "証拠の内容と URL の先は検査しない。人が確かめる"
+    }]
 }
 
 ael.Invariant("distributed_files_match_notices") {
