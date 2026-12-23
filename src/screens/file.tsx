@@ -1,5 +1,7 @@
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { useState } from "react";
+import { ActionBar } from "@/components/action-bar";
+import { CheckField } from "@/components/check-field";
 import { ErrorNotice } from "@/components/error-notice";
 import { PathField } from "@/components/path-field";
 import { PositionControl } from "@/components/position-control";
@@ -63,37 +65,44 @@ export function FileScreen() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <PathField
-        label="入力（48kHz mono の WAV）"
-        action="入力を選ぶ"
-        path={input}
-        disabled={busy}
-        onChoose={() => void choose("input", () => open({ filters: WAV }))}
-      />
-      <PathField
-        label="保存先"
-        action="保存先を選ぶ"
-        path={output}
-        disabled={busy}
-        onChoose={() => void choose("output", () => save({ filters: WAV }))}
-      />
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={overwrite}
+    <div className="flex flex-1 flex-col gap-5">
+      <div className="flex flex-col gap-2">
+        <PathField
+          label="入力"
+          note="（48kHz mono の WAV）"
+          action="入力を選ぶ"
+          path={input}
           disabled={busy}
-          onChange={(event) => update({ overwrite: event.target.checked })}
+          onChoose={() => void choose("input", () => open({ filters: WAV }))}
         />
-        保存先にファイルがあれば上書きする
-      </label>
+        <PathField
+          label="保存先"
+          action="保存先を選ぶ"
+          path={output}
+          disabled={busy}
+          onChoose={() => void choose("output", () => save({ filters: WAV }))}
+        />
+        <div className="pl-37">
+          <CheckField
+            checked={overwrite}
+            disabled={busy}
+            onChange={(checked) => update({ overwrite: checked })}
+          >
+            保存先にファイルがあれば上書きする
+          </CheckField>
+        </div>
+      </div>
       <fieldset className="flex flex-col gap-3" disabled={busy}>
-        <legend className="mb-2 text-sm font-medium">方向</legend>
-        <div className="flex gap-4 text-sm">
+        <legend className="mb-2 text-base font-semibold">方向</legend>
+        <div className="flex w-fit gap-1 rounded-lg bg-muted p-1 text-sm">
           {MODES.map((option) => (
-            <label key={option.mode} className="flex items-center gap-2">
+            <label
+              key={option.mode}
+              className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-1 has-checked:bg-background has-checked:font-medium has-checked:shadow-sm has-disabled:cursor-not-allowed has-disabled:opacity-60"
+            >
               <input
                 type="radio"
+                className="accent-primary"
                 name="placement"
                 checked={mode === option.mode}
                 onChange={() => update({ mode: option.mode })}
@@ -117,23 +126,25 @@ export function FileScreen() {
         )}
       </fieldset>
       {applied && (
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={useTone}
-            disabled={busy}
-            onChange={(event) => update({ useTone: event.target.checked })}
-          />
+        <CheckField
+          checked={useTone}
+          disabled={busy}
+          onChange={(checked) => update({ useTone: checked })}
+        >
           preset「{applied.name}」の音の設定（EQ、reverb、音量）を使う
-        </label>
+        </CheckField>
       )}
-      <div>
-        <Button disabled={busy || !ready} onClick={convert}>
-          変換を開始
-        </Button>
-      </div>
-      {dialogError && <ErrorNotice error={dialogError} />}
-      <RenderStatus />
+      <ActionBar>
+        <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
+          <Button size="lg" className="px-4" disabled={busy || !ready} onClick={convert}>
+            変換を開始
+          </Button>
+          <div className="min-w-64 flex-1">
+            <RenderStatus />
+          </div>
+        </div>
+        {dialogError && <ErrorNotice error={dialogError} />}
+      </ActionBar>
     </div>
   );
 }

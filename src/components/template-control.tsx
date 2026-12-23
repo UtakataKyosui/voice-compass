@@ -62,11 +62,12 @@ export function TemplateControl() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2">
+    <div className="grid grid-cols-2 items-start gap-x-6 gap-y-4">
+      <div className="flex flex-col gap-1">
         <Label htmlFor={selectId}>テンプレート</Label>
         <NativeSelect
           id={selectId}
+          className="w-full"
           value={template.kind}
           disabled={busy}
           onChange={(event) => choose(event.target.value)}
@@ -88,7 +89,7 @@ export function TemplateControl() {
         disabled={busy}
         onChange={(duration_s) => change({ duration_s })}
       />
-      <p className="text-sm text-muted-foreground">
+      <p className="col-span-full text-sm text-muted-foreground">
         長さは入力の WAV の長さ以下にしてください。移動の後は最後の位置にとどまります。
       </p>
       <RangeField
@@ -123,13 +124,17 @@ export function TemplateControl() {
           onChange={(count) => change({ count })}
         />
       )}
-      <div>
+      <div className="col-span-full">
         <Button size="sm" variant="outline" disabled={json === null} onClick={() => void write()}>
           軌跡を JSON に書き出す
         </Button>
       </div>
-      {exported && <p className="text-sm break-all">書き出しました: {exported}</p>}
-      {error && <ErrorNotice error={error} />}
+      {exported && <p className="col-span-full text-sm break-all">書き出しました: {exported}</p>}
+      {error && (
+        <div className="col-span-full">
+          <ErrorNotice error={error} />
+        </div>
+      )}
     </div>
   );
 }

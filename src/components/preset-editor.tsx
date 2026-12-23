@@ -21,8 +21,8 @@ export function PresetEditor({ preset, onClose }: { preset: Preset; onClose: () 
   }
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-4 rounded-lg border p-4">
-      <h2 id={headingId} className="text-base font-medium">
+    <section aria-labelledby={headingId} className="flex flex-col gap-5 rounded-xl bg-card p-4">
+      <h2 id={headingId} className="text-base font-semibold">
         「{preset.name}」の編集
       </h2>
       <TextField label="名前" value={name} onChange={setName} />

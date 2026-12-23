@@ -18,9 +18,9 @@ export function PositionControl({
     onChange({ ...position, azimuth_deg: normalizeAzimuth(azimuth) });
 
   return (
-    <div className="flex flex-wrap items-start gap-6">
+    <div className="flex flex-wrap items-center gap-6">
       <TopView azimuth={position.azimuth_deg} disabled={disabled} onChange={setAzimuth} />
-      <div className="flex flex-col gap-4">
+      <div className="flex min-w-56 flex-1 flex-col gap-4">
         <NumberField
           label="方位角（度、右が正）"
           value={position.azimuth_deg}

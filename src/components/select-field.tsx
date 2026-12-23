@@ -21,10 +21,11 @@ export function SelectField({
   const id = useId();
   const reasonId = useId();
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex min-w-0 flex-col gap-1">
       <Label htmlFor={id}>{label}</Label>
       <NativeSelect
         id={id}
+        className="w-full"
         value={value}
         disabled={disabled}
         aria-describedby={reason ? reasonId : undefined}

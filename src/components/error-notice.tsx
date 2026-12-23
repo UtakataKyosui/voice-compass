@@ -30,7 +30,10 @@ function isRecording({ details }: IpcError): boolean {
 export function ErrorNotice({ error }: { error: IpcError }) {
   const guidance = (isRecording(error) ? RECORDING_GUIDANCE : GUIDANCE)[error.code];
   return (
-    <div role="alert" className="text-sm text-destructive">
+    <div
+      role="alert"
+      className="flex flex-col gap-1 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"
+    >
       <p>
         {error.message}（{error.code}）
       </p>

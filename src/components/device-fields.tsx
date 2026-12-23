@@ -36,7 +36,7 @@ export function DeviceFields({ prefix = "", disabled }: { prefix?: string; disab
   const empty = list !== null && list.length === 0;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="grid grid-cols-2 items-start gap-x-6 gap-y-4">
       <SelectField
         label={`${prefix}ホスト`}
         value={host}
@@ -68,16 +68,20 @@ export function DeviceFields({ prefix = "", disabled }: { prefix?: string; disab
         onChange={(outputId) => choose({ host, outputId })}
       />
       <SelectField label={`${prefix}サンプルレート`} value="48000" options={SAMPLE_RATE} />
-      <p className="text-sm text-muted-foreground">
-        出力は 2ch です。48kHz に対応しないデバイスは使えません。
-      </p>
-      <div>
-        <Button size="sm" variant="outline" disabled={disabled} onClick={() => void refresh()}>
+      <div className="self-end">
+        <Button variant="outline" disabled={disabled} onClick={() => void refresh()}>
           デバイス一覧を更新
         </Button>
       </div>
-      {empty && <p className="text-sm">音声デバイスが見つかりません。</p>}
-      {error && <ErrorNotice error={error} />}
+      <p className="col-span-full text-sm text-muted-foreground">
+        出力は 2ch です。48kHz に対応しないデバイスは使えません。
+      </p>
+      {empty && <p className="col-span-full text-sm">音声デバイスが見つかりません。</p>}
+      {error && (
+        <div className="col-span-full">
+          <ErrorNotice error={error} />
+        </div>
+      )}
     </div>
   );
 }

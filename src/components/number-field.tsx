@@ -49,21 +49,23 @@ export function NumberField({
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      <input
-        id={id}
-        type="number"
-        step="any"
-        className={`${FIELD_CLASS} w-28`}
-        value={draft ?? String(value)}
-        disabled={disabled}
-        aria-invalid={invalidMessage ? true : undefined}
-        aria-describedby={invalidMessage ? messageId : undefined}
-        onChange={(event) => type(event.target.value)}
-        onKeyDown={keyDown}
-        onBlur={() => setDraft(null)}
-      />
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center justify-between gap-3">
+        <Label htmlFor={id}>{label}</Label>
+        <input
+          id={id}
+          type="number"
+          step="any"
+          className={`${FIELD_CLASS} w-24 tabular-nums`}
+          value={draft ?? String(value)}
+          disabled={disabled}
+          aria-invalid={invalidMessage ? true : undefined}
+          aria-describedby={invalidMessage ? messageId : undefined}
+          onChange={(event) => type(event.target.value)}
+          onKeyDown={keyDown}
+          onBlur={() => setDraft(null)}
+        />
+      </div>
       {invalidMessage && (
         <p id={messageId} className="text-sm text-destructive">
           {invalidMessage}

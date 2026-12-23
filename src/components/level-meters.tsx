@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Gauge } from "@/components/gauge";
 import { Button } from "@/components/ui/button";
 import { subscribe } from "@/ipc/client";
 import type { Events, Meter } from "@/ipc/types";
@@ -29,17 +30,18 @@ function LevelMeter({
   const rms = meter?.rms_dbfs ?? null;
   const peak = meter?.peak_dbfs ?? null;
   return (
-    <fieldset className="flex flex-col gap-1 text-sm">
-      <legend className="font-medium">{label}</legend>
+    <fieldset className="relative flex min-w-0 flex-col gap-1 text-sm">
+      <legend className="mb-1 font-medium">{label}</legend>
       <meter
         aria-label={`${label}の RMS`}
         aria-valuetext={format(rms)}
-        className="w-full max-w-80"
+        className="sr-only"
         min={METER_FLOOR_DBFS}
         max={0}
         value={position(rms)}
       />
-      <p>
+      <Gauge percent={(1 - position(rms) / METER_FLOOR_DBFS) * 100} />
+      <p className="text-muted-foreground tabular-nums">
         RMS {format(rms)} / peak {format(peak)}
       </p>
       {clipped && (
@@ -85,17 +87,17 @@ export function LevelMeters({ running }: { running: boolean }) {
   }, [running]);
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="grid grid-cols-2 items-start gap-x-6 gap-y-2">
       <LevelMeter label="入力レベル" meter={levels?.input} clipped={clipped.input} />
       {running && levels && !heard && (
-        <p className="text-sm">
+        <p className="order-1 col-span-full text-sm">
           開始してから入力が無音です。マイクの音が届かないときは、OS
           の設定でマイクの使用が許可されているか確かめてください。許可がないと、エラーが出ずに無音になる可能性があります。
         </p>
       )}
       <LevelMeter label="出力レベル" meter={levels?.output} clipped={clipped.output} />
       {(clipped.input || clipped.output) && (
-        <div>
+        <div className="order-1 col-span-full">
           <Button
             size="sm"
             variant="outline"

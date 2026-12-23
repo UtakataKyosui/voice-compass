@@ -39,9 +39,9 @@ export function RangeField({
   }
 
   return (
-    <div className="flex items-end gap-4">
+    <div className="flex flex-col gap-1">
       <NumberField
-        label={`${label}（${unit}）`}
+        label={unit ? `${label}（${unit}）` : label}
         value={value}
         disabled={disabled}
         invalidMessage={
@@ -52,7 +52,7 @@ export function RangeField({
       />
       <input
         type="range"
-        className="h-8 w-48 accent-primary disabled:opacity-50"
+        className="h-5 w-full accent-primary disabled:opacity-50"
         aria-label={`${label}のスライダー`}
         aria-valuetext={`${value}${unit}`}
         min={min}

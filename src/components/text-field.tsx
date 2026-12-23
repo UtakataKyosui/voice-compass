@@ -13,7 +13,7 @@ export function TextField({
 }) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-1">
       <Label htmlFor={id}>{label}</Label>
       <input
         id={id}

@@ -1,4 +1,5 @@
 import { ErrorNotice } from "@/components/error-notice";
+import { Gauge } from "@/components/gauge";
 import { Button } from "@/components/ui/button";
 import type { RenderState } from "@/ipc/types";
 import { useRender } from "@/state/render";
@@ -18,25 +19,26 @@ export function RenderStatus() {
 
   return (
     <div className="flex flex-col gap-2">
-      <p role="status" className="text-sm">
-        {job ? STATE_TEXT[job.state] : "まだ変換していません"}
-      </p>
-      {job?.state === "running" && (
-        <div className="flex flex-wrap items-center gap-2">
-          <progress aria-label="変換の進捗" max={100} value={percent} />
-          <span className="text-sm">{percent}%</span>
-          <Button size="sm" variant="outline" onClick={() => void cancel()}>
-            取消
-          </Button>
-        </div>
-      )}
-      {job?.state === "completed" && (
-        <div>
-          <Button size="sm" variant="outline" onClick={() => void reveal()}>
+      <div className="relative flex min-h-9 flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        <p role="status">{job ? STATE_TEXT[job.state] : "まだ変換していません"}</p>
+        {job?.state === "running" && (
+          <>
+            <progress aria-label="変換の進捗" className="sr-only" max={100} value={percent} />
+            <div className="min-w-24 flex-1">
+              <Gauge percent={percent} />
+            </div>
+            <span className="w-10 tabular-nums">{percent}%</span>
+            <Button variant="outline" onClick={() => void cancel()}>
+              取消
+            </Button>
+          </>
+        )}
+        {job?.state === "completed" && (
+          <Button variant="outline" onClick={() => void reveal()}>
             Finder で表示
           </Button>
-        </div>
-      )}
+        )}
+      </div>
       {error && <ErrorNotice error={error} />}
       {job?.error && <ErrorNotice error={job.error} />}
     </div>

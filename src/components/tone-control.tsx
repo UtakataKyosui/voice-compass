@@ -19,7 +19,7 @@ const FIELDS = [
 
 export function ToneControl({ tone, onChange }: { tone: Tone; onChange: (tone: Tone) => void }) {
   return (
-    <div className="flex flex-col gap-4">
+    <div className="grid grid-cols-2 gap-x-6 gap-y-4">
       {FIELDS.map(({ key, ...field }) => (
         <RangeField
           key={key}
