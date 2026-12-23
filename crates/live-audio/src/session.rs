@@ -6,6 +6,9 @@
 //! Stopped → Starting → Running → Stopping → Stopped。実行中の異常は Faulted にし、stream を
 //! 止めて worker を切り離す。Faulted からは [`LiveSession::reset`] でだけ Stopped に戻る。
 //! どの経路でも、再生を自動で再開しない。
+//!
+//! 切断、経路の切り替え、サンプルレートの変更、権限拒否は backend の error callback で知り、
+//! 次の [`LiveSession::poll`] で Faulted にする（Issue #70）。
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -14,8 +17,9 @@ use audio_core::{AudioError, AudioProcessor};
 use ringbuf::traits::{Consumer, Producer, Split};
 use ringbuf::{HeapCons, HeapProd, HeapRb};
 
-use crate::backend::AudioBackend;
+use crate::backend::{AudioBackend, StreamErrorKind};
 use crate::control::Settings;
+use crate::device::Direction;
 use crate::error::LiveError;
 use crate::live_output::{LiveOutput, MuteSwitch};
 use crate::pipeline::{Pipeline, PipelineConfig, Progress};
@@ -58,6 +62,13 @@ pub enum Cause {
     NoDspProgress,
     /// DSP かリサンプラーが失敗した。
     DspFailed,
+    /// デバイスの切断、経路の切り替え、構成（サンプルレート）の変更、権限拒否。
+    Device {
+        /// 異常を報告した stream の向き。
+        direction: Direction,
+        /// 異常の種類。
+        kind: StreamErrorKind,
+    },
 }
 
 /// 状態の変化。
@@ -362,6 +373,10 @@ where
         let Some(active) = &mut self.active else {
             return;
         };
+        if let Some(cause) = device_failure(&active.pipeline) {
+            self.fault(cause);
+            return;
+        }
         // 起動前の蓄積の間に worker が失敗すると block が増えないので、ここで調べる。
         if active.pipeline.worker_status().failed() {
             self.fail_start(Cause::DspFailed);
@@ -406,6 +421,10 @@ where
 /// 実行中の異常を調べる。
 fn detect(active: &mut Active, now: Duration) -> Option<Cause> {
     let pipeline = &active.pipeline;
+    // 切断では callback も止まるので、原因の分かる backend の報告を先に見る。
+    if let Some(cause) = device_failure(pipeline) {
+        return Some(cause);
+    }
     if pipeline.worker_status().failed() {
         return Some(Cause::DspFailed);
     }
@@ -424,6 +443,28 @@ fn detect(active: &mut Active, now: Duration) -> Option<Cause> {
     } else {
         None
     }
+}
+
+/// 停止が必要な backend の異常。xrun は ring のカウンタで扱い、リアルタイム優先度の拒否と
+/// 分類できない異常は止めない（callback が止まれば無進捗になる）。
+fn device_failure(pipeline: &Pipeline) -> Option<Cause> {
+    [
+        (Direction::Input, &pipeline.input().errors),
+        (Direction::Output, &pipeline.output().errors),
+    ]
+    .into_iter()
+    .find_map(|(direction, errors)| {
+        errors.take().into_iter().find_map(|kind| {
+            matches!(
+                kind,
+                StreamErrorKind::DeviceLost
+                    | StreamErrorKind::DeviceChanged
+                    | StreamErrorKind::Invalidated
+                    | StreamErrorKind::PermissionDenied
+            )
+            .then_some(Cause::Device { direction, kind })
+        })
+    })
 }
 
 fn observe(pipeline: &Pipeline) -> Metrics {

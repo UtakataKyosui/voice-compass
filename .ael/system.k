@@ -709,6 +709,22 @@ impl.Bind(ref.invariant("live_audio_output_peak_ceiling")) {
     unverified = [impl.Gap { reason = "デバイスの形式への変換と OS の音量の後の値は検査しない" }]
 }
 
+ael.Invariant("live_audio_no_auto_resume") {
+    title = "デバイス異常は安全停止し自動で再開しない"
+    statement = "live_audio は切断、経路の切り替え、構成の変更、権限拒否でミュートして停止し、利用者が開始するまで stream を開かない。"
+    category = "safety"
+    scope = [ref.component("live_audio")]
+}
+
+impl.Bind(ref.invariant("live_audio_no_auto_resume")) {
+    verified_by = [
+        impl.symbol("a_disconnected_output_stops_muted_and_does_not_resume_on_reconnect", "crates/live-audio/tests/safety.rs")
+        impl.symbol("rate_change_route_change_and_permission_loss_stop_the_session", "crates/live-audio/tests/safety.rs")
+        impl.symbol("denied_permission_never_reaches_running", "crates/live-audio/tests/safety.rs")
+    ]
+    unverified = [impl.Gap { reason = "実機の backend が何を報告するかは確かめていない" }]
+}
+
 ael.Operation(ref.component("live_audio"), "start") {
     title = "ライブ経路の開始"
     preserves = [
@@ -744,6 +760,7 @@ ael.Operation(ref.component("live_audio"), "run_realtime") {
         ref.invariant("live_audio_faults_mute_and_latch")
         ref.invariant("live_audio_muted_until_unmute")
         ref.invariant("live_audio_output_peak_ceiling")
+        ref.invariant("live_audio_no_auto_resume")
     ]
     statement = "Running 中の入力 callback、DSP worker、出力 callback が守る約束（e03-realtime-audio の live-pipeline、live-control、live-safety、live-measurement、Issue #10）。"
     pre = ["状態は Running。"]
