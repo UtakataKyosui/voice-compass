@@ -313,16 +313,19 @@ pub enum RecordingFailureCause {
 }
 
 /// 録音の失敗。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RecordingFailure {
     /// 分類。
     pub cause: RecordingFailureCause,
     /// 利用者向けの説明。
     pub message: String,
+    /// `interrupted` のときの、録音を止めたライブ経路の異常（`engine_error` と同じ内容）。
+    /// それ以外は `null`。
+    pub live_error: Option<IpcError>,
 }
 
 /// 録音の結果。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RecordingResult {
     /// 録音の順。
     pub files: Vec<RecordedFile>,
@@ -333,7 +336,7 @@ pub struct RecordingResult {
 }
 
 /// event `recording_state`。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RecordingStateEvent {
     /// DTO の版。
     pub schema_version: u32,

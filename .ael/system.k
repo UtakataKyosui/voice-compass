@@ -15,7 +15,7 @@ ael.Component("desktop_shell") {
     statement = "Tauri 2 アプリを起動し、プラグインの登録と IPC コマンドの提供を受け持つ Rust crate（voice-compass / voice_compass_lib）。"
     implements = [ref.interface("tauri_commands")]
     satisfies = [ref.requirement("ipc_contract_is_checked_on_both_sides")]
-    preserves = [ref.invariant("preset_files_are_never_silently_overwritten"), ref.invariant("one_render_job_and_no_partial_output"), ref.invariant("only_completed_outputs_are_revealed"), ref.invariant("bundled_libphonon_resolves_by_rpath"), ref.invariant("one_muted_live_session_exclusive_with_render"), ref.invariant("level_meters_never_block_audio"), ref.invariant("builds_without_live_expose_no_live_surface"), ref.invariant("recording_result_reaches_the_ui_once")]
+    preserves = [ref.invariant("preset_files_are_never_silently_overwritten"), ref.invariant("one_render_job_and_no_partial_output"), ref.invariant("only_completed_outputs_are_revealed"), ref.invariant("bundled_libphonon_resolves_by_rpath"), ref.invariant("one_muted_live_session_exclusive_with_render"), ref.invariant("level_meters_never_block_audio"), ref.invariant("builds_without_live_expose_no_live_surface"), ref.invariant("recording_result_reaches_the_ui_once"), ref.invariant("recording_failure_report_matches_the_files")]
     uses = [
         ael.Use(ref.component("live_capture")) {
             purpose = "Live の制御 thread で Recorder を持ち、録音を始めて止め、結果を UI に中継する（e06-record-routing の D11、Issue #96）。"
@@ -49,7 +49,7 @@ ael.Component("web_ui") {
     title = "Web UI"
     statement = "Vite+ でビルドし Tauri の WebView で動く React の画面。Rust 側の機能には Tauri コマンド経由でだけ触れる。"
     consumes = [ref.interface("tauri_commands")]
-    satisfies = [ref.requirement("web_ui_keyboard_navigation"), ref.requirement("web_ui_position_control"), ref.requirement("web_ui_elevation_distance"), ref.requirement("web_ui_preset_manager"), ref.requirement("web_ui_file_render"), ref.requirement("web_ui_movement_templates"), ref.requirement("web_ui_live_control"), ref.requirement("web_ui_level_meters"), ref.requirement("web_ui_error_guidance"), ref.requirement("web_ui_recording")]
+    satisfies = [ref.requirement("web_ui_keyboard_navigation"), ref.requirement("web_ui_position_control"), ref.requirement("web_ui_elevation_distance"), ref.requirement("web_ui_preset_manager"), ref.requirement("web_ui_file_render"), ref.requirement("web_ui_movement_templates"), ref.requirement("web_ui_live_control"), ref.requirement("web_ui_level_meters"), ref.requirement("web_ui_error_guidance"), ref.requirement("web_ui_recording"), ref.requirement("web_ui_recording_failures")]
     forbids = [ael.Forbid(ref.component("desktop_shell")) {
         reason = "UI から Rust 実装や DSP/SDK を直接参照しない（Epic #7 のレビュー観点）。境界は tauri_commands の IPC だけにする。"
     }]
@@ -309,6 +309,35 @@ impl.Bind(ref.invariant("recording_result_reaches_the_ui_once")) {
         impl.symbol("shutdown_after_a_fault_waits_for_the_partial_file", "src-tauri/tests/record.rs")
     ]
     unverified = [impl.Gap { reason = "実機とアプリの終了操作では確かめていない" }]
+}
+
+ael.Requirement("web_ui_recording_failures") {
+    title = "録音の失敗の表示"
+    statement = "web_ui は録音の失敗の原因、残ったファイルの名前と frames と状態を、受け取った結果のとおりに表示し、中断はライブ経路の原因と案内を示す（e06-record-routing の routing-failures、Issue #100）。"
+}
+
+impl.Bind(ref.requirement("web_ui_recording_failures")) {
+    verified_by = [impl.file("src/screens/record-failures.test.tsx")]
+}
+
+ael.Invariant("recording_failure_report_matches_the_files") {
+    category = "consistency"
+    title = "録音の失敗の通知は残ったファイルと一致する"
+    statement = "desktop_shell は録音の失敗の原因、ファイル名、frames、状態を録音の結果のとおりに送り、中断にはライブ経路の原因を組み合わせ、保存先の失敗だけでは Live を止めない（e06-record-routing の routing-failures、D12、Issue #100）。"
+    scope = [ref.component("desktop_shell")]
+}
+
+impl.Bind(ref.invariant("recording_failure_report_matches_the_files")) {
+    verified_by = [
+        impl.symbol("a_full_disk_reports_what_is_on_disk_and_live_continues", "src-tauri/tests/record_failures.rs")
+        impl.symbol("losing_the_write_permission_reports_what_is_on_disk_and_live_continues", "src-tauri/tests/record_failures.rs")
+        impl.symbol("a_denied_destination_creates_no_file_and_live_continues", "src-tauri/tests/record_failures.rs")
+        impl.symbol("a_queue_overrun_reports_what_is_on_disk_and_live_continues", "src-tauri/tests/record_failures.rs")
+        impl.symbol("a_header_that_cannot_be_finalized_is_reported_as_unfinalized", "src-tauri/tests/record_failures.rs")
+        impl.symbol("a_disconnect_reports_the_live_cause_with_the_partial_file", "src-tauri/tests/record_failures.rs")
+        impl.symbol("the_live_cause_survives_a_restart_before_the_writer_finishes", "src-tauri/tests/record_failures.rs")
+    ]
+    unverified = [impl.Gap { reason = "実際のディスク満杯、権限の拒否、デバイスの切断は未実測" }]
 }
 
 ael.Invariant("level_meters_never_block_audio") {
@@ -1511,7 +1540,7 @@ impl.Bind(ref.component("live_record").operation("record")) {
         impl.symbol("a_denied_start_creates_no_file", "crates/live-record/tests/failures.rs")
     ]
     unverified = [impl.Gap {
-        reason = "失敗の UI の通知（#100）は未実装。実際のディスク満杯と権限拒否は差し替えた書き込み先でだけ確かめた"
+        reason = "実際のディスク満杯と権限拒否は差し替えた書き込み先でだけ確かめた"
     }]
 }
 

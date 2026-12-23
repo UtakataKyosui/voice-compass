@@ -101,6 +101,13 @@ live_audio と live_record は互いに依存しない。live_audio は PCM の�
 - 画面は録音先を dialog の `save` で選び、拡張子は `.wav` に限る（`export_trajectory` と同じく、画面の指定と Rust の検証の両方）。
 - feature `live` のないビルドは、録音の command を登録せず、録音の crate を組み込まない。
 
+### D12. 録音の失敗の通知（実装時の判断（要レビュー、#100））
+- `finished` の結果は `RecordReport` の内容（ファイルの path、frames、状態、保存できた frames の合計、最初の原因）をそのまま運ぶ。画面は原因や frames を推測しない。原因ごとに error code を足す案は、command の失敗ではないので採らない。
+- 中断（`interrupted`）には、Faulted になった周回で読んだ `LiveSession::cause` を `live_error` として付ける。結果を送る時点で読む案は、先に Live を始め直すと原因が消えるので採らない。
+- 「Live は実行中です」は、結果ではなく `engine_state` が実行中のときだけ表示する。
+- 書き込みに失敗した塊の frames は保存に数えず、ファイルからも切り詰める（`audio_io` の `StreamingWavWriter`）。このため満杯の直前に書けたはずの frames が、最大で writer の 1 回分（4,096 frames）残らないことがある。塊を分けて書き直す案は、失敗の後の書き込みを増やすので採らない。
+- queue の overrun は、writer が戻って確定した時点で通知する。writer が書き込みから戻らない間は録音中のままになる。時間で打ち切る値は仕様にないので作らない。
+
 ## Risks / Trade-offs
 
 - OS 標準だけではアプリ間の仮想デバイスを作れない → 外部の BlackHole を使い、ライセンス（GPL-3.0）と導入が利用者の責任であることを docs に書く

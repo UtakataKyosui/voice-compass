@@ -1,5 +1,7 @@
 //! 録音の試験で共有する、fake の backend の Live と、失敗や停止を起こす書き込み先。
 
+#![expect(dead_code, reason = "試験のバイナリごとに、使う項目が違う")]
+
 use std::fs::{File, OpenOptions};
 use std::io::{self, Seek, SeekFrom, Write};
 use std::path::Path;
@@ -204,11 +206,18 @@ pub(crate) enum Fault {
     None,
     /// 最初の data の書き込みで、知らせてから合図があるまで止まる。
     Stall(Option<(Sender<()>, Receiver<()>)>),
+    /// 最初の data の塊は書き、次の塊は frame の途中まで書いてから、指定の種類で失敗する。
+    /// 塊の大きさは writer の読み方で変わるので、書けた frames は試験の側で決めない。
+    FailAfterFirstChunk(io::ErrorKind, u8),
+    /// header の確定（同期）に失敗する。
+    Sync,
+    /// ファイルを作れない。
+    Create(io::ErrorKind),
 }
 
 /// [`Fault`] を起こすファイルを作る。
 #[derive(Default)]
-pub(crate) struct Faulty(Fault);
+pub(crate) struct Faulty(pub(crate) Fault);
 
 /// writer を止める書き込み先と、止まったことの通知と、再開の合図。
 pub(crate) fn stalled() -> (Faulty, Receiver<()>, Sender<()>) {
@@ -225,6 +234,9 @@ impl Storage for Faulty {
     type Sink = FaultyFile;
 
     fn create_new(&mut self, path: &Path) -> io::Result<FaultyFile> {
+        if let Fault::Create(kind) = self.0 {
+            return Err(io::Error::from(kind));
+        }
         Ok(FaultyFile {
             file: OpenOptions::new().write(true).create_new(true).open(path)?,
             fault: std::mem::take(&mut self.0),
@@ -240,6 +252,16 @@ pub(crate) struct FaultyFile {
 impl Write for FaultyFile {
     fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
         let at = self.file.stream_position()?;
+        if at >= HEADER_BYTES
+            && let Fault::FailAfterFirstChunk(kind, writes) = &mut self.fault
+        {
+            *writes = writes.saturating_add(1);
+            return match *writes {
+                1 => self.file.write(buffer),
+                2 => self.file.write(&buffer[..3]),
+                _ => Err(io::Error::from(*kind)),
+            };
+        }
         if let Fault::Stall(gate) = &mut self.fault
             && at >= HEADER_BYTES
             && let Some((entered, release)) = gate.take()
@@ -267,6 +289,9 @@ impl WavSink for FaultyFile {
     }
 
     fn sync(&mut self) -> io::Result<()> {
+        if matches!(self.fault, Fault::Sync) {
+            return Err(io::Error::from(io::ErrorKind::StorageFull));
+        }
         self.file.sync_all()
     }
 }

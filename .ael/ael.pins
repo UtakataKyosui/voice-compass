@@ -119,6 +119,13 @@
         }
       }
     },
+    "requirement.web_ui_recording_failures": {
+      "verifier_files": {
+        "src/screens/record-failures.test.tsx": {
+          "content_hash": "af77c96fac31fa5758163c88f05dbd9723a60d0e4a33d389e0fa5d5c5e1d0c3d"
+        }
+      }
+    },
     "invariant.audio_output_is_compared_with_a_baseline": {
       "verifier_files": {
         "crates/voice-compass-cli/tests/audio_regression.rs": {
@@ -717,6 +724,45 @@
           "file": "crates/live-record/tests/realtime.rs",
           "signature_hash": "a41e6dfe83ef1c4ef22569ec4106eadd3845769aeebc87f53aa706102ac6c2ca",
           "body_hash": "819b940bb4232c3d9c5dbabd6fc94ef9d7e3ed49ead4ce33278a6e6efd9e05a9"
+        }
+      }
+    },
+    "invariant.recording_failure_report_matches_the_files": {
+      "verifier_symbols": {
+        "src-tauri::tests::record_failures::a_denied_destination_creates_no_file_and_live_continues": {
+          "file": "src-tauri/tests/record_failures.rs",
+          "signature_hash": "5ddd0d3c44e3c2c1ccf4fd92235e7ede904c223294cbffcbf5bccfb382bf97a1",
+          "body_hash": "f493a4d768724aac0e4c73a8cd0285f55a3828e66c2f4979dbf40cf13f396d0e"
+        },
+        "src-tauri::tests::record_failures::a_disconnect_reports_the_live_cause_with_the_partial_file": {
+          "file": "src-tauri/tests/record_failures.rs",
+          "signature_hash": "6f0997609ce6e9b4d6a71cd31d926b18358e4afcdb306539aa0f4806c5505607",
+          "body_hash": "7aeea4192f1f42b99e260260d1605e2c47af9bbc90c088a94c5a76b966dcc0a2"
+        },
+        "src-tauri::tests::record_failures::a_full_disk_reports_what_is_on_disk_and_live_continues": {
+          "file": "src-tauri/tests/record_failures.rs",
+          "signature_hash": "7b4b4eb5b984284a8d3e81bcb880549f46e8a96e9a0fe1d743fae917307e1f8b",
+          "body_hash": "01abc4aec99afdb39583dc7f2bf4dba4fc4843bdcc38c6b2ff99203700b59bd0"
+        },
+        "src-tauri::tests::record_failures::a_header_that_cannot_be_finalized_is_reported_as_unfinalized": {
+          "file": "src-tauri/tests/record_failures.rs",
+          "signature_hash": "fcac899d467be15531aa7773d2e195e332eb241fc9e020f782d13911d7057bfe",
+          "body_hash": "bd2c000b02ea14fd3b9545ebfd121ff343ff87a73578e6a9201b4b9cd15ae587"
+        },
+        "src-tauri::tests::record_failures::a_queue_overrun_reports_what_is_on_disk_and_live_continues": {
+          "file": "src-tauri/tests/record_failures.rs",
+          "signature_hash": "27a77ad2bd8e5ef1f343bf235cb50cb2910ee155ad1b5f5ed75111b62308bda1",
+          "body_hash": "b177c3713070ba6d1b3323b632c05465059bea6f74f125718585b8899df9a46d"
+        },
+        "src-tauri::tests::record_failures::losing_the_write_permission_reports_what_is_on_disk_and_live_continues": {
+          "file": "src-tauri/tests/record_failures.rs",
+          "signature_hash": "993d22f530740de1943bfa2eaee0de8a01e5897263ff967ee64c057fc427dd71",
+          "body_hash": "51c08263ed26a953e1683c9be9a4ec68447d01438ef082a3886e22e50e45a8a0"
+        },
+        "src-tauri::tests::record_failures::the_live_cause_survives_a_restart_before_the_writer_finishes": {
+          "file": "src-tauri/tests/record_failures.rs",
+          "signature_hash": "b30ca41fe0770b7432888b683512ebd38a0f41b36b6ee420f4f28b1ff0ddf681",
+          "body_hash": "69ccc58c797cbca799a45485fad529438e3b73d0a181f4f21debaada80b3df86"
         }
       }
     },
