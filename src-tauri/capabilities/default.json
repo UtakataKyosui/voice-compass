@@ -7,10 +7,8 @@
   ],
   "permissions": [
     "core:default",
-    "opener:default",
     "dialog:default",
     "process:default",
-    "shell:default",
     "notification:default"
   ]
 }

@@ -1,0 +1,41 @@
+{
+  "codes": [
+    "invalid_dto",
+    "unsupported_schema_version",
+    "invalid_position",
+    "invalid_settings",
+    "not_implemented",
+    "render_busy",
+    "live_running",
+    "unknown_job",
+    "invalid_input",
+    "invalid_trajectory",
+    "path_conflict",
+    "output_exists",
+    "io_failed",
+    "hrtf_unavailable",
+    "dsp_failed",
+    "preset_read_only",
+    "preset_not_found",
+    "invalid_preset",
+    "preset_conflict",
+    "not_supported",
+    "internal"
+  ],
+  "samples": [
+    {
+      "code": "invalid_position",
+      "message": "位置が範囲外です",
+      "retryable": false,
+      "details": null
+    },
+    {
+      "code": "render_busy",
+      "message": "別の変換が実行中です",
+      "retryable": true,
+      "details": {
+        "job_id": 7
+      }
+    }
+  ]
+}

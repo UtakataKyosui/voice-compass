@@ -1,0 +1,679 @@
+[
+  {
+    "command": "start_live",
+    "case": "valid",
+    "request": {
+      "schema_version": 1,
+      "input_device_id": "in-1",
+      "output_device_id": "out-1",
+      "input_channel": 1,
+      "position": {
+        "azimuth_deg": 90.0,
+        "elevation_deg": 0.0,
+        "distance_m": 1.0
+      }
+    },
+    "error": null
+  },
+  {
+    "command": "start_live",
+    "case": "unknown_schema",
+    "request": {
+      "schema_version": 2,
+      "input_device_id": "in-1",
+      "output_device_id": "out-1",
+      "input_channel": 1,
+      "position": {
+        "azimuth_deg": 90.0,
+        "elevation_deg": 0.0,
+        "distance_m": 1.0
+      }
+    },
+    "error": "unsupported_schema_version"
+  },
+  {
+    "command": "start_live",
+    "case": "unknown_field",
+    "request": {
+      "schema_version": 1,
+      "input_device_id": "in-1",
+      "output_device_id": "out-1",
+      "input_channel": 1,
+      "position": {
+        "azimuth_deg": 90.0,
+        "elevation_deg": 0.0,
+        "distance_m": 1.0
+      },
+      "extra": 1
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "start_live",
+    "case": "missing_schema",
+    "request": {
+      "input_device_id": "in-1",
+      "output_device_id": "out-1",
+      "input_channel": 1,
+      "position": {
+        "azimuth_deg": 90.0,
+        "elevation_deg": 0.0,
+        "distance_m": 1.0
+      }
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "stop_live",
+    "case": "valid",
+    "request": {
+      "schema_version": 1
+    },
+    "error": null
+  },
+  {
+    "command": "stop_live",
+    "case": "unknown_schema",
+    "request": {
+      "schema_version": 2
+    },
+    "error": "unsupported_schema_version"
+  },
+  {
+    "command": "stop_live",
+    "case": "unknown_field",
+    "request": {
+      "schema_version": 1,
+      "extra": 1
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "stop_live",
+    "case": "missing_schema",
+    "request": {},
+    "error": "invalid_dto"
+  },
+  {
+    "command": "set_parameters",
+    "case": "valid",
+    "request": {
+      "schema_version": 1,
+      "position": {
+        "azimuth_deg": 90.0,
+        "elevation_deg": 0.0,
+        "distance_m": 1.0
+      }
+    },
+    "error": null
+  },
+  {
+    "command": "set_parameters",
+    "case": "unknown_schema",
+    "request": {
+      "schema_version": 2,
+      "position": {
+        "azimuth_deg": 90.0,
+        "elevation_deg": 0.0,
+        "distance_m": 1.0
+      }
+    },
+    "error": "unsupported_schema_version"
+  },
+  {
+    "command": "set_parameters",
+    "case": "unknown_field",
+    "request": {
+      "schema_version": 1,
+      "position": {
+        "azimuth_deg": 90.0,
+        "elevation_deg": 0.0,
+        "distance_m": 1.0
+      },
+      "extra": 1
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "set_parameters",
+    "case": "missing_schema",
+    "request": {
+      "position": {
+        "azimuth_deg": 90.0,
+        "elevation_deg": 0.0,
+        "distance_m": 1.0
+      }
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "start_render",
+    "case": "valid",
+    "request": {
+      "schema_version": 1,
+      "input": "/audio/in.wav",
+      "output": "/audio/out.wav",
+      "placement": {
+        "kind": "fixed",
+        "position": {
+          "azimuth_deg": 90.0,
+          "elevation_deg": 0.0,
+          "distance_m": 1.0
+        }
+      },
+      "overwrite": false,
+      "tone": null
+    },
+    "error": null
+  },
+  {
+    "command": "start_render",
+    "case": "unknown_schema",
+    "request": {
+      "schema_version": 2,
+      "input": "/audio/in.wav",
+      "output": "/audio/out.wav",
+      "placement": {
+        "kind": "fixed",
+        "position": {
+          "azimuth_deg": 90.0,
+          "elevation_deg": 0.0,
+          "distance_m": 1.0
+        }
+      },
+      "overwrite": false,
+      "tone": null
+    },
+    "error": "unsupported_schema_version"
+  },
+  {
+    "command": "start_render",
+    "case": "unknown_field",
+    "request": {
+      "schema_version": 1,
+      "input": "/audio/in.wav",
+      "output": "/audio/out.wav",
+      "placement": {
+        "kind": "fixed",
+        "position": {
+          "azimuth_deg": 90.0,
+          "elevation_deg": 0.0,
+          "distance_m": 1.0
+        }
+      },
+      "overwrite": false,
+      "tone": null,
+      "extra": 1
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "start_render",
+    "case": "missing_schema",
+    "request": {
+      "input": "/audio/in.wav",
+      "output": "/audio/out.wav",
+      "placement": {
+        "kind": "fixed",
+        "position": {
+          "azimuth_deg": 90.0,
+          "elevation_deg": 0.0,
+          "distance_m": 1.0
+        }
+      },
+      "overwrite": false,
+      "tone": null
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "cancel_render",
+    "case": "valid",
+    "request": {
+      "schema_version": 1,
+      "job_id": 7
+    },
+    "error": null
+  },
+  {
+    "command": "cancel_render",
+    "case": "unknown_schema",
+    "request": {
+      "schema_version": 2,
+      "job_id": 7
+    },
+    "error": "unsupported_schema_version"
+  },
+  {
+    "command": "cancel_render",
+    "case": "unknown_field",
+    "request": {
+      "schema_version": 1,
+      "job_id": 7,
+      "extra": 1
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "cancel_render",
+    "case": "missing_schema",
+    "request": {
+      "job_id": 7
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "save_preset",
+    "case": "valid",
+    "request": {
+      "schema_version": 1,
+      "preset": {
+        "id": "user.sample",
+        "base_id": "builtin.whisper.v1",
+        "name": "Sample",
+        "position": {
+          "azimuth_deg": 90.0,
+          "elevation_deg": 0.0,
+          "distance_m": 1.0
+        },
+        "tone": {
+          "low_db": 2.0,
+          "high_db": -1.0,
+          "reverb_wet": 0.0,
+          "master_gain_db": -12.0
+        }
+      }
+    },
+    "error": null
+  },
+  {
+    "command": "save_preset",
+    "case": "unknown_schema",
+    "request": {
+      "schema_version": 2,
+      "preset": {
+        "id": "user.sample",
+        "base_id": "builtin.whisper.v1",
+        "name": "Sample",
+        "position": {
+          "azimuth_deg": 90.0,
+          "elevation_deg": 0.0,
+          "distance_m": 1.0
+        },
+        "tone": {
+          "low_db": 2.0,
+          "high_db": -1.0,
+          "reverb_wet": 0.0,
+          "master_gain_db": -12.0
+        }
+      }
+    },
+    "error": "unsupported_schema_version"
+  },
+  {
+    "command": "save_preset",
+    "case": "unknown_field",
+    "request": {
+      "schema_version": 1,
+      "preset": {
+        "id": "user.sample",
+        "base_id": "builtin.whisper.v1",
+        "name": "Sample",
+        "position": {
+          "azimuth_deg": 90.0,
+          "elevation_deg": 0.0,
+          "distance_m": 1.0
+        },
+        "tone": {
+          "low_db": 2.0,
+          "high_db": -1.0,
+          "reverb_wet": 0.0,
+          "master_gain_db": -12.0
+        }
+      },
+      "extra": 1
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "save_preset",
+    "case": "missing_schema",
+    "request": {
+      "preset": {
+        "id": "user.sample",
+        "base_id": "builtin.whisper.v1",
+        "name": "Sample",
+        "position": {
+          "azimuth_deg": 90.0,
+          "elevation_deg": 0.0,
+          "distance_m": 1.0
+        },
+        "tone": {
+          "low_db": 2.0,
+          "high_db": -1.0,
+          "reverb_wet": 0.0,
+          "master_gain_db": -12.0
+        }
+      }
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "delete_preset",
+    "case": "valid",
+    "request": {
+      "schema_version": 1,
+      "id": "user.sample"
+    },
+    "error": null
+  },
+  {
+    "command": "delete_preset",
+    "case": "unknown_schema",
+    "request": {
+      "schema_version": 2,
+      "id": "user.sample"
+    },
+    "error": "unsupported_schema_version"
+  },
+  {
+    "command": "delete_preset",
+    "case": "unknown_field",
+    "request": {
+      "schema_version": 1,
+      "id": "user.sample",
+      "extra": 1
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "delete_preset",
+    "case": "missing_schema",
+    "request": {
+      "id": "user.sample"
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "start_live",
+    "case": "zero_distance",
+    "request": {
+      "schema_version": 1,
+      "input_device_id": "in-1",
+      "output_device_id": "out-1",
+      "input_channel": 1,
+      "position": {
+        "azimuth_deg": 90.0,
+        "elevation_deg": 0.0,
+        "distance_m": 0.0
+      }
+    },
+    "error": "invalid_position"
+  },
+  {
+    "command": "start_live",
+    "case": "elevation_out_of_range",
+    "request": {
+      "schema_version": 1,
+      "input_device_id": "in-1",
+      "output_device_id": "out-1",
+      "input_channel": 1,
+      "position": {
+        "azimuth_deg": 90.0,
+        "elevation_deg": 91.0,
+        "distance_m": 1.0
+      }
+    },
+    "error": "invalid_position"
+  },
+  {
+    "command": "start_live",
+    "case": "distance_too_far",
+    "request": {
+      "schema_version": 1,
+      "input_device_id": "in-1",
+      "output_device_id": "out-1",
+      "input_channel": 1,
+      "position": {
+        "azimuth_deg": 90.0,
+        "elevation_deg": 0.0,
+        "distance_m": 10.1
+      }
+    },
+    "error": "invalid_position"
+  },
+  {
+    "command": "start_live",
+    "case": "position_not_a_number",
+    "request": {
+      "schema_version": 1,
+      "input_device_id": "in-1",
+      "output_device_id": "out-1",
+      "input_channel": 1,
+      "position": {
+        "azimuth_deg": null,
+        "elevation_deg": 0.0,
+        "distance_m": 1.0
+      }
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "set_parameters",
+    "case": "zero_distance",
+    "request": {
+      "schema_version": 1,
+      "position": {
+        "azimuth_deg": 90.0,
+        "elevation_deg": 0.0,
+        "distance_m": 0.0
+      }
+    },
+    "error": "invalid_position"
+  },
+  {
+    "command": "set_parameters",
+    "case": "elevation_out_of_range",
+    "request": {
+      "schema_version": 1,
+      "position": {
+        "azimuth_deg": 90.0,
+        "elevation_deg": 91.0,
+        "distance_m": 1.0
+      }
+    },
+    "error": "invalid_position"
+  },
+  {
+    "command": "set_parameters",
+    "case": "distance_too_far",
+    "request": {
+      "schema_version": 1,
+      "position": {
+        "azimuth_deg": 90.0,
+        "elevation_deg": 0.0,
+        "distance_m": 10.1
+      }
+    },
+    "error": "invalid_position"
+  },
+  {
+    "command": "set_parameters",
+    "case": "position_not_a_number",
+    "request": {
+      "schema_version": 1,
+      "position": {
+        "azimuth_deg": null,
+        "elevation_deg": 0.0,
+        "distance_m": 1.0
+      }
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "start_render",
+    "case": "trajectory_file",
+    "request": {
+      "schema_version": 1,
+      "input": "/audio/in.wav",
+      "output": "/audio/out.wav",
+      "placement": {
+        "kind": "trajectory_file",
+        "path": "/audio/path.json"
+      },
+      "overwrite": false,
+      "tone": {
+        "low_db": 2.0,
+        "high_db": -1.0,
+        "reverb_wet": 0.0,
+        "master_gain_db": -12.0
+      }
+    },
+    "error": null
+  },
+  {
+    "command": "start_render",
+    "case": "trajectory_json",
+    "request": {
+      "schema_version": 1,
+      "input": "/audio/in.wav",
+      "output": "/audio/out.wav",
+      "placement": {
+        "kind": "trajectory_json",
+        "json": "{}"
+      },
+      "overwrite": false,
+      "tone": null
+    },
+    "error": null
+  },
+  {
+    "command": "start_render",
+    "case": "zero_distance",
+    "request": {
+      "schema_version": 1,
+      "input": "/audio/in.wav",
+      "output": "/audio/out.wav",
+      "placement": {
+        "kind": "fixed",
+        "position": {
+          "azimuth_deg": 90.0,
+          "elevation_deg": 0.0,
+          "distance_m": 0.0
+        }
+      },
+      "overwrite": false,
+      "tone": null
+    },
+    "error": "invalid_position"
+  },
+  {
+    "command": "start_render",
+    "case": "unknown_placement",
+    "request": {
+      "schema_version": 1,
+      "input": "/audio/in.wav",
+      "output": "/audio/out.wav",
+      "placement": {
+        "kind": "orbit"
+      },
+      "overwrite": false,
+      "tone": null
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "start_render",
+    "case": "empty_output",
+    "request": {
+      "schema_version": 1,
+      "input": "/audio/in.wav",
+      "output": "",
+      "placement": {
+        "kind": "fixed",
+        "position": {
+          "azimuth_deg": 90.0,
+          "elevation_deg": 0.0,
+          "distance_m": 1.0
+        }
+      },
+      "overwrite": false,
+      "tone": null
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "start_render",
+    "case": "tone_out_of_range",
+    "request": {
+      "schema_version": 1,
+      "input": "/audio/in.wav",
+      "output": "/audio/out.wav",
+      "placement": {
+        "kind": "fixed",
+        "position": {
+          "azimuth_deg": 90.0,
+          "elevation_deg": 0.0,
+          "distance_m": 1.0
+        }
+      },
+      "overwrite": false,
+      "tone": {
+        "low_db": 7.0,
+        "high_db": -1.0,
+        "reverb_wet": 0.0,
+        "master_gain_db": -12.0
+      }
+    },
+    "error": "invalid_settings"
+  },
+  {
+    "command": "start_live",
+    "case": "channel_zero",
+    "request": {
+      "schema_version": 1,
+      "input_device_id": "in-1",
+      "output_device_id": "out-1",
+      "input_channel": 0,
+      "position": {
+        "azimuth_deg": 90.0,
+        "elevation_deg": 0.0,
+        "distance_m": 1.0
+      }
+    },
+    "error": "invalid_dto"
+  },
+  {
+    "command": "save_preset",
+    "case": "path_like_id",
+    "request": {
+      "schema_version": 1,
+      "preset": {
+        "id": "../x",
+        "base_id": "builtin.whisper.v1",
+        "name": "Sample",
+        "position": {
+          "azimuth_deg": 90.0,
+          "elevation_deg": 0.0,
+          "distance_m": 1.0
+        },
+        "tone": {
+          "low_db": 2.0,
+          "high_db": -1.0,
+          "reverb_wet": 0.0,
+          "master_gain_db": -12.0
+        }
+      }
+    },
+    "error": "invalid_preset"
+  },
+  {
+    "command": "delete_preset",
+    "case": "path_like_id",
+    "request": {
+      "schema_version": 1,
+      "id": "a/b"
+    },
+    "error": "invalid_preset"
+  }
+]

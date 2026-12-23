@@ -11,6 +11,17 @@
 - **WHEN** 未知の schema_version を含む DTO を送る
 - **THEN** command はエラーを返し、状態は変わらない
 
+### Requirement: 動かない機能の失敗
+システムは処理がまだない command を成功にしてはならない（MUST NOT）。引数を検証した後に `not_implemented` を返さなければならない（SHALL）。
+
+#### Scenario: Live が未実装
+- **WHEN** 正しい引数で start_live を呼ぶ
+- **THEN** code が `not_implemented` のエラーが返る
+
+#### Scenario: 未実装でも引数は検証する
+- **WHEN** 距離 0m で start_live を呼ぶ
+- **THEN** code が `invalid_position` のエラーが返る
+
 ### Requirement: 送信頻度
 システムは render_progress を最大 10Hz（完了・取消・失敗は即時）、levels を最大 20Hz で送らなければならない（SHALL）。UI は set_parameters を最大 30Hz で送り、間の変更は最新値に集約しなければならない（SHALL）。
 

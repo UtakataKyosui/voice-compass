@@ -84,6 +84,20 @@ vc-render の変換ループを新しいライブラリ crate `crates/offline-re
 `offline_render::job::render_file_observed` が途中経過（処理を終えた入力 frame 数と総数）を受け取る関数を取り、入力の block を処理する前に毎回と、出力を確定する直前に 1 回呼ぶ。関数が中止を返すと変換は失敗（`Cancelled`）になり、一時ファイルは消える。確定を始めた後の取消は受け付けない。flush の block の間では呼ばず、確定の直前の確認でまとめて扱う（flush は tail の長さだけで終わる）。
 - 却下: 別スレッドから立てるフラグを変換ループが読む形にする案。通知と取消で口が 2 つになる
 
+### D17. 引数は `request` に入れた JSON で受ける（実装時の判断（要レビュー））
+command の引数は `request` の 1 つで、Rust は `serde_json::Value` で受けてから `schema_version`、型、範囲の順に検査する。引数の型に直接すると、失敗が Tauri の文字列になり `{code, message, retryable, details}` で返せない。`schema_version` は整数の 1 で、違えば `unsupported_schema_version`。欠落と未知の field は `invalid_dto`。
+- 却下: DTO を引数の型にする案。上の理由
+
+### D18. 動かない command は `not_implemented`（実装時の判断（要レビュー））
+処理がまだない command は、引数を検証した後に `not_implemented` を返す。成功や空の一覧を返さない。まだ発生源がない event（engine_state、levels、engine_error）は型、fixture、購読だけを置き、送らない。
+- 却下: `list_devices` が空の一覧を返す案。デバイスがないのと区別できない
+
+### D19. 無信号のレベルは null（実装時の判断（要レビュー））
+JSON は -∞ を表せないので、`levels` の `rms_dbfs` と `peak_dbfs` は無信号を `null` にする。表示の -∞dBFS への変換は UI が行う。
+
+### D20. fixture の変更は Rust とフロントの両方の job を動かす
+`.github/scripts/classify-changes.sh` は `src-tauri/tests/fixtures/ipc/**` を両方に分類する。fixture だけを変える PR で TypeScript の契約テストが走らないのを防ぐ。
+
 ## Risks / Trade-offs
 
 - [UI の state 更新が音声 callback を詰まらせる] → levels は DSP 側で集計し、desktop_shell が 20Hz に間引いて送る

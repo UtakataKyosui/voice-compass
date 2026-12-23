@@ -1,0 +1,55 @@
+{
+  "start_render": {
+    "job_id": 7
+  },
+  "list_devices": {
+    "schema_version": 1,
+    "devices": [
+      {
+        "id": "out-1",
+        "name": "Headphones",
+        "host": "CoreAudio",
+        "input": null,
+        "output": {
+          "is_default": true,
+          "configs": [
+            {
+              "channels": 2,
+              "min_sample_rate": 44100,
+              "max_sample_rate": 48000
+            }
+          ],
+          "error": null
+        }
+      }
+    ]
+  },
+  "list_presets": {
+    "schema_version": 1,
+    "presets": [
+      {
+        "id": "builtin.whisper.v1",
+        "name": "Whisper",
+        "builtin": true,
+        "position": {
+          "azimuth_deg": 0.0,
+          "elevation_deg": 0.0,
+          "distance_m": 1.0
+        },
+        "tone": {
+          "low_db": 2.0,
+          "high_db": -1.0,
+          "reverb_wet": 0.0,
+          "master_gain_db": -12.0
+        }
+      }
+    ],
+    "warnings": [
+      {
+        "file": "broken.json",
+        "code": "quarantined",
+        "message": "読めないため隔離しました"
+      }
+    ]
+  }
+}

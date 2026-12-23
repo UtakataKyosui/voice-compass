@@ -6,6 +6,7 @@ name: CI
 # | ----------------------------------------------------------- | -------- | ---- | ------------------------ | ---------------------- |
 # | Rust のみ（src-tauri/**, crates/**, Cargo.toml/lock, clippy.toml, rust-toolchain.toml） | skip | run | run | run |
 # | フロントのみ（src/**, public/**）                           | run      | skip | skip                     | run                    |
+# | src-tauri/tests/fixtures/ipc/** | run  | run  | run                      | run                    |
 # | fixtures/** のみ                                            | skip     | run  | run                      | run                    |
 # | 共通 workflow・設定（上記以外、例: ci.yml, package.json）   | run      | run  | run                      | run                    |
 # | docs のみ（README.md, LICENSE, docs/**）                    | skip     | skip | skip                     | run                    |
