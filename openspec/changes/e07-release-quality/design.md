@@ -33,6 +33,14 @@
 ### D3. 計測と soak
 基準機は Apple Silicon Mac、有線入出力、48kHz。OS/CPU/RAM/機器/commit を記録する。60 分 soak 後の crash = 0、warm-up 後の dropout = 0、停止/開始 20 回、切断・権限拒否・スリープ復帰を試す。RSS の増加は 5 分の warm-up から 60 分までで 20MiB 以下を目標とし、allocator の一時増加と継続リークを分けて記録する。未達なら原因を直すか、根拠付きの ADR で判定する（#14）。記録は `docs/benchmarks/` に置く（利用者の回答）。
 
+#### D3 の実装時の判断: 資源の記録（要レビュー）
+- 計測は既存の example `soak` を広げ、`live_audio::resource` が使用量を `ps` で読む。DSP 単体の分布は `dsp_bench` と `effects_bench` をそのまま使う。
+- CPU 使用率は process 全体（全 thread）の CPU 時間を経過時間で割り、1 core を 100% とする。headroom は `1 - 最悪 block 時間 / block の時間`。どちらにも合格基準は置かない（#14 と #103 に数値がない）。
+- 実機がない環境では `soak --fake` で fake の機器を実時間の間隔で動かし、値は参考値として基準実機の欄と分ける。
+- 機械の情報の取得は `dsp_bench` から `spatial_dsp::bench::env` に移して共有する。
+- 却下: `getrusage` や mach の API を直接呼ぶ案。`unsafe` と依存が増える。
+- 却下: 別の計測用の example を作る案。`soak` と同じ経路と引数を二重に持つことになる。
+
 ### D4. 配布物
 `package.yml` の matrix に macOS arm64 を明示し、arm64 の .app/.dmg と CLI の arm64 archive を作る。Linux/Windows の matrix は experimental として残し、削除しない（利用者の回答、#14）。v0.x は未署名の開発用として明示して配布してよい。v1.0 は Developer ID 署名と notarization の成功を必須とし、資格情報がなければ v1.0 gate を保留する。秘密情報を Issue やログに書かない。
 

@@ -298,6 +298,20 @@
         }
       }
     },
+    "invariant.live_audio_resource_record_names_the_machine": {
+      "verifier_symbols": {
+        "crates::live-audio::tests::resource::the_record_names_the_machine_the_devices_and_the_commit": {
+          "file": "crates/live-audio/tests/resource.rs",
+          "signature_hash": "3485d95e4f7ceb25bb1102e4ca4e7c96a3d97d56d90f425e67d2d7abbb8d5936",
+          "body_hash": "aec385f1b5872fe396edd37d77d6169ffbadcd73fa0f2f7d7827b7d65428e566"
+        },
+        "crates::live-audio::tests::resource::the_summary_covers_only_the_samples_after_the_warm_up": {
+          "file": "crates/live-audio/tests/resource.rs",
+          "signature_hash": "17169feaf1be80aa8e34c28e6edb7b6dabb8112c30f60f936d2dd873f1684b3e",
+          "body_hash": "19c64e39dee2140d8d13b3f34fa7ddfc9393a4c222657fd099837cbb8197f7a9"
+        }
+      }
+    },
     "invariant.live_audio_ring_never_blocks": {
       "verifier_symbols": {
         "crates::live-audio::tests::ring::empty_ring_is_filled_with_silence_and_counted": {

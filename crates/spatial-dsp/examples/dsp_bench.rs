@@ -17,11 +17,14 @@
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode};
+use std::process::ExitCode;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use audio_core::AudioProcessor;
+use spatial_dsp::bench::env::{
+    cpu_model, os_description, ram_total_kib, read_file, run_command, unsupported_os,
+};
 use spatial_dsp::bench::harness::{
     BenchError, ColdSample, Fixture, NOISE_AMPLITUDE, ORBIT_PERIOD_SECS, SteadyBuffers, SteadyPlan,
     Trajectory, measure_cold, run_steady,
@@ -185,85 +188,12 @@ where
 
 // ---- 環境情報 -------------------------------------------------------------------------
 
-fn run_command(program: &str, cmd_args: &[&str]) -> Result<String, String> {
-    let output = Command::new(program)
-        .args(cmd_args)
-        .output()
-        .map_err(|e| format!("{program} を実行できない: {e}"))?;
-    if !output.status.success() {
-        return Err(format!("{program} が失敗: {}", output.status));
-    }
-    Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
-}
-
-fn read_file(path: &str) -> Result<String, String> {
-    std::fs::read_to_string(path)
-        .map(|s| s.trim().to_owned())
-        .map_err(|e| format!("{path} を読めない: {e}"))
-}
-
 fn is_linux() -> bool {
     std::env::consts::OS == "linux"
 }
 
 fn is_macos() -> bool {
     std::env::consts::OS == "macos"
-}
-
-fn unsupported_os() -> String {
-    format!("この OS（{}）の取得方法は未実装", std::env::consts::OS)
-}
-
-fn cpu_model() -> Result<String, String> {
-    if is_linux() {
-        let info = read_file("/proc/cpuinfo")?;
-        return info
-            .lines()
-            .find_map(|l| {
-                let (key, value) = l.split_once(':')?;
-                matches!(key.trim(), "model name" | "Model" | "Hardware")
-                    .then(|| value.trim().to_owned())
-            })
-            .ok_or_else(|| "/proc/cpuinfo に model name がない".to_owned());
-    }
-    if is_macos() {
-        return run_command("sysctl", &["-n", "machdep.cpu.brand_string"]);
-    }
-    Err(unsupported_os())
-}
-
-fn ram_total_kib() -> Result<u64, String> {
-    if is_linux() {
-        let info = read_file("/proc/meminfo")?;
-        return info
-            .lines()
-            .find_map(|l| l.strip_prefix("MemTotal:"))
-            .and_then(|v| v.trim().trim_end_matches("kB").trim().parse::<u64>().ok())
-            .ok_or_else(|| "/proc/meminfo に MemTotal がない".to_owned());
-    }
-    if is_macos() {
-        let bytes: u64 = run_command("sysctl", &["-n", "hw.memsize"])?
-            .parse()
-            .map_err(|e| format!("hw.memsize: {e}"))?;
-        return Ok(bytes / 1024);
-    }
-    Err(unsupported_os())
-}
-
-fn os_description() -> Result<String, String> {
-    if is_linux() {
-        let release = read_file("/etc/os-release")?;
-        let pretty = release
-            .lines()
-            .find_map(|l| l.strip_prefix("PRETTY_NAME="))
-            .map(|v| v.trim_matches('"').to_owned())
-            .ok_or_else(|| "/etc/os-release に PRETTY_NAME がない".to_owned())?;
-        return Ok(pretty);
-    }
-    if is_macos() {
-        return run_command("sw_vers", &["-productVersion"]).map(|v| format!("macOS {v}"));
-    }
-    Err(unsupported_os())
 }
 
 fn kernel_release() -> Result<String, String> {
