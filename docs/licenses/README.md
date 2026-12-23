@@ -50,11 +50,11 @@ node .github/scripts/license-notices.mjs check --require-confirmed   # リリー
 | フォントの版の更新 | `check`、`check-dist` | 台帳の `version`、`hash`、`files` を更新し、`notices` を実行。`sha256sum` で値を取る |
 | tauri の設定に resource や `externalBin` を追加 | `check` | 台帳に `distributed: true` の項目を足す |
 | 配布物に `libphonon` を入れる | `check-bundle` | `steam-audio-sdk` と `steam-audio-default-hrtf` を `distributed: true` にし、`files` に配布する binary の SHA-256 を書く。署名で hash が変わる場合の扱いは、そのときに決める |
-| 配布する CLI などの binary を追加 | `check-bundle`（検査に含める場合） | script の `generated` に binary のパスを足す |
+| 配布する binary を追加（`vc-render` は登録済み） | `check-bundle`（検査に含める場合） | script の `generated` に binary のパスを足す |
 
 ## 4. 検査していないもの（未確認）
 
-- `check-bundle` が読むのは deb と `.app` だけです。AppImage、rpm、msi、nsis の中身は検査していません。AppImage は build した環境の共有ライブラリを取り込むことがあり、その notice は台帳にも依存の一覧にもありません。Linux と Windows の配布物は experimental の扱いです。
+- `check-bundle` を配布時に実行するのは deb、`.app`、macOS の CLI archive の中身だけです。AppImage、rpm、msi、nsis の中身は検査していません。AppImage は build した環境の共有ライブラリを取り込むことがあり、その notice は台帳にも依存の一覧にもありません。Linux と Windows の配布物は experimental の扱いです。
 - Windows の installer が取得または同梱する WebView2 の条件。
 - Rust の標準ライブラリと toolchain が binary に入れるコードの notice。
 - 依存の一覧のうち license 本文を同梱していない package（生成した一覧に「未確認」と出る）。

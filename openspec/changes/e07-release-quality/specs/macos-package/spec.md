@@ -7,6 +7,14 @@
 - **WHEN** Package workflow を手動で実行する
 - **THEN** macOS arm64 の .dmg と CLI archive が artifact に出る
 
+#### Scenario: arm64 でない binary
+- **WHEN** 配布する binary に arm64 以外の slice がある
+- **THEN** 配布物の作成が失敗する
+
+#### Scenario: experimental の区別
+- **WHEN** Linux か Windows の artifact を見る
+- **THEN** 名前に experimental が付き、対応済みの配布物と区別できる
+
 ### Requirement: 署名と notarization
 v1.0 の配布物は Developer ID 署名と notarization に成功しなければならない（SHALL）。資格情報がなければ署名を省いて未署名と明示し、v1.0 gate を保留にする。秘密情報をログに出してはならない（MUST NOT）。
 

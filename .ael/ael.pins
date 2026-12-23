@@ -10,7 +10,7 @@
     "invariant.distributed_files_match_notices": {
       "verifier_files": {
         ".github/scripts/license-notices.test.mjs": {
-          "content_hash": "567b224074f0b9f922c7b1911fd7082464a43ec05f08878f8f4176e72a9d51e4"
+          "content_hash": "5b84da2744c7893c6582b1f5eb75bc7839009e7b631aa97247365ec50fd28ef5"
         }
       }
     },
@@ -115,6 +115,13 @@
       "verifier_files": {
         ".github/scripts/fetch-sdk-asset.test.mjs": {
           "content_hash": "0146132b0bf12103deb817ab390740142b082a70ee21396023d79da1234fd9e7"
+        }
+      }
+    },
+    "invariant.unsigned_package_is_labelled": {
+      "verifier_files": {
+        ".github/scripts/package-macos.test.mjs": {
+          "content_hash": "6cca01c9b6430798a291566953db12aa836656086b9a1834b0a83a935b9a9b65"
         }
       }
     },

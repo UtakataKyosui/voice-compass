@@ -30,6 +30,11 @@
 ### D4. 配布物
 `package.yml` の matrix に macOS arm64 を明示し、arm64 の .app/.dmg と CLI の arm64 archive を作る。Linux/Windows の matrix は experimental として残し、削除しない（利用者の回答、#14）。v0.x は未署名の開発用として明示して配布してよい。v1.0 は Developer ID 署名と notarization の成功を必須とし、資格情報がなければ v1.0 gate を保留する。秘密情報を Issue やログに書かない。
 
+#### D4 の実装時の判断（要レビュー）
+- macOS では Tauri に `.app` だけを作らせ、zip と `.dmg` と CLI archive は `.github/scripts/package-macos.sh` が作る。`.app` に手を加えてから署名して `.dmg` にするためで、Tauri の `.dmg` をそのまま使う案は、後から加えた変更が `.dmg` に入らないので採らない。
+- `.app` の `minimumSystemVersion` と CLI の deployment target を 14.0 にする（D1）。
+- Linux/Windows の artifact は名前に `experimental` を付ける。
+
 ### D5. 公開と version
 GitHub Releases へ手動承認付きで公開する。アプリと CLI の version を揃え、雛形の 0.1.0 を機能完成の証拠にしない（#14）。
 
