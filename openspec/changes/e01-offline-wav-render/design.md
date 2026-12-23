@@ -61,12 +61,17 @@ HRTF は ADR 0001 の第一候補の Steam Audio（feature `steam-audio`）だ�
 - 実装時の判断（要レビュー）: 音声例の WAV はリポジトリに置かない。自作の fixture 生成器から再現する手順と、入力の SHA-256、実測値を `docs/vc-render.md` に記録する。却下: WAV の同梱（容量と #21 の台帳の扱いが増える）。
 - コマンド例の入力は、生成器の実際のファイル名の `impulse_f32.wav` にする（#8 の例の `impulse.wav` は存在しない）。
 
+### D9. 回帰テストとメモリの測り方
+回帰テストは `crates/voice-compass-cli/tests/regression.rs` に置き、CI の Rust job で走らせる。出力の header は hound を使わずに読む。
+- 実装時の判断（要レビュー）: CI は Linux で、10 秒と 5 分の PCM16 を変換し、子 process の `VmHWM` の差が 16MiB 未満であることを確かめる。全体を保持する実装なら 55MiB 以上増えるので退行を見つけられる。16MiB は検出用の閾値で、製品の目標値ではない。60 分は手元の Linux で測り、`docs/benchmarks/offline-render-memory.md` に記録する。
+- 却下: CI で 60 分を毎回変換する案（出力が約 1.4GB になる）。却下: 計数する global allocator（unsafe の追加が要り、常駐量は測れない）。
+
 ## Risks / Trade-offs
 
 - HRTF エンジンが Steam Audio の場合、CI ではリンクできない。CI のテストは feature なしで動く代替 processor で長さと IO を検証し、実エンジンの検証は手元または macOS ジョブで行う
-- 60 分入力のメモリ検証は時間がかかる。CI では `#[ignore]` ではなく生成した入力を使う短い比較（10 秒と 10 分）にするかを実装時に決める
+- 60 分入力のメモリ検証は時間とディスクを使うため、CI では短い比較にする（D9）
 - RIFF 上限の検査は実ファイルで再現しにくいため、上限値を注入できる形にしてテストする
 
 ## Open Questions
 
-- 60 分入力のメモリ測定方法（`/usr/bin/time -v` の最大常駐か、アロケータ計測か）と許容差
+なし（実装時の判断は Decisions に記録した）。

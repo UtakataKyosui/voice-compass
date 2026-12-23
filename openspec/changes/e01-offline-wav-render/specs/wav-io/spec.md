@@ -71,7 +71,7 @@ float32 の入力に NaN、Inf、または絶対値が 1 を超える値が含�
 
 #### Scenario: 60 分の入力
 - **WHEN** 48kHz で 60 分の入力を変換する
-- **THEN** 最大常駐メモリは入力長に比例して増えない（10 秒入力との差がブロックとエンジンの固定分に収まる）
+- **THEN** 最大常駐メモリは入力長に比例して増えない（10 秒入力との差がブロックとエンジンの固定分に収まる）。実測は `docs/benchmarks/offline-render-memory.md` に条件と値を記録する
 
 ### Requirement: 出力形式
 システムは 48,000Hz、2ch、L/R interleaved、IEEE float32 の WAV を書かなければならない（SHALL）。内部処理は planar で扱う。

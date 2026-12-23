@@ -1,5 +1,47 @@
 {
   "entities": {
+    "invariant.existing_output_preserved": {
+      "verifier_symbols": {
+        "crates::audio-io::tests::writer::abandoned_write_keeps_the_existing_output_and_removes_the_temporary_file": {
+          "file": "crates/audio-io/tests/writer.rs",
+          "signature_hash": "891100c7c24eb96dfb6216d1cf7fb6be95e0da4d3b69f9c74e2fd67354e49df1",
+          "body_hash": "1d2e7213dfc97f904ec36ea43d4539697232d6c8bfb1e1bdf2e2aca935ee72b6"
+        },
+        "crates::voice-compass-cli::tests::regression::bad_inputs_leave_no_output_and_keep_the_existing_one": {
+          "file": "crates/voice-compass-cli/tests/regression.rs",
+          "signature_hash": "c0d8d25bf1c87be26d49bb224c0a18a5567bdaf960b6b6f427ff37ade69ed393",
+          "body_hash": "280c4267c32a2b955638817f069721b329ae28bc26e510cb16a489f55850e6a4"
+        }
+      }
+    },
+    "invariant.no_silent_hrtf_substitute": {
+      "verifier_symbols": {
+        "crates::voice-compass-cli::tests::spatial::engine_name_tells_hrtf_and_test_engine_apart": {
+          "file": "crates/voice-compass-cli/tests/spatial.rs",
+          "signature_hash": "ffc843f7006abfbfaa9bc5befa9b320dd4479dcd65dbe71843a1c0090b2e0e87",
+          "body_hash": "a886e676e74f82ef44ec6f2be689fbc515a915e159b9d260a5552f6033e67d15"
+        },
+        "crates::voice-compass-cli::tests::spatial::without_hrtf_the_default_policy_fails": {
+          "file": "crates/voice-compass-cli/tests/spatial.rs",
+          "signature_hash": "735ade4cea42c12ac1a81793278f0327b49ab1a2b97ea444aeb68794f82f535c",
+          "body_hash": "97834bd482f7bb62fb100295c333c62d6404a368492f5fce1082a249d893d878"
+        }
+      }
+    },
+    "invariant.sample_peak_ceiling": {
+      "verifier_symbols": {
+        "crates::audio-core::src::peak::tests::non_finite_values_become_silence_and_are_counted": {
+          "file": "crates/audio-core/src/peak.rs",
+          "signature_hash": "de20c2931e7f4e3538bccf86f5851a05e8e22cbdd58c6ce75cd1991a0f6d3622",
+          "body_hash": "92d7026076e6d4237f624986c6f047973353882993ade7a2ece2552ff98b5c2c"
+        },
+        "crates::audio-core::src::peak::tests::values_over_the_ceiling_are_clamped_and_counted": {
+          "file": "crates/audio-core/src/peak.rs",
+          "signature_hash": "0459b0eff5e696b99c625ef179cc851f5a13b23b512db984f0905f0c37bc49b9",
+          "body_hash": "6db169ae3b14a55dc6e10b64cb8da1719b6fc3c979eef3427b0569d3e19450ef"
+        }
+      }
+    },
     "invariant.sdk_integration_uses_pinned_sdk": {
       "verifier_files": {
         ".github/scripts/fetch-sdk-asset.test.mjs": {

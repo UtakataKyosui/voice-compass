@@ -148,9 +148,10 @@ ael.Invariant("sample_peak_ceiling") {
 }
 
 impl.Bind(ref.invariant("sample_peak_ceiling")) {
-    unverified = [impl.Gap {
-        reason = "テスト crates/audio-core/src/peak.rs::values_over_the_ceiling_are_clamped_and_counted と non_finite_values_become_silence_and_are_counted が守る。verified_by は利用者が ael pin を承認した後に足す"
-    }]
+    verified_by = [
+        impl.symbol("values_over_the_ceiling_are_clamped_and_counted", "crates/audio-core/src/peak.rs")
+        impl.symbol("non_finite_values_become_silence_and_are_counted", "crates/audio-core/src/peak.rs")
+    ]
 }
 
 # ---- E-01 オフライン WAV のバイノーラル変換（OpenSpec change: e01-offline-wav-render、Issue #8）----
@@ -160,6 +161,7 @@ ael.Component("audio_io") {
     runtime = "rust_library_crate"
     title = "WAV 入出力"
     statement = "crates/audio-io。hound で 48kHz/1ch PCM16・float32 WAV をストリーミングで読み、2ch float32 WAV を一時ファイル経由で書く（e01-offline-wav-render の wav-io、Issue #8）。"
+    preserves = [ref.invariant("existing_output_preserved")]
     forbids = [
         ael.Forbid(ref.component("render_cli")) {
             reason = "Issue #8: WAV 入出力は CLI から使われる側で、CLI の引数や終了コードに依存しない。"
@@ -172,6 +174,21 @@ ael.Component("audio_io") {
 
 impl.Bind(ref.component("audio_io")) {
     owns = [impl.glob("crates/audio-io/**")]
+}
+
+ael.Invariant("existing_output_preserved") {
+    category = "safety"
+    title = "失敗しても既存の出力は不変"
+    statement = "WAV の書き出しは、finalize と rename に成功した場合を除いて、既存の出力ファイルを変えない。"
+    description = "同じディレクトリの一時ファイルに書き、成功後に rename する。上書き指定のない既存出力と、入力と同じファイルは拒否する（e01-offline-wav-render の wav-io）。"
+    scope = [ref.component("audio_io")]
+}
+
+impl.Bind(ref.invariant("existing_output_preserved")) {
+    verified_by = [
+        impl.symbol("abandoned_write_keeps_the_existing_output_and_removes_the_temporary_file", "crates/audio-io/tests/writer.rs")
+        impl.symbol("bad_inputs_leave_no_output_and_keep_the_existing_one", "crates/voice-compass-cli/tests/regression.rs")
+    ]
 }
 
 ael.Component("render_cli") {
@@ -205,9 +222,10 @@ ael.Invariant("no_silent_hrtf_substitute") {
 }
 
 impl.Bind(ref.invariant("no_silent_hrtf_substitute")) {
-    unverified = [impl.Gap {
-        reason = "テスト crates/voice-compass-cli/tests/spatial.rs::without_hrtf_the_default_policy_fails と engine_name_tells_hrtf_and_test_engine_apart が守る。verified_by は利用者が ael pin を承認した後に足す"
-    }]
+    verified_by = [
+        impl.symbol("without_hrtf_the_default_policy_fails", "crates/voice-compass-cli/tests/spatial.rs")
+        impl.symbol("engine_name_tells_hrtf_and_test_engine_apart", "crates/voice-compass-cli/tests/spatial.rs")
+    ]
 }
 
 ael.Operation(ref.component("render_cli"), "render") {
