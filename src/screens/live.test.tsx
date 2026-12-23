@@ -5,7 +5,7 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import App from "@/App";
-import type { Device, DeviceDirection, EngineState, IpcError } from "@/ipc/types";
+import type { Device, DeviceDirection, EngineState, IpcError, Meter } from "@/ipc/types";
 
 const stereo: DeviceDirection = {
   is_default: true,
@@ -143,6 +143,34 @@ describe("Live 画面", () => {
     await user.click(button("開始"));
 
     expect(screen.getByRole("alert").textContent).toContain("render_busy");
+  });
+
+  it("レベルと無信号とクリップ警告を表示し、NaN を出さない", async () => {
+    const user = await openLive();
+    const levels = (input: Meter, output: Meter) =>
+      act(() => emit("levels", { schema_version: 1, input, output }));
+    const silent: Meter = { rms_dbfs: null, peak_dbfs: null, clipped: false };
+    const meters = () => screen.getByRole("group", { name: "入力レベル" }).textContent;
+
+    expect(meters()).toContain("RMS -∞ dBFS / peak -∞ dBFS");
+    await user.click(button("開始"));
+    await engine("running");
+    await levels({ rms_dbfs: -18.25, peak_dbfs: 0, clipped: true }, silent);
+    expect(meters()).toContain("RMS -18.3 dBFS / peak 0.0 dBFS");
+    expect(screen.getByRole("alert").textContent).toBe("入力レベルがクリップしました");
+    expect(screen.getByRole("group", { name: "出力レベル" }).textContent).toContain("-∞ dBFS");
+
+    await levels(silent, silent);
+    expect(meters()).toContain("RMS -∞ dBFS");
+    expect(screen.queryByRole("alert"), "警告は消すまで残る").toBeTruthy();
+    button("クリップ警告を消す").focus();
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    await levels({ rms_dbfs: -6, peak_dbfs: -3, clipped: false }, silent);
+    await engine("stopped");
+    expect(meters(), "停止中は無信号").toContain("RMS -∞ dBFS");
+    expect(document.body.textContent).not.toContain("NaN");
   });
 
   it("切断の後は一覧を取り直し、消えたデバイスは選び直すまで開始できない", async () => {

@@ -26,6 +26,7 @@ use crate::backend::{AudioBackend, StreamErrorKind};
 use crate::control::Settings;
 use crate::device::Direction;
 use crate::error::LiveError;
+use crate::input::{InputLevel, LevelMeter};
 use crate::live_output::{LiveOutput, MuteSwitch};
 use crate::pipeline::{Pipeline, PipelineConfig, Progress};
 use crate::ring::RingStats;
@@ -146,6 +147,15 @@ pub struct Metrics {
     pub worst_block_time: Duration,
 }
 
+/// 入力と出力のレベル。出力は、ミュートと peak 制限の後のデバイスへ渡した値。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Levels {
+    /// 選んだ入力 ch。
+    pub input: InputLevel,
+    /// 出力の 2ch をまとめた値。
+    pub output: InputLevel,
+}
+
 /// 値が最後に変わった時刻を覚える。
 #[derive(Debug, Clone, Copy, Default)]
 struct Watchdog {
@@ -173,6 +183,7 @@ impl Watchdog {
 struct Active {
     pipeline: Pipeline,
     switch: Arc<MuteSwitch>,
+    output_level: Arc<LevelMeter>,
     output: Watchdog,
     dsp: Watchdog,
 }
@@ -263,6 +274,15 @@ where
             .map_or(self.metrics, |active| observe(&active.pipeline))
     }
 
+    /// 動いている経路のレベル。読むと peak は 0 に戻る。動いていなければ `None`。
+    /// atomic を読むだけで、音声 callback と DSP を待たせない。
+    pub fn levels(&self) -> Option<Levels> {
+        self.active.as_ref().map(|active| Levels {
+            input: active.pipeline.input().level.take(),
+            output: active.output_level.take(),
+        })
+    }
+
     /// Stopped から開始する。デバイスを開いて worker を起動し、Starting にする。以後は
     /// [`LiveSession::poll`] が Running まで進める。出力はミュートで始まる。
     ///
@@ -278,19 +298,22 @@ where
         self.enter(LiveState::Starting);
         let switch = Arc::new(MuteSwitch::default());
         let shared = Arc::clone(&switch);
+        let output_level = Arc::new(LevelMeter::default());
+        let meter = Arc::clone(&output_level);
         let opened = Pipeline::open(
             &self.backend,
             config,
             &mut self.runner,
             Arc::clone(&self.factory),
             self.settings,
-            move |ring| LiveOutput::new(ring, shared),
+            move |ring| LiveOutput::new(ring, shared).with_meter(meter),
         );
         match opened {
             Ok(pipeline) => {
                 self.active = Some(Active {
                     pipeline,
                     switch,
+                    output_level,
                     output: Watchdog::default(),
                     dsp: Watchdog::default(),
                 });

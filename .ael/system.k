@@ -15,7 +15,7 @@ ael.Component("desktop_shell") {
     statement = "Tauri 2 アプリを起動し、プラグインの登録と IPC コマンドの提供を受け持つ Rust crate（voice-compass / voice_compass_lib）。"
     implements = [ref.interface("tauri_commands")]
     satisfies = [ref.requirement("ipc_contract_is_checked_on_both_sides")]
-    preserves = [ref.invariant("preset_files_are_never_silently_overwritten"), ref.invariant("one_render_job_and_no_partial_output"), ref.invariant("only_completed_outputs_are_revealed"), ref.invariant("bundled_libphonon_resolves_by_rpath"), ref.invariant("one_muted_live_session_exclusive_with_render")]
+    preserves = [ref.invariant("preset_files_are_never_silently_overwritten"), ref.invariant("one_render_job_and_no_partial_output"), ref.invariant("only_completed_outputs_are_revealed"), ref.invariant("bundled_libphonon_resolves_by_rpath"), ref.invariant("one_muted_live_session_exclusive_with_render"), ref.invariant("level_meters_never_block_audio")]
     uses = [
         ael.Use(ref.component("live_audio")) {
             purpose = "Live の開始・停止と状態の event を UI に中継する（e05-desktop-ui、Issue #12）。"
@@ -43,7 +43,7 @@ ael.Component("web_ui") {
     title = "Web UI"
     statement = "Vite+ でビルドし Tauri の WebView で動く React の画面。Rust 側の機能には Tauri コマンド経由でだけ触れる。"
     consumes = [ref.interface("tauri_commands")]
-    satisfies = [ref.requirement("web_ui_keyboard_navigation"), ref.requirement("web_ui_position_control"), ref.requirement("web_ui_elevation_distance"), ref.requirement("web_ui_preset_manager"), ref.requirement("web_ui_file_render"), ref.requirement("web_ui_movement_templates"), ref.requirement("web_ui_live_control")]
+    satisfies = [ref.requirement("web_ui_keyboard_navigation"), ref.requirement("web_ui_position_control"), ref.requirement("web_ui_elevation_distance"), ref.requirement("web_ui_preset_manager"), ref.requirement("web_ui_file_render"), ref.requirement("web_ui_movement_templates"), ref.requirement("web_ui_live_control"), ref.requirement("web_ui_level_meters")]
     forbids = [ael.Forbid(ref.component("desktop_shell")) {
         reason = "UI から Rust 実装や DSP/SDK を直接参照しない（Epic #7 のレビュー観点）。境界は tauri_commands の IPC だけにする。"
     }]
@@ -275,6 +275,30 @@ impl.Bind(ref.requirement("web_ui_live_control")) {
     verified_by = [impl.file("src/screens/live.test.tsx")]
 }
 
+ael.Invariant("level_meters_never_block_audio") {
+    category = "safety"
+    title = "レベル表示は音声を止めない"
+    statement = "レベルは音声 callback が atomic に書き、実行中だけ最大 20Hz で送り、無信号と有限でない値は null にする。"
+    scope = [ref.component("desktop_shell")]
+}
+
+impl.Bind(ref.invariant("level_meters_never_block_audio")) {
+    verified_by = [
+        impl.symbol("levels_are_sent_only_while_running_and_at_most_at_20_hz", "src-tauri/tests/live.rs")
+        impl.symbol("the_meter_measures_what_is_played", "crates/live-audio/src/live_output.rs")
+        impl.symbol("silence_and_non_finite_values_become_null", "src-tauri/src/live.rs")
+    ]
+}
+
+ael.Requirement("web_ui_level_meters") {
+    title = "入出力のレベル表示"
+    statement = "web_ui は入出力の RMS と peak を表示し、無信号は -∞dBFS、クリップは消すまで残る警告にする。"
+}
+
+impl.Bind(ref.requirement("web_ui_level_meters")) {
+    verified_by = [impl.file("src/screens/live.test.tsx")]
+}
+
 impl.Bind(ref.component("web_ui")) {
     owns = [impl.glob("src/**")]
     code = [
@@ -283,6 +307,7 @@ impl.Bind(ref.component("web_ui")) {
         impl.symbol("LiveScreen", file = "src/screens/live.tsx")
         impl.symbol("LiveProvider", file = "src/state/live.tsx")
         impl.symbol("DeviceFields", file = "src/components/device-fields.tsx")
+        impl.symbol("LevelMeters", file = "src/components/level-meters.tsx")
     ]
 }
 

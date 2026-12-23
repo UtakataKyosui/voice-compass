@@ -40,10 +40,17 @@
         }
       }
     },
+    "requirement.web_ui_level_meters": {
+      "verifier_files": {
+        "src/screens/live.test.tsx": {
+          "content_hash": "c3d8bc1e7cff9a4c265d4d7e865a6856b56b2f24a4c2c756cde7e3162204f282"
+        }
+      }
+    },
     "requirement.web_ui_live_control": {
       "verifier_files": {
         "src/screens/live.test.tsx": {
-          "content_hash": "9a8ebf2d01689af0aacb1bf4b9ad41c3c9fa4cd21b06283829928395d7dbc6b4"
+          "content_hash": "c3d8bc1e7cff9a4c265d4d7e865a6856b56b2f24a4c2c756cde7e3162204f282"
         }
       }
     },
@@ -132,6 +139,25 @@
           "file": "crates/voice-compass-cli/tests/regression.rs",
           "signature_hash": "c0d8d25bf1c87be26d49bb224c0a18a5567bdaf960b6b6f427ff37ade69ed393",
           "body_hash": "280c4267c32a2b955638817f069721b329ae28bc26e510cb16a489f55850e6a4"
+        }
+      }
+    },
+    "invariant.level_meters_never_block_audio": {
+      "verifier_symbols": {
+        "crates::live-audio::src::live_output::tests::the_meter_measures_what_is_played": {
+          "file": "crates/live-audio/src/live_output.rs",
+          "signature_hash": "9ba089c98bd0b76d58ea6da75a30b9095fe814adb4837c5226c4dc0a38edab6c",
+          "body_hash": "d037f2d0ad9c6852d2d62961297437a4678108f365c348a73abce5fa012177dd"
+        },
+        "src-tauri::src::live::tests::silence_and_non_finite_values_become_null": {
+          "file": "src-tauri/src/live.rs",
+          "signature_hash": "c076762e3288f571db93d71ff1075a293fd60564bb6e5bbfc9ffb9468f62f93f",
+          "body_hash": "371babf6cf4b6cdba03be3d5abe468a8fcfd1ffe215a8af828484531859279ba"
+        },
+        "src-tauri::tests::live::levels_are_sent_only_while_running_and_at_most_at_20_hz": {
+          "file": "src-tauri/tests/live.rs",
+          "signature_hash": "498416642b6f4bf17228709b87c19466d99606059312caf1987e0ae51bc4527e",
+          "body_hash": "d37ad66986bc8f62a734827028c82e1253646394b42d82f05d51020b9d08a37b"
         }
       }
     },
@@ -736,6 +762,10 @@
         "src::components::device-fields::DeviceFields": {
           "file": "src/components/device-fields.tsx",
           "signature_hash": "d38a7b79d71a44b7dbb5c8e811a2bd4727933fa11205ba31378ba2f2e3ed021b"
+        },
+        "src::components::level-meters::LevelMeters": {
+          "file": "src/components/level-meters.tsx",
+          "signature_hash": "c631839baa5d7597b5233145de8e2130e2c9e5809b0a1fba57e5025ba491d066"
         },
         "src::screens::SCREENS": {
           "file": "src/screens.ts",

@@ -13,7 +13,7 @@ use tauri::{AppHandle, Emitter as _, Runtime, State};
 use crate::devices::DeviceSource;
 use crate::dto::{
     CancelRenderRequest, DeletePresetRequest, DeviceList, EngineErrorEvent, EngineStateEvent,
-    ExportTrajectoryRequest, PresetList, RenderProgressEvent, RevealOutputRequest,
+    ExportTrajectoryRequest, LevelsEvent, PresetList, RenderProgressEvent, RevealOutputRequest,
     SavePresetRequest, SetLiveMutedRequest, SetParametersRequest, StartLiveRequest,
     StartRenderRequest, StartRenderResponse, StopLiveRequest, decode,
 };
@@ -42,6 +42,10 @@ impl<R: Runtime> LiveEvents for WebviewEvents<R> {
 
     fn engine_error(&self, event: EngineErrorEvent) {
         drop(self.0.emit("engine_error", event));
+    }
+
+    fn levels(&self, event: LevelsEvent) {
+        drop(self.0.emit("levels", event));
     }
 }
 

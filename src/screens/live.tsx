@@ -1,8 +1,8 @@
 import { DeviceFields } from "@/components/device-fields";
 import { ErrorNotice } from "@/components/error-notice";
+import { LevelMeters } from "@/components/level-meters";
 import { PositionControl } from "@/components/position-control";
 import { Button } from "@/components/ui/button";
-import { UnsupportedNotice } from "@/components/unsupported-notice";
 import type { EngineState } from "@/ipc/types";
 import { useDevices } from "@/state/devices";
 import { useLive } from "@/state/live";
@@ -53,7 +53,7 @@ export function LiveScreen() {
         {error && <ErrorNotice error={error} />}
         {engineError && <ErrorNotice error={engineError} />}
       </div>
-      <UnsupportedNotice>レベル表示はまだ使えません。</UnsupportedNotice>
+      <LevelMeters running={running} />
       <p className="text-sm text-muted-foreground">
         Live に反映するのは位置だけです。preset の
         EQ、reverb、音量は反映しません。位置の操作は実行中だけ使えます。

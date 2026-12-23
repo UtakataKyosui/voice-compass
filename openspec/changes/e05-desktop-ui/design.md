@@ -89,7 +89,7 @@ command の引数は `request` の 1 つで、Rust は `serde_json::Value` で�
 - 却下: DTO を引数の型にする案。上の理由
 
 ### D18. 動かない command は `not_implemented`（実装時の判断（要レビュー））
-処理がまだない command は、引数を検証した後に `not_implemented` を返す。成功や空の一覧を返さない。まだ発生源がない event は型、fixture、購読だけを置き、送らない。05-03（#86）で Live の command と engine_state、engine_error を実装したので、まだ送らない event は levels だけになる。
+処理がまだない command は、引数を検証した後に `not_implemented` を返す。成功や空の一覧を返さない。まだ発生源がない event は型、fixture、購読だけを置き、送らない。05-03（#86）で Live の command と engine_state、engine_error を実装したので、まだ送らない event は levels だけになる。05-06（#89）で levels も送るようにした。
 - 却下: `list_devices` が空の一覧を返す案。デバイスがないのと区別できない
 
 ### D19. 無信号のレベルは null（実装時の判断（要レビュー））
@@ -175,6 +175,15 @@ Live の出力はミュートで始まり、明示の操作で解除する（e03
 Live を含まない配布物（v1.0、05-12）には付けない。使わないマイクの権限を持つアプリは、利用者の確認と審査の対象が増えるだけになる。
 - 却下: `src-tauri/Info.plist` に書く案。Tauri が自動で取り込み、Live を外したビルドにも入る
 - 実機の権限の画面、署名と notarization は未実測
+
+### D33. レベルの測り方と表示（実装時の判断（要レビュー））
+- 音声 callback が atomic に書き、制御 thread が読む。callback と DSP worker に確保、ロック、待ちは足さない。`levels` は実行中だけ、50 ms に 1 回まで送る（poll の間隔が 20 ms なので、実際は約 60 ms ごと）
+- 入力は選んだ ch、出力は 2ch をまとめた、ミュートと peak 制限の後の値。ミュート中の出力は無信号になる
+- peak は前の event からの最大、RMS は直近の callback の値
+- クリップ警告の条件は、入力が 16-bit の正の最大値（32767/32768）以上、出力が sample peak の上限（-1 dBFS。limiter が抑えた）に達したとき
+- 警告は「クリップ警告を消す」か次の開始まで残す。画面を離れている間の event は表示しない
+- 棒の表示範囲は -60〜0 dBFS。数値は切り詰めない
+- 却下: DSP worker で出力を測る案。callback のミュートと ramp の前の値になる
 
 ## Risks / Trade-offs
 

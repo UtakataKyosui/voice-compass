@@ -83,6 +83,14 @@
 - **WHEN** 入力が無音
 - **THEN** メーターは -∞dBFS を表示する
 
+#### Scenario: クリップ
+- **WHEN** 入力が full scale に達する
+- **THEN** 消すまで残るクリップ警告が表示される
+
+#### Scenario: 送信の上限
+- **WHEN** Live が 1 秒間実行される
+- **THEN** levels は 20 件以下で、停止中は送られない
+
 ### Requirement: エラーの案内
 システムはマイク拒否に OS 設定の案内、デバイス切断に再選択と明示的な Start、SDK 欠如に診断コードを表示しなければならない（SHALL）。
 

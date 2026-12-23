@@ -10,21 +10,40 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use audio_core::{AudioError, AudioProcessor, FlushResult, Params, Timing};
+use audio_core::{AudioError, AudioProcessor, FlushResult, Params, SAMPLE_PEAK_CEILING, Timing};
 use live_audio::{
-    AudioBackend, Cause, EventReceiver, InputChannel, LiveSession, LiveState, PipelineConfig,
-    Settings, StreamErrorKind, WorkerRunner,
+    AudioBackend, Cause, EventReceiver, InputChannel, InputLevel, LiveSession, LiveState,
+    PipelineConfig, Settings, StreamErrorKind, WorkerRunner,
 };
 
 use crate::devices::live_error;
 use crate::dto::{
-    EngineErrorEvent, EngineState, EngineStateEvent, SCHEMA_VERSION, StartLiveRequest,
+    EngineErrorEvent, EngineState, EngineStateEvent, LevelsEvent, MeterDto, SCHEMA_VERSION,
+    StartLiveRequest,
 };
 use crate::error::{ErrorCode, IpcError};
 use crate::render::{LiveGate, LiveHold};
+use crate::throttle::{LEVELS_INTERVAL, Throttle};
 
 /// 制御 thread が `poll` する間隔。
 const POLL_INTERVAL: Duration = Duration::from_millis(20);
+
+/// 16-bit 入力の正の最大値（32767/32768）。これ以上の入力は、上限に達したとみなす。
+const INPUT_FULL_SCALE: f32 = 32_767.0 / 32_768.0;
+
+/// 線形値を dBFS にする。無信号と有限でない値は `None`（D19）。
+fn dbfs(value: f32) -> Option<f32> {
+    (value.is_finite() && value > 0.0).then(|| 20.0 * value.log10())
+}
+
+/// `ceiling` 以上の peak を「上限に達した」にする。
+fn meter(level: InputLevel, ceiling: f32) -> MeterDto {
+    MeterDto {
+        rms_dbfs: dbfs(level.rms),
+        peak_dbfs: dbfs(level.peak),
+        clipped: level.peak >= ceiling,
+    }
+}
 
 /// Live の event の送り先。制御 thread から呼ぶ。
 pub trait LiveEvents: Send + Sync + 'static {
@@ -32,6 +51,8 @@ pub trait LiveEvents: Send + Sync + 'static {
     fn engine_state(&self, event: EngineStateEvent);
     /// event `engine_error`。
     fn engine_error(&self, event: EngineErrorEvent);
+    /// event `levels`。
+    fn levels(&self, event: LevelsEvent);
 }
 
 /// HRTF のないビルドの processor。値がないので、呼ばれることはない。
@@ -123,6 +144,9 @@ pub struct LiveController<B, R, P> {
     /// Starting か Running の間だけ持つ。
     hold: Option<LiveHold>,
     events: Arc<dyn LiveEvents>,
+    levels: Throttle,
+    /// `tick` の時刻の起点。
+    epoch: Instant,
 }
 
 impl<B, R, P> std::fmt::Debug for LiveController<B, R, P> {
@@ -152,6 +176,8 @@ where
             gate,
             hold: None,
             events,
+            levels: Throttle::new(LEVELS_INTERVAL),
+            epoch: Instant::now(),
         }
     }
 
@@ -284,6 +310,21 @@ where
             session.poll(now);
         }
         self.forward_changes();
+        self.send_levels(now);
+    }
+
+    /// 実行中だけ、最大 20Hz でレベルを送る。
+    fn send_levels(&mut self, now: Duration) {
+        if self.state() != LiveState::Running || !self.levels.admit(self.epoch + now) {
+            return;
+        }
+        if let Some(levels) = self.session.as_ref().and_then(LiveSession::levels) {
+            self.events.levels(LevelsEvent {
+                schema_version: SCHEMA_VERSION,
+                input: meter(levels.input, INPUT_FULL_SCALE),
+                output: meter(levels.output, SAMPLE_PEAK_CEILING),
+            });
+        }
     }
 
     /// アプリの終了時に停止する。event は送らない。
@@ -460,5 +501,39 @@ impl LiveHandle {
             // panic した thread の join の失敗は、終了の失敗にしない。
             drop(thread.join());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use live_audio::InputLevel;
+
+    use super::{INPUT_FULL_SCALE, meter};
+
+    fn level(peak: f32, rms: f32) -> InputLevel {
+        InputLevel {
+            peak,
+            rms,
+            frames: 1,
+        }
+    }
+
+    #[test]
+    fn silence_and_non_finite_values_become_null() {
+        for value in [0.0, f32::NAN, f32::INFINITY] {
+            let meter = meter(level(value, value), INPUT_FULL_SCALE);
+            assert_eq!(meter.rms_dbfs, None, "{value}");
+            assert_eq!(meter.peak_dbfs, None, "{value}");
+        }
+    }
+
+    #[test]
+    fn full_scale_is_0_dbfs_and_counts_as_clipped() {
+        let full = meter(level(1.0, 0.5), INPUT_FULL_SCALE);
+        assert_eq!(full.peak_dbfs, Some(0.0), "0 dBFS");
+        assert!(full.rms_dbfs.is_some_and(|db| (db + 6.02).abs() < 0.01));
+        assert!(full.clipped);
+        assert!(meter(level(INPUT_FULL_SCALE, 0.0), INPUT_FULL_SCALE).clipped);
+        assert!(!meter(level(0.99, 0.5), INPUT_FULL_SCALE).clipped);
     }
 }
