@@ -15,6 +15,7 @@ export const ERROR_CODES = [
   "unsupported_device",
   "permission_denied",
   "device_lost",
+  "output_loop",
   "device_busy",
   "stream_stalled",
   "audio_backend",
