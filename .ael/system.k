@@ -114,6 +114,7 @@ ael.Component("steam_audio_sys") {
     forbids = [ael.Forbid(ref.component("dsp_core")) {
         reason = "FFI の宣言は依存される側に限る。spatial-dsp が steam-audio-sys を使う向きだけを許す。"
     }]
+    preserves = [ref.invariant("sdk_integration_uses_pinned_sdk")]
 }
 
 impl.Bind(ref.component("dsp_core")) {
@@ -122,6 +123,19 @@ impl.Bind(ref.component("dsp_core")) {
 
 impl.Bind(ref.component("steam_audio_sys")) {
     owns = [impl.glob("crates/steam-audio-sys/**")]
+}
+
+ael.Invariant("sdk_integration_uses_pinned_sdk") {
+    title = "実 SDK の検査は固定した版と hash だけを使う"
+    statement = "Steam Audio の smoke と統合検査は、固定した版と SHA-256 が一致する SDK でだけ実行し、不一致なら別の版に切り替えずに失敗する。runner の結果は基準実機の合格として扱わない。"
+    scope = [ref.component("steam_audio_sys")]
+}
+
+impl.Bind(ref.invariant("sdk_integration_uses_pinned_sdk")) {
+    verified_by = [impl.file(".github/scripts/fetch-sdk-asset.test.mjs")]
+    unverified = [impl.Gap {
+        reason = "crates/steam-audio-sys/smoke/run-smoke.sh の hash 照合には自動テストがない"
+    }]
 }
 
 # ---- E-01 オフライン WAV のバイノーラル変換（OpenSpec change: e01-offline-wav-render、Issue #8）----

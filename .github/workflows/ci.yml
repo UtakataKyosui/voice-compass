@@ -1,7 +1,7 @@
 name: CI
 # PR の差分と起動するジョブ（分類は .github/scripts/classify-changes.sh）:
 #
-# rust 列は rust・rust-coverage・rust-msrv・rust-unused-dependencies の各 job、audit 系は rust-deny と javascript-audit。
+# rust 列は rust・rust-coverage・rust-msrv・rust-unused-dependencies・sdk-integration の各 job、audit 系は rust-deny と javascript-audit。
 # | 変更内容                                                    | frontend | rust | rust-unused-dependencies | audit 系・actions-lock |
 # | ----------------------------------------------------------- | -------- | ---- | ------------------------ | ---------------------- |
 # | Rust のみ（src-tauri/**, crates/**, Cargo.toml/lock, clippy.toml, rust-toolchain.toml） | skip | run | run | run |
@@ -13,8 +13,9 @@ name: CI
 # base を判定できない push・schedule・workflow_dispatch は frontend と rust の両方を実行する。
 # ael ジョブ（AEL の仕様検査）は差分によらず常に実行する。
 # 任意のジョブ失敗（skip は除く）で auto-merge-plugin は動かない。
-# SDK なしの core 検査（rust ジョブ）と macOS arm64 SDK 統合検査は分離する。
-# SDK 統合検査の job は #19 が native backend を追加する PR で足す。mock だけが通った CI を HRTF の合格にしない。
+# SDK なしの core 検査（rust ジョブ）と、本物の SDK を使う統合検査（sdk-integration ジョブ。
+# macOS arm64 と Linux x64）は分離する。mock だけが通った CI を HRTF の合格にしない。
+# sdk-integration は Rust の差分があるときだけ動く。runner の結果は基準実機の合格や主観評価の代わりにしない。
 on:
   pull_request:
   push:
@@ -25,8 +26,9 @@ on:
 permissions:
   contents: read
 env:
-  # cache key 用。SDK を採用したら固定 release asset の版に更新する（現在は SDK なし）。
-  NATIVE_SDK_VERSION: none
+  # 固定した SDK の版。cache key と取得 URL に使う。版を変えるときは hash、FFI、smoke の期待値も変える。
+  NATIVE_SDK_VERSION: "4.8.1"
+  NATIVE_SDK_SHA256: 4a0aa5ec1176f38f0b0993a37c2259d9e86f27e22d5e24f83ec4c3cb9a1d5449
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -155,6 +157,63 @@ jobs:
       - name: sccache stats
         if: ${{ !cancelled() }}
         run: sccache --show-stats
+  sdk-integration:
+    # 固定した Steam Audio SDK を取得し、smoke、実エンジンのテスト、ベンチを実行してログを残す。
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch: arm64
+          - os: ubuntu-latest
+            arch: x86_64
+    runs-on: ${{ matrix.os }}
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: "0"
+      PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v6.1.0
+        id: sdk-cache
+        with:
+          path: ${{ runner.temp }}/steamaudio.zip
+          key: steam-audio-sdk-${{ runner.os }}-${{ env.NATIVE_SDK_VERSION }}-${{ env.NATIVE_SDK_SHA256 }}
+      - name: Fetch Steam Audio SDK
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: >-
+          .github/scripts/fetch-sdk-asset.sh
+          "https://github.com/ValveSoftware/steam-audio/releases/download/v$NATIVE_SDK_VERSION/steamaudio_$NATIVE_SDK_VERSION.zip"
+          "$NATIVE_SDK_SHA256" "$RUNNER_TEMP/steamaudio.zip"
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          key: sdk-integration-sdk-${{ env.NATIVE_SDK_VERSION }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Check arch and unpack SDK
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          test "$(uname -m)" = "$EXPECTED_ARCH"
+          # cache から復元した zip も、展開する前に照合する。
+          echo "$NATIVE_SDK_SHA256  $RUNNER_TEMP/steamaudio.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/steamaudio.zip" -d "$RUNNER_TEMP/sdk"
+      - name: Run SDK integration
+        run: >-
+          .github/scripts/sdk-integration.sh
+          "$RUNNER_TEMP/sdk/steamaudio" "$RUNNER_TEMP/sdk-logs" "$RUNNER_TEMP/steamaudio.zip"
+      - uses: actions/upload-artifact@v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: sdk-integration-${{ runner.os }}-${{ runner.arch }}
+          path: ${{ runner.temp }}/sdk-logs
+          if-no-files-found: error
+          retention-days: 30
   rust-coverage:
     # 行カバレッジを測る。閾値はまだ設けず、lcov と要約を出すだけにする。
     # Tauri（src-tauri）は WebView とフロントのビルドが要るので外し、default-members の crate を測る。
@@ -298,6 +357,7 @@ jobs:
       - changes
       - frontend
       - rust
+      - sdk-integration
       - rust-coverage
       - rust-msrv
       - rust-deny

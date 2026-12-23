@@ -29,6 +29,8 @@ live を Go としない理由は 3 つある。(1) 測定は共有コンテナ�
 
 **共有コンテナであり、基準実機ではない。** 絶対値は参考値で、特に最大値と p99 の揺れは他のテナントの影響を受けうる。**macOS arm64 は未測定**で、Apple Silicon の値はここから推定しない。
 
+注: この文書の実測値は、補間が **bilinear** のときに測ったもの。その後、arm64 の不具合（`docs/spikes/steam-audio-arm64.md` の 6.8）を避けるためアプリは nearest に変えた。nearest の処理時間は、この文書では未測定。
+
 ## 3. 計測方法
 
 実装は `crates/spatial-dsp/examples/dsp_bench.rs`（feature `steam-audio` が必須。ない環境ではビルド対象から外れる）と、SDK に依存しない `spatial_dsp::bench`（統計、JSON、計測ループ）。
@@ -50,7 +52,7 @@ cargo run --release -p spatial-dsp --features steam-audio --example dsp_bench --
 - 統計: p50 / p95 / p99 / 最大は nearest-rank。RTF = `process` の呼出し時間の合計 / 音声の秒数。headroom = `1 - p99 / budget`。budget = `frames / 48000`（128 / 256 / 512 / 1024 で約 2.667 / 5.333 / 10.667 / 21.333 ms）。「steady 全体」は 5 反復の全 block（128 frames で 56250 block）をまとめた値。
 - Rust の allocation: 別の processor と別の試行で、global allocator に数えさせる。`prepare` と、warm-up から 1 反復の steady までを別に数える。
 - JSON には、環境、commit、Rust と SDK の版と hash、データの識別子、timestamp、反復ごとの統計と block 時間の生データ（約 1.1 MB）を入れる。取得できない項目は `null` と `<key>_unavailable_reason` にする。**生の JSON は大きいので commit しない。** この文書は要約。
-- CI は SDK を持たないので、この example はビルドされない。CI で検査するのは、統計、JSON、計測ループ（ダミーの processor を使う）の単体テストで、**性能の閾値は CI の合否に使わない**。
+- CI の `rust` ジョブは SDK を持たないので、この example をビルドしない。`sdk-integration` ジョブは SDK を取得して実行し、JSON を artifact に残す（10 節）。CI で検査するのは、統計、JSON、計測ループ（ダミーの processor を使う）の単体テストで、**性能の閾値は CI の合否に使わない**。
 
 ## 4. 実行したコマンドと回数
 
@@ -126,3 +128,13 @@ debug ビルド（256 frames、1 反復 10 秒、初期化 3 回）の p99 は 1
 - process 起動直後の cold（初回ロード）、長時間の連続処理、複数 process の同時実行。
 - 出力の聴感（計測は finite と frames の検査だけ。HRTF の正しさは #19 の契約テストで確認した範囲）。
 - CI の rustc 1.100 での clippy（ローカルは 1.97.0）。
+
+## 10. macOS arm64 の結果の書き込み場所（未実測）
+
+`sdk-integration` ジョブは `--blocks 128,256,512,1024 --runs 5` で測り、`benchmark.json` を artifact に残す。runner は仮想環境なので、この値では live 準備の可否を決めない。判定は、基準実機（Apple Silicon、OS / CPU / RAM / commit を記録）で同じコマンドを実行して行う。
+
+| 項目 | macOS arm64 runner（参考値） | 基準実機（判定に使う） |
+|---|---|---|
+| 実行日、commit、OS / CPU / RAM | 未実測 | 未実測 |
+| 256 frames の p99 と予算比、予算超過の block 数 | 未実測 | 未実測 |
+| live 準備の可否 | 判定しない | 未実測 |

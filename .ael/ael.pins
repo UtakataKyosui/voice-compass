@@ -1,5 +1,12 @@
 {
   "entities": {
+    "invariant.sdk_integration_uses_pinned_sdk": {
+      "verifier_files": {
+        ".github/scripts/fetch-sdk-asset.test.mjs": {
+          "content_hash": "0146132b0bf12103deb817ab390740142b082a70ee21396023d79da1234fd9e7"
+        }
+      }
+    },
     "component.desktop_shell": {
       "signatures": {
         "src-tauri::src::lib::run": {

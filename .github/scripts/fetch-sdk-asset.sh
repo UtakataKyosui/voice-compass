@@ -6,7 +6,7 @@
 #
 # 不一致、取得失敗、arch 不一致はすべて明示的に失敗する。最新版などへのフォールバックはしない。
 # 第三者再配布条件を確認済みの SDK だけをこのスクリプトで取得する。build.rs で暗黙にダウンロードしない。
-# SDK は未採用のため、現時点ではどの job からも呼ばない（#19 の native backend 追加 PR で SDK job に使う）。
+# ci.yml の sdk-integration job が使う（採用の判定は docs/adr/0001-hrtf-engine.md。この取得は配布ではない）。
 set -euo pipefail
 
 if [[ $# -ne 3 ]]; then
@@ -14,7 +14,8 @@ if [[ $# -ne 3 ]]; then
   exit 2
 fi
 url=$1
-expected=${2,,}
+# macOS の /bin/bash（3.2）には ${2,,} がないので tr で小文字にする。
+expected=$(printf '%s' "$2" | tr 'A-F' 'a-f')
 dest=$3
 
 if [[ ! "$expected" =~ ^[0-9a-f]{64}$ ]]; then
@@ -31,7 +32,12 @@ tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT
 curl --fail --silent --show-error --location --output "$tmp" "$url"
 
-actual=$(sha256sum "$tmp" | cut -d' ' -f1)
+# macOS には sha256sum がないことがあるので shasum に切り替える。
+if command -v sha256sum >/dev/null 2>&1; then
+  actual=$(sha256sum "$tmp" | cut -d' ' -f1)
+else
+  actual=$(shasum -a 256 "$tmp" | cut -d' ' -f1)
+fi
 if [[ "$actual" != "$expected" ]]; then
   echo "error: SHA-256 が一致しません。別バージョンへはフォールバックしません。" >&2
   echo "  url:      $url" >&2

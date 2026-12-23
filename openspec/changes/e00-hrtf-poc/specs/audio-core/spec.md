@@ -64,6 +64,10 @@ audio-core SHALL 正面・左・右の 3 方向を指定でき、方向に応じ
 - **WHEN** 正面を指定してインパルスを処理する
 - **THEN** 左右のエネルギー差は左方向のときより小さい
 
+#### Scenario: 耳間時間差が失われない
+- **WHEN** 対応するどの OS/arch でも、左または右を指定してインパルスを処理する
+- **THEN** 左右の応答の peak は別の frame にあり、音源に近い耳の peak が先にある
+
 ### Requirement: 再現可能な fixtures
 fixtures は生成手順と manifest から再生成でき、同じ manifest からは同じ内容（SHA-256 が一致）が得られなければならない (MUST)。
 
@@ -84,3 +88,18 @@ audio-core MUST Tauri と UI に依存せず、単体でビルドとテストが
 #### Scenario: 単体テスト
 - **WHEN** Tauri 用のシステムライブラリがない環境で audio-core のテストを実行する
 - **THEN** ビルドとテストが成功する
+
+### Requirement: 実 SDK での統合検査
+CI は、固定した版と SHA-256 の Steam Audio SDK を取得し、macOS arm64 と Linux x64 で smoke、実エンジンのテスト、ベンチマークを実行しなければならない (MUST)。mock だけの検査や runner の結果を、基準実機の合格や主観評価の代わりにしてはならない (MUST NOT)。
+
+#### Scenario: hash が一致しない SDK
+- **WHEN** 取得した SDK の SHA-256 が固定した値と違う
+- **THEN** 別の版に切り替えずに失敗し、smoke とテストを実行しない
+
+#### Scenario: arch が違う環境
+- **WHEN** macOS の x86_64（Rosetta を含む）で smoke を実行する
+- **THEN** 失敗を返し、arm64 の結果として記録しない
+
+#### Scenario: ログを残す
+- **WHEN** 統合検査が成功または失敗で終わる
+- **THEN** OS、CPU、commit、SDK の版と hash、stdout、stderr、機械判定がログに残る。機械判定は Go / No-Go の判断ではないと書く

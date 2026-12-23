@@ -9,6 +9,7 @@
 
 - [ ] 2.1 Steam Audio 4.8.1 の arm64 spike とログ（#18）
 - [ ] 2.2 比較 ADR `docs/adr/0001-hrtf-engine.md`（#20）
+- [x] 2.3 smoke を script にし、実 SDK の統合検査の job を CI に足す（#40。macOS arm64 の結果の記録は 2.1 と 3.x に残る）
 
 ## 3. PoC と測定
 

@@ -257,6 +257,19 @@ impl Drop for BufferGuard {
     }
 }
 
+/// HRTF の補間方式。全プラットフォームで NEAREST（最も近い測定点の HRTF をそのまま使う）にする。
+///
+/// 4.8.1 は arm64 で BILINEAR の位相が失われ、耳間時間差（ITD）が 0 になる。
+/// `core/src/core/neon_float4.h` の `round` が ±0.5 を足すだけで丸めないため
+/// （上流 Issue: ValveSoftware/steam-audio #581）。NEAREST は `spatial_blend` が 1.0 なら
+/// この経路を通らない。arm64 だけを変えると、Linux の CI が製品と違う経路を試すので揃える。
+/// 代わりに、方向を動かすと HRTF は測定点の単位で切り替わる。
+///
+/// BILINEAR へ戻す条件: 上流が直った SDK に上げ、BILINEAR にしても ITD の試験
+/// （`engine_left_and_right_differ_with_correct_ild_and_itd_sign`）が arm64 で通ること。
+/// 戻すときは、NEAREST を前提にする `engine_uses_the_nearest_measured_direction` も見直す。
+const HRTF_INTERPOLATION: sys::IPLHRTFInterpolation = sys::IPL_HRTFINTERPOLATION_NEAREST;
+
 /// context、内蔵 HRTF、binaural effect、入出力の staging buffer を所有する。
 ///
 /// field の宣言順は、drop 順（作成の逆順）を決めるので入れ替えない。
@@ -325,7 +338,7 @@ impl Engine {
                 y: direction[1],
                 z: direction[2],
             },
-            interpolation: sys::IPL_HRTFINTERPOLATION_BILINEAR,
+            interpolation: HRTF_INTERPOLATION,
             spatial_blend: 1.0,
             hrtf: self.hrtf.0,
             peak_delays: ptr::null_mut(),

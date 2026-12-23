@@ -77,7 +77,7 @@ SDK の既存の方向補間と tail API を再利用し、独自 DSP の保守�
 
 実機の記録は `docs/spikes/steam-audio-arm64.md`（#18、別 PR で追加予定）に残る。この ADR は、その記録が出てから更新する。初期化だけの成功は Go にしない。
 
-公式が Apple Silicon を保証しているかも、まだ区別できていない。#18 には「公式 4.6.0 release の Wwise 統合に Apple Silicon の記載がある」と書かれているが、v4.6.0 と v4.8.1 のリリースノートは取得できておらず、記述は未確認。仮に記載があっても、C API 配布物の検証の代用にはしない。arm64 slice が配布物に入っていることは確認できたが、それは公式保証の証拠ではない。
+公式が Apple Silicon を保証しているとは確認できていない。v4.6.0 のリリースノートの Apple Silicon の記述は Wwise plugin についてのもので、v4.8.1 のリリースノートには言及がなく、C API の文書が挙げる macOS は 64-bit Intel だけだった（`docs/spikes/steam-audio-arm64.md` の 4.1）。arm64 slice が配布物に入っていることは確認できたが、それは公式保証の証拠ではない。CI の `sdk-integration` job（macOS arm64 runner）の結果は同書の 6.7 に書く。
 
 #### 配布条件
 
@@ -100,7 +100,7 @@ SDK の既存の方向補間と tail API を再利用し、独自 DSP の保守�
 数値の見積もりは持っていない。分かっている範囲は次のとおり。
 
 - C API の binaural effect を FFI で包む。SDK の `IPLAudioBuffer`（deinterleaved）などの型は FFI adapter の中に閉じる（`docs/AUDIO_PIPELINE.md` の 1 節）。
-- HRTF の補間（`NEAREST` / `BILINEAR`）と tail は SDK が提供する。独自の補間や tail 管理を書かなくてよい。
+- HRTF の補間（`NEAREST` / `BILINEAR`）と tail は SDK が提供する。独自の補間や tail 管理を書かなくてよい。ただし 4.8.1 の `BILINEAR` は arm64 で ITD が失われるので、`NEAREST` を使う（下のリスク）。
 - `Apply` は in-place 不可、入力は 1 または 2ch、出力は 2ch。Voice Compass の入力は mono なので、そのまま使える。
 - `steam-audio-sys` crate は #19 で追加する。この PR（#20）では追加しない。
 - 動的ライブラリの同梱と `@rpath` の設定が、Tauri のパッケージングで必要になる。実機で未確認。
@@ -119,6 +119,10 @@ SDK の既存の方向補間と tail API を再利用し、独自 DSP の保守�
 - 実機で `dlopen` や初期化に失敗する。
 - 処理が失敗する、または tail が期待どおりにならない。
 - 署名や third-party の条件で、配布が成立しない。
+
+追記したリスク（状態は変えない）:
+
+- 4.8.1 の `BILINEAR` は arm64 で耳間時間差（ITD）が失われる（上流 Issue: [ValveSoftware/steam-audio #581](https://github.com/ValveSoftware/steam-audio/issues/581)。GitHub Actions macos-15 での実測でも ITD は 0 frames）。全プラットフォームで `NEAREST` を使って避ける。方向の切替が測定点の単位になり、動く音源の聴感は未評価。上流が直った SDK で `BILINEAR` の ITD が arm64 で確かめられたら、戻すことを検討する（`docs/spikes/steam-audio-arm64.md` の 6.8）。
 
 現時点で棄却はしていない。
 
@@ -259,7 +263,7 @@ A が No-Go で B に移った場合、この表は B 用に書き換える。�
 - A の CPU、メモリ、初期化時間。
 - B の CPU、メモリ、初期化時間（実装していないため全て未測定）。
 - A の asset の全一覧と公式 checksum の有無。
-- v4.6.0 と v4.8.1 のリリースノートの記述（Apple Silicon の公式保証の有無）。
+- Apple Silicon の公式保証。リリースノートと C API の文書は確認した（`docs/spikes/steam-audio-arm64.md` の 4.1）。C API の配布物を保証する記述は見つかっていない。
 - arm64 slice の IPP と Embree の同梱、コード署名の種類、notarization の状態。
 - NOTICE と `TRADEMARK_RIGHTS.md` の内容。
 - B の HRIR データ（データセット名、取得 URL、hash、再配布条件、測定点、左右順、サンプルレート、原点と軸）。
@@ -268,7 +272,7 @@ A が No-Go で B に移った場合、この表は B 用に書き換える。�
 ## 8. 参照
 
 - Steam Audio v4.8.1: <https://github.com/ValveSoftware/steam-audio/releases/tag/v4.8.1>
-- Steam Audio v4.6.0（補足、内容は未確認）: <https://github.com/ValveSoftware/steam-audio/releases/tag/v4.6.0>
+- Steam Audio v4.6.0（補足、内容は `docs/spikes/steam-audio-arm64.md` の 4.1）: <https://github.com/ValveSoftware/steam-audio/releases/tag/v4.6.0>
 - Binaural effect の C API: <https://valvesoftware.github.io/steam-audio/doc/capi/binaural-effect.html>
 - `docs/AUDIO_PIPELINE.md`（#17）
 - `docs/spikes/steam-audio-arm64.md`（#18、別 PR で追加予定）
