@@ -1,8 +1,10 @@
 //! Tauri、cpal、hound などに依存しない音声処理のコア。
 
 pub mod fixtures;
+pub mod peak;
 pub mod processor;
 
+pub use peak::{SAMPLE_PEAK_CEILING, limit_sample_peak};
 pub use processor::{
     AudioError, AudioProcessor, ErrorCode, FlushResult, FlushStatus, Params, Timing,
 };
