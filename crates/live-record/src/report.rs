@@ -66,6 +66,9 @@ pub enum FailureCause {
     DiskFull,
     /// 書き込む権限がない。
     PermissionDenied,
+    /// ライブ経路の異常（切断など）で止められた（[`crate::RecordStopper::interrupt`]）。
+    /// 異常の内容は呼び出し側がライブ経路から得る。
+    Interrupted,
     /// 分割先や確定先に、録音中に別のファイルができた。
     OutputExists,
     /// ほかの読み書きの失敗。

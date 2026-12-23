@@ -1,0 +1,20 @@
+[package]
+name = "live-capture"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+description = "ライブ経路の出力を録音へつなぐ（Issue #99、E-06）。Tauri には依存しない"
+
+[dependencies]
+audio-core.workspace = true
+live-audio.workspace = true
+live-record.workspace = true
+
+[dev-dependencies]
+audio-io.workspace = true
+hound = "3.5.1"
+tempfile.workspace = true
+
+[lints]
+workspace = true

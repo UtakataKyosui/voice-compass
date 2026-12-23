@@ -12,6 +12,8 @@ use ringbuf::traits::{Consumer, Producer, Split};
 use ringbuf::{HeapCons, HeapProd, HeapRb};
 use spatial_dsp::ramp::PositionRamp;
 
+use crate::tap::TapReceiver;
+
 /// snapshot の queue の容量。worker は最後の 1 件だけを使うので、少数でよい。
 pub const SETTINGS_QUEUE_CAPACITY: usize = 4;
 
@@ -96,6 +98,8 @@ pub struct SettingsSender {
 /// worker 側。
 pub struct SettingsReceiver {
     queue: HeapCons<Snapshot>,
+    // 制御側から worker へ渡すもう 1 つの口。worker は作るときに取り出す。
+    tap: Option<TapReceiver>,
 }
 
 impl std::fmt::Debug for SettingsSender {
@@ -123,7 +127,10 @@ pub fn settings_queue() -> (SettingsSender, SettingsReceiver) {
             pending: None,
             version: 0,
         },
-        SettingsReceiver { queue: consumer },
+        SettingsReceiver {
+            queue: consumer,
+            tap: None,
+        },
     )
 }
 
@@ -163,6 +170,15 @@ impl SettingsSender {
 }
 
 impl SettingsReceiver {
+    /// 出力の分岐先の受け渡しを持たせる。
+    pub(crate) fn set_tap(&mut self, tap: TapReceiver) {
+        self.tap = Some(tap);
+    }
+
+    pub(crate) fn take_tap(&mut self) -> Option<TapReceiver> {
+        self.tap.take()
+    }
+
     /// queue の最後の snapshot を取り出す。なければ `None`。確保もロックもしない。
     pub fn latest(&mut self) -> Option<Snapshot> {
         let mut latest = None;

@@ -145,6 +145,37 @@ pub struct StreamSpec {
     pub sample_type: SampleType,
 }
 
+/// 既知の仮想ループバックデバイスの ID（cpal の `<host>:<id>`）。
+///
+/// `BlackHole` の公式のインストーラーが作るチャネル数（2、16、64、128、256）の `CoreAudio` の UID
+/// （`BlackHole<ch>ch_UID`。v0.7.1 の `BlackHole.c` と `create_installer.sh`）。実機では未確認。
+pub const KNOWN_LOOPBACK_DEVICE_IDS: [&str; 5] = [
+    "coreaudio:BlackHole2ch_UID",
+    "coreaudio:BlackHole16ch_UID",
+    "coreaudio:BlackHole64ch_UID",
+    "coreaudio:BlackHole128ch_UID",
+    "coreaudio:BlackHole256ch_UID",
+];
+
+/// 入力と出力が、同じ [`KNOWN_LOOPBACK_DEVICE_IDS`] のデバイスなら拒否する（Issue #99、
+/// e06-record-routing の D9）。名前では判定しない。
+///
+/// 検知できるのはこの場合だけである。一覧にない仮想デバイス、独自にビルドした `BlackHole`、
+/// Aggregate Device や Multi-Output Device を通す経路、別の ID の組（OBS のモニタ、配線）で
+/// できるループは検知できない。物理の全二重インターフェースは、ID が同じでも拒否しない。
+///
+/// # Errors
+///
+/// 拒否するとき [`LiveError::OutputLoop`]。
+pub fn check_output_loop(input_id: &str, output_id: &str) -> Result<(), LiveError> {
+    if input_id == output_id && KNOWN_LOOPBACK_DEVICE_IDS.contains(&input_id) {
+        return Err(LiveError::OutputLoop {
+            id: output_id.to_owned(),
+        });
+    }
+    Ok(())
+}
+
 /// 指定したデバイスか、ID の指定がなければ一覧の先頭の既定デバイスを選ぶ。
 ///
 /// # Errors
