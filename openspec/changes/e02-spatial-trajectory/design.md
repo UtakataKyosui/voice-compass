@@ -59,6 +59,15 @@ block ごとに `block_index`、`start_frame`、`time_s`、`azimuth_deg`、`elev
 ### D8. エラーはフィールドと理由で返す
 軌跡の検証エラーは `keyframes[2].time_s` のような JSON パスと理由（`not_strictly_increasing`、`out_of_range`、`not_finite` など）を持つ。並べ替えや clamp はしない。CLI は E-01 の分類に合わせて終了コード 2 を返す。
 
+### D9. schema v1 は厳格に読む（実装時の判断、要レビュー）
+- 未知の field と、同じ object 内の重複 field は拒否する。却下: 無視する案と後の値で上書きする案。綴りの誤りや二重指定に気づけず、書いた内容と違う音になる
+- `schema_version` が 1 以外の整数は `unsupported_schema_version`。整数でない値は `invalid_type`。版は他の field より先に検査する
+- 型へ直接 deserialize せず、JSON の値をたどって検査する。`keyframes[0].distance_m` のような位置を返すため
+- `NaN`、`Infinity`、`1e999` は JSON として読めないので、位置は `$`、理由は `invalid_json` と行・列。`1e39` のように `f32` に収まらない値は、field の位置と `not_finite`
+- 負の時刻は、先頭のキーでは `first_time_not_zero`、2 つ目以降では `not_strictly_increasing`
+- 終端の検査は、読み込みと分けた `ensure_within(input_frames)` にする。`time_s == input_frames / 48000` は受け付ける（終端より「後」だけを拒否）。判定に使う長さは tail を含まない入力長。却下: tail を含む出力長にする案。#9 の「ファイル終端」は入力の終端と読む
+- crate の依存は `audio-core`、`serde`、`serde_json` だけ
+
 ## Risks / Trade-offs
 
 - block 先頭での評価は、block 長 1024 frames（約 21ms）単位の階段状の位置変化になる。HRTF エンジンの補間が弱いとクリックが出うる。#19 の検証結果によっては block 内の補間を足す必要がある
@@ -72,7 +81,5 @@ block ごとに `block_index`、`start_frame`、`time_s`、`azimuth_deg`、`elev
 - 位置ログの既定の出力先と、`--position-log` を省いたときにログを書くか。#9 は「残す」とだけ定める
 - 再現用の軌跡をログと一緒にコピーするか、実行レポートに SHA-256 を書くだけにするか
 - 軌跡 JSON のファイルサイズやキー数の上限
-- `schema_version` が 1 以外のときのエラー名と、未知のフィールドを拒否するか無視するか
 - ライブ ramp の実装場所（E-03 #10 のリアルタイム経路が未着手のため、ramp の型だけを先に `spatial-dsp` に置くか、#10 に回すか）
 - 聴感テストの評価票の形式（Markdown の表か CSV か）と、結果を置く場所
-- ファイル終端後のキーの判定に使う長さ（入力フレーム数か、tail を含む出力フレーム数か）。#9 の「ファイル終端」を入力長と読む前提で書いている

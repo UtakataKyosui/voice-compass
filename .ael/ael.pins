@@ -167,6 +167,56 @@
           "body_hash": "a211189933ed35b217da206e223de9c8542d80a3212b1821b0e9f45e2522e84d"
         }
       }
+    },
+    "operation.trajectory::ensure_within": {
+      "signatures": {
+        "crates::trajectory::src::lib::Trajectory::ensure_within": {
+          "file": "crates/trajectory/src/lib.rs",
+          "signature_hash": "3e0814bd5631a22f8902d721c31a21ec9484475ff6a93c6a14a4f05ae344d696"
+        }
+      },
+      "verifier_symbols": {
+        "crates::trajectory::tests::parse::keys_after_the_end_of_the_input_are_rejected": {
+          "file": "crates/trajectory/tests/parse.rs",
+          "signature_hash": "fadd497239b1bfbbf8649ab6027d4c48107e4cbad56fac6fc28065ed58bc4f38",
+          "body_hash": "4409723bd986bae6f01bf41d42130e47019455c454be9f9b966e8deefe65a7e1"
+        }
+      }
+    },
+    "operation.trajectory::parse": {
+      "signatures": {
+        "crates::trajectory::src::lib::Trajectory::parse": {
+          "file": "crates/trajectory/src/lib.rs",
+          "signature_hash": "8d454024ae1c36dcba0b6c9197e03ad200e4877e33cb66f84abafdb0e6a5c7f3"
+        }
+      },
+      "verifier_symbols": {
+        "crates::trajectory::tests::parse::invalid_positions_are_rejected_with_the_field": {
+          "file": "crates/trajectory/tests/parse.rs",
+          "signature_hash": "32e4c9dcb29ca0937b1cb7949bd88cb157c2db55d7feac4312c5a9f9945a1abe",
+          "body_hash": "3c09bbcb0cca78173de9a73ae70e57d50b64dafd36a470f4fd7e0750bee97146"
+        },
+        "crates::trajectory::tests::parse::invalid_times_are_rejected_with_the_field": {
+          "file": "crates/trajectory/tests/parse.rs",
+          "signature_hash": "4ed305ca6af7483eaee8e6f36d1f9d959a03d2b9dbd1ce4564d2424d03da867c",
+          "body_hash": "0786c046bb3f5408d33aa129a181560cca56dc2ca07f28e645a14a87a1204bc8"
+        },
+        "crates::trajectory::tests::parse::schema_violations_are_rejected_with_the_field": {
+          "file": "crates/trajectory/tests/parse.rs",
+          "signature_hash": "729f07de7eb7141a55b035345640d306b7903b3d5fa439ca7d7735c0a3da695b",
+          "body_hash": "966c6430a4e83677dee54e82925615f46fcb471df2dd021103e6cb5afb93e6db"
+        },
+        "crates::trajectory::tests::parse::the_example_of_the_epic_is_read": {
+          "file": "crates/trajectory/tests/parse.rs",
+          "signature_hash": "cc53b4fb7a1e50e3befb7d058d7735aa7acfd4c890cb67ad823dccdccb410923",
+          "body_hash": "7531ee0f04c0dc8dcbdbf151d8c59992802937a43aaa2ca3e845b47077c2b8d9"
+        },
+        "crates::trajectory::tests::parse::the_order_of_keys_is_never_changed": {
+          "file": "crates/trajectory/tests/parse.rs",
+          "signature_hash": "4c0481d18652558639bd31f1764539caa02bdae73b3049bf2cdb0e65c1b2cbd6",
+          "body_hash": "f7005b3fa1625470ffb6241cfe13dd814b37c1094bb7ebaabd3c48928577eac5"
+        }
+      }
     }
   }
 }

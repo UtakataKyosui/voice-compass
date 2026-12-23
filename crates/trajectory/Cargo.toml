@@ -1,0 +1,15 @@
+[package]
+name = "trajectory"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+description = "音源の軌跡 JSON schema v1 の読み込み、検証、補間（Issue #9）"
+
+[dependencies]
+audio-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

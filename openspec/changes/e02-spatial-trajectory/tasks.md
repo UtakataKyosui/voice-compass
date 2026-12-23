@@ -8,8 +8,8 @@
 
 ## 2. 軌跡（trajectory）
 
-- [ ] 2.1 `crates/trajectory` を作り workspace に追加する（serde、serde_json）（#54）
-- [ ] 2.2 schema v1 の読み込みと検証。JSON パスと理由付きのエラー、順不同を並べ替えない（#54）
+- [x] 2.1 `crates/trajectory` を作り workspace に追加する（serde、serde_json）（#54）
+- [x] 2.2 schema v1 の読み込みと検証。JSON パスと理由付きのエラー、順不同を並べ替えない（#54）
 - [ ] 2.3 方位の最短角度補間（180° は正方向）、仰角・距離の線形補間、最終キー以降の保持（#55）
 - [ ] 2.4 block 先頭の時刻（フレーム番号 / 48000）での評価（#55）
 

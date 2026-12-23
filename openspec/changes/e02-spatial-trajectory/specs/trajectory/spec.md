@@ -34,6 +34,21 @@
 - **WHEN** `distance_m` が 0 のキーを含む JSON を読む
 - **THEN** そのキーの `distance_m` と理由付きのエラーを返す
 
+#### Scenario: 非有限値
+- **WHEN** `f32` に収まらない `distance_m`（1e39）のキーを含む JSON を読む
+- **THEN** そのキーの `distance_m` と `not_finite` のエラーを返す
+
+### Requirement: schema v1 にない内容の拒否
+システムは未知の field、同じ object 内の重複 field、型の違う値を、JSON の中の位置と理由を付けて拒否しなければならない（SHALL）。無視や上書きをしてはならない（MUST NOT）。
+
+#### Scenario: 未知の field
+- **WHEN** キーに `ease` という field がある JSON を読む
+- **THEN** `keyframes[0].ease` と `unknown_field` のエラーを返す
+
+#### Scenario: 重複 field
+- **WHEN** 1 つのキーに `distance_m` が 2 回ある JSON を読む
+- **THEN** `keyframes[0].distance_m` と `duplicate_field` のエラーを返す
+
 ### Requirement: 順不同を並べ替えない
 システムは時刻が昇順でない軌跡を並べ替えて受け付けてはならない（MUST NOT）。最初に順序が崩れたキーのフィールドと理由を返さなければならない（SHALL）。
 
@@ -43,6 +58,10 @@
 
 ### Requirement: ファイル終端後のキーの拒否
 システムは入力ファイルの長さ（入力フレーム数 / 48000 秒）より後の時刻を持つキーを拒否しなければならない（SHALL）。
+
+#### Scenario: 終端ちょうどのキー
+- **WHEN** 4 秒の入力に、`time_s` が 4 のキーを含む軌跡を指定する
+- **THEN** 受け付ける
 
 #### Scenario: 終端を越えるキー
 - **WHEN** 3 秒の入力に、`time_s` が 4 のキーを含む軌跡を指定する
