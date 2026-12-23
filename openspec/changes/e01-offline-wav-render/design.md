@@ -30,6 +30,8 @@
 
 ### D3. ブロック長 1024 frames と tail
 読み出しは 1024 frames ずつ。最後のブロックは 0 で埋め、`flush` で tail を取り出す。trim は入力長で切る。長さの数え方は #17 の契約に合わせ、レンダリングのループ側でだけ計算する。
+- 変換ループは `voice-compass-cli` の lib target の `convert` module に置き、CLI の引数とレポートから分ける（#91 で `crates/offline-render` へ移す）。lib target は試験と整理のためで、他の crate からは使わない。
+- 実装時の判断（要レビュー）: `flush` の上限は #17 の 2 秒（96,000 frames）とする。後の DSP chain（#74）で長い tail が要るときは見直す。
 
 ### D4. 出力は一時ファイル → rename
 同じディレクトリに一時ファイルを作り、`WavWriter::finalize` 成功後に rename する。失敗時は一時ファイルを消す。同一パスは正規化したパスと、unix では device と inode で比べる。

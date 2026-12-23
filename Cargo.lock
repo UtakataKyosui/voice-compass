@@ -3961,6 +3961,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "voice-compass-cli"
+version = "0.1.0"
+dependencies = [
+ "audio-core",
+ "audio-io",
+]
+
+[[package]]
 name = "vswhom"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

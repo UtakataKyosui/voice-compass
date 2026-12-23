@@ -18,8 +18,16 @@
 - **WHEN** 1、1023、1024、1025 frames の入力を変換する
 - **THEN** 入力のどのフレームも欠落せず、出力長はそれぞれ tail モードの長さ契約に一致する
 
+#### Scenario: 遅延の補償
+- **WHEN** 純粋遅延 L が 0 より大きい processor で変換する
+- **THEN** 出力の先頭 L frames を除き、入力と出力の時間軸が揃う
+
+#### Scenario: flush が必要な長さを出さない
+- **WHEN** processor の `flush` が必要な長さに達する前に完了する、1 frame も出さない、または 2 秒を超える
+- **THEN** 繰り返し続けず、DSP の失敗にする
+
 ### Requirement: tail モード
-システムは `--tail preserve|trim` を受け付け、既定を preserve にしなければならない（SHALL）。preserve は入力長に HRTF の tail を足した長さ、trim は入力長と同じ長さを出力する。長さの定義は #17（`docs/AUDIO_PIPELINE.md`）の契約に従う。
+システムは `--tail preserve|trim` を受け付け、既定を preserve にしなければならない（SHALL）。preserve は入力長に HRTF の tail を足した長さ、trim は入力長と同じ長さを出力する。`tail_frames` は出力で入力長の後ろに足した長さで、trim では 0 とする。長さの定義は #17（`docs/AUDIO_PIPELINE.md`）の契約に従う。
 
 #### Scenario: preserve
 - **WHEN** 10 秒の入力を `--tail preserve` で変換する
@@ -27,7 +35,7 @@
 
 #### Scenario: trim
 - **WHEN** 10 秒の入力を `--tail trim` で変換する
-- **THEN** `output_frames` は `input_frames` に等しい
+- **THEN** `output_frames` は `input_frames` に等しく、`tail_frames` は 0 である
 
 ### Requirement: 出力ゲイン
 システムは `--gain-db` を受け付け、既定を -6dB、許可範囲を -60〜0dB にしなければならない（SHALL）。
