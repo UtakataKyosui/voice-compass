@@ -5,8 +5,8 @@
 #   EXPECTED_ARCH を設定すると、`uname -m` がその値と一致しない場合に失敗する。
 #
 # 不一致、取得失敗、arch 不一致はすべて明示的に失敗する。最新版などへのフォールバックはしない。
-# 第三者再配布条件を確認済みの SDK だけをこのスクリプトで取得する。build.rs で暗黙にダウンロードしない。
-# ci.yml の sdk-integration job が使う（採用の判定は docs/adr/0001-hrtf-engine.md。この取得は配布ではない）。
+# 利用条件を docs/licenses/ledger.json に記録した SDK だけをこのスクリプトで取得する。build.rs で暗黙に
+# ダウンロードしない。ci.yml の sdk-integration job（検査）と package.yml（macOS の配布物への同梱）が使う。
 set -euo pipefail
 
 if [[ $# -ne 3 ]]; then

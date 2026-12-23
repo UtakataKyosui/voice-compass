@@ -78,8 +78,14 @@ describe("リポジトリの台帳", () => {
   it("同梱用に写した SDK の THIRDPARTY.md は、台帳に記録した zip 内のファイルと同じ", () => {
     const ledger = JSON.parse(readFileSync(path.join(repo, "docs/licenses/ledger.json"), "utf8"));
     const sdk = ledger.entries.find((entry) => entry.id === "steam-audio-sdk");
-    const recorded = sdk.files.find((file) => file.path === "THIRDPARTY.md").sha256;
+    const recorded = sdk.referenceFiles.find((file) => file.path === "THIRDPARTY.md").sha256;
     expect(sha256(path.join(repo, "docs/licenses/texts/steam-audio-THIRDPARTY.md"))).toBe(recorded);
+  });
+
+  it("同梱する libphonon と内蔵 HRTF は配布対象で、未確認のままリリース判定を通さない", () => {
+    const errors = checkRepository(repo, { requireConfirmed: true }).join("\n");
+    expect(errors).toContain("steam-audio-sdk");
+    expect(errors).toContain("steam-audio-default-hrtf");
   });
 
   it("素材の種類（SDK、内蔵 HRTF、音源、アイコン、フォント）を記録している", () => {
@@ -110,6 +116,11 @@ describe("check", () => {
   it("notice を手で書き換えると失敗する", () => {
     write("THIRD_PARTY_NOTICES", "手書き\n");
     expect(checkRepository(root).join("\n")).toContain("THIRD_PARTY_NOTICES が台帳と一致しません");
+  });
+
+  it("CRLF の license 本文から作る notice は LF になる", () => {
+    write("license.txt", "1 行目\r\n2 行目\r\n");
+    expect(renderNotices(root, JSON.parse(readFileSync(path.join(root, "docs/licenses/ledger.json"), "utf8")))).not.toContain("\r");
   });
 
   it("未確認の素材は、内容の記録を必須にし、リリース判定では失敗する", () => {

@@ -22,12 +22,12 @@
 |---|---|---|---|
 | アプリアイコン 16 ファイル | する | 未確認 | crates.io の create-tauri-app 4.8.0 の crate を取得し、SHA-256 の一致を確認。商標としての利用条件が未確認 |
 | Geist Variable フォント | する | 確認済み | npm の package 同梱の LICENSE（OFL-1.1）。hash は `pnpm-lock.yaml` の integrity とビルド出力の SHA-256 |
-| Steam Audio SDK | しない | 未確認 | 展開した zip の `THIRDPARTY.md`。SDK 本体はタグの `LICENSE.md`（Apache-2.0）。`texts/Apache-2.0.txt` は同じ license の標準の本文 |
-| Steam Audio の内蔵 HRTF | しない | 未確認 | 元データと利用条件を示す資料が未確認 |
+| Steam Audio SDK | する（macOS の配布物だけ） | 未確認 | 展開した zip の `THIRDPARTY.md`。SDK 本体はタグの `LICENSE.md`（Apache-2.0）。`texts/Apache-2.0.txt` は同じ license の標準の本文 |
+| Steam Audio の内蔵 HRTF | する（libphonon に内蔵） | 未確認 | 元データと利用条件を示す資料が未確認 |
 | 音声 fixture | しない | 確認済み | 本リポジトリの generator が作る。外部音源はない |
 | 追加の HRIR | なし | — | 追加していない。足すときは台帳に `kind: "hrir"` の項目を作る |
 
-配布する素材の未確認は、`check --require-confirmed` が失敗にします。**v1.0 のリリース判定ではこれが通る必要があります。現状は通りません**（アイコン）。
+配布する素材の未確認は、`check --require-confirmed` が失敗にします。**v1.0 のリリース判定ではこれが通る必要があります。現状は通りません**（アイコン、Steam Audio SDK、内蔵 HRTF）。
 
 ## 3. 検査と更新の手順
 
@@ -49,7 +49,7 @@ node .github/scripts/license-notices.mjs check --require-confirmed   # リリー
 | `public/`、`src/`、`src-tauri/icons/` の素材の追加や差し替え | `check` | 台帳の項目と license 本文を足し、`notices` を実行 |
 | フォントの版の更新 | `check`、`check-dist` | 台帳の `version`、`hash`、`files` を更新し、`notices` を実行。`sha256sum` で値を取る |
 | tauri の設定に resource や `externalBin` を追加 | `check` | 台帳に `distributed: true` の項目を足す |
-| 配布物に `libphonon` を入れる | `check-bundle` | `steam-audio-sdk` と `steam-audio-default-hrtf` を `distributed: true` にし、`files` に配布する binary の SHA-256 を書く。署名で hash が変わる場合の扱いは、そのときに決める |
+| SDK の版の更新 | `check-bundle` | `steam-audio-sdk` と `steam-audio-default-hrtf` の版と SHA-256（署名前の `libphonon.dylib`）を更新し、`notices` を実行 |
 | 配布する binary を追加（`vc-render` は登録済み） | `check-bundle`（検査に含める場合） | script の `generated` に binary のパスを足す |
 
 ## 4. 検査していないもの（未確認）

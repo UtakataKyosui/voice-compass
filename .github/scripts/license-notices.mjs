@@ -195,7 +195,9 @@ export function renderNotices(root, ledger) {
     }
     out.push("ファイル:", ...entry.files.map((file) => `  ${file.path}`), "");
     for (const text of entry.licenseTexts) {
-      out.push(readFileSync(path.join(root, text), "utf8").trimEnd(), "");
+      // 本文は取得元の改行のまま置くので、生成物だけ LF にそろえる。CRLF を混ぜると、
+      // git が commit 時に変換して、checkout した notice が生成結果と一致しなくなる。
+      out.push(readFileSync(path.join(root, text), "utf8").replaceAll("\r\n", "\n").trimEnd(), "");
     }
   }
   return `${out.join("\n").trimEnd()}\n`;

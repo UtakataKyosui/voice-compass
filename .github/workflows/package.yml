@@ -6,6 +6,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  # 固定した SDK の版と hash。ci.yml と同じ値にする（.github/scripts/package-workflow.test.mjs が照合する）。
+  NATIVE_SDK_VERSION: "4.8.1"
+  NATIVE_SDK_SHA256: 4a0aa5ec1176f38f0b0993a37c2259d9e86f27e22d5e24f83ec4c3cb9a1d5449
 jobs:
   package:
     strategy:
@@ -39,7 +43,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: package-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-sdk-none
+          key: package-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-sdk-${{ runner.os == 'macOS' && env.NATIVE_SDK_VERSION || 'none' }}
           restore-keys: package-${{ runner.os }}-${{ runner.arch }}-
       - run: vp install --frozen-lockfile
       # 素材の台帳を検査し、依存の notice を lockfile から作る。3 つの notice は配布物の resource に入れる。
@@ -53,11 +57,21 @@ jobs:
       - name: Build the app bundle
         if: runner.os == 'macOS'
         run: vp run tauri build --bundles app --config src-tauri/tauri.notices.conf.json -- --locked
+      # CLI は Steam Audio の HRTF を有効にして作り、libphonon.dylib を同梱する（アプリ本体は使わない）。
+      - name: Fetch Steam Audio SDK
+        if: runner.os == 'macOS'
+        run: >-
+          .github/scripts/fetch-sdk-asset.sh
+          "https://github.com/ValveSoftware/steam-audio/releases/download/v$NATIVE_SDK_VERSION/steamaudio_$NATIVE_SDK_VERSION.zip"
+          "$NATIVE_SDK_SHA256" "$RUNNER_TEMP/steamaudio.zip"
       - name: Build the CLI
         if: runner.os == 'macOS'
         env:
           MACOSX_DEPLOYMENT_TARGET: "14.0"
-        run: cargo build --locked --release -p voice-compass-cli --bin vc-render
+        run: |
+          unzip -q "$RUNNER_TEMP/steamaudio.zip" -d "$RUNNER_TEMP/sdk"
+          STEAM_AUDIO_SDK_DIR="$RUNNER_TEMP/sdk/steamaudio" \
+            cargo build --locked --release -p voice-compass-cli --features steam-audio --bin vc-render
       - run: node .github/scripts/license-notices.mjs check-dist dist
       # 展開して中身を検査できるのは deb と .app だけ。ほかの形式の扱いは docs/licenses/README.md。
       - name: Check notices in the deb
@@ -74,8 +88,22 @@ jobs:
           .github/scripts/package-macos.sh
           target/release/bundle/macos/voice-compass.app
           target/release/vc-render
+          "$RUNNER_TEMP/sdk/steamaudio/lib/osx/libphonon.dylib"
           target/notices/THIRD_PARTY_NOTICES_DEPENDENCIES.txt
           "$RUNNER_TEMP/macos-dist"
+      # SDK を消して環境変数も空にし、archive の中の libphonon.dylib だけで変換できることを確かめる。
+      # 別の Mac での確認の代わりにはならない。
+      - name: Run the packaged CLI without the SDK
+        if: runner.os == 'macOS'
+        run: |
+          cargo run --locked --release -p audio-core --example generate_fixtures -- "$RUNNER_TEMP/fixtures"
+          rm -rf "$RUNNER_TEMP/sdk"
+          mkdir "$RUNNER_TEMP/run"
+          tar -xzf "$RUNNER_TEMP"/macos-dist/vc-render-*.tar.gz -C "$RUNNER_TEMP/run"
+          env -i "$RUNNER_TEMP"/run/vc-render-*/vc-render render \
+            --input "$RUNNER_TEMP/fixtures/impulse_f32.wav" --output "$RUNNER_TEMP/out.wav" --azimuth 90 \
+            | tee "$RUNNER_TEMP/report.json"
+          grep -q '"engine":"steam-audio-4.8.1"' "$RUNNER_TEMP/report.json"
       # 3 OS の matrix は維持する。未対応の capability（native HRTF など）は各 OS で明示的に無効のままにする。
       - uses: actions/upload-artifact@v7.0.2
         with:
