@@ -159,6 +159,14 @@ impl Pipeline {
         Ok(Progress::Running)
     }
 
+    /// 出力、入力の順に止める。worker には停止を指示するだけで、終了は待たない。
+    /// 異常のときに使う。
+    pub fn abort(mut self) {
+        // 異常の後の停止の失敗は、伝える原因を変えない。
+        drop(self.output.handle.stop());
+        drop(self.input.handle.stop());
+    }
+
     /// 出力、入力の順に止めてから worker の終了を待つ。
     ///
     /// # Errors

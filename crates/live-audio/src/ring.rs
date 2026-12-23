@@ -5,7 +5,7 @@
 
 use std::num::NonZeroUsize;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use ringbuf::traits::{Consumer, Observer, Producer, Split};
 use ringbuf::{HeapCons, HeapProd, HeapRb};
@@ -21,12 +21,50 @@ pub const RING_CAPACITY_FRAMES: usize = 4096;
 /// 出力 stream を始める前に出力側の ring へ溜める量（frames）。
 pub const PREFILL_FRAMES: usize = 512;
 
+/// 連続異常とみなす、不足か超過が続いた操作（callback）の回数。
+pub const SUSTAINED_XRUN_CALLBACKS: usize = 10;
+
+/// 連続異常を数える窓（frames）。48kHz の 1 秒。
+const SUSTAINED_WINDOW_FRAMES: u64 = 48_000;
+
+/// 直近の操作が続けて失敗したかを調べる。確保しない。
+#[derive(Debug, Default, Clone, Copy)]
+struct Run {
+    /// 続いている失敗の、直近の各回の frames。
+    frames: [usize; SUSTAINED_XRUN_CALLBACKS],
+    length: usize,
+    next: usize,
+}
+
+impl Run {
+    /// 1 回の操作を記録し、直近 [`SUSTAINED_XRUN_CALLBACKS`] 回がすべて失敗で、その長さの合計が
+    /// 1 秒以内なら `true`。
+    fn observe(&mut self, frames: usize, missing: usize) -> bool {
+        if missing == 0 {
+            self.length = 0;
+            return false;
+        }
+        self.frames[self.next] = frames;
+        self.next = (self.next + 1) % SUSTAINED_XRUN_CALLBACKS;
+        self.length = (self.length + 1).min(SUSTAINED_XRUN_CALLBACKS);
+        let total: u64 = self
+            .frames
+            .iter()
+            .map(|&n| u64::try_from(n).unwrap_or(u64::MAX))
+            .fold(0, u64::saturating_add);
+        self.length == SUSTAINED_XRUN_CALLBACKS && total <= SUSTAINED_WINDOW_FRAMES
+    }
+}
+
 #[derive(Debug, Default)]
 struct Counters {
     overflow_events: AtomicU64,
     overflow_frames: AtomicU64,
     underflow_events: AtomicU64,
     underflow_frames: AtomicU64,
+    // 一度立てたら下ろさない。ring は起動のたびに作り直す。
+    sustained_overflow: AtomicBool,
+    sustained_underflow: AtomicBool,
 }
 
 fn count(events: &AtomicU64, frames: &AtomicU64, missing: usize) {
@@ -56,12 +94,14 @@ pub struct RingStats {
 pub struct FrameProducer<F> {
     inner: HeapProd<F>,
     counters: Arc<Counters>,
+    run: Run,
 }
 
 /// ring の読み出し側。
 pub struct FrameConsumer<F> {
     inner: HeapCons<F>,
     counters: Arc<Counters>,
+    run: Run,
 }
 
 /// ring の容量、queue 深さ、カウンタを、RT でないスレッドから読む。
@@ -99,10 +139,12 @@ pub fn frame_ring<F: Copy + Default + Send + Sync + 'static>(
         FrameProducer {
             inner: producer,
             counters: Arc::clone(&counters),
+            run: Run::default(),
         },
         FrameConsumer {
             inner: consumer,
             counters,
+            run: Run::default(),
         },
         monitor,
     )
@@ -113,11 +155,17 @@ impl<F: Copy + Default> FrameProducer<F> {
     pub fn push<I: ExactSizeIterator<Item = F>>(&mut self, frames: I) {
         let total = frames.len();
         let written = self.inner.push_iter(frames);
+        let dropped = total.saturating_sub(written);
         count(
             &self.counters.overflow_events,
             &self.counters.overflow_frames,
-            total.saturating_sub(written),
+            dropped,
         );
+        if self.run.observe(total, dropped) {
+            self.counters
+                .sustained_overflow
+                .store(true, Ordering::Release);
+        }
     }
 
     /// いま溜まっている frames。
@@ -143,6 +191,17 @@ impl<F: Copy + Default> FrameConsumer<F> {
             &self.counters.underflow_frames,
             frames - popped,
         );
+        if self.run.observe(frames, frames - popped) {
+            self.counters
+                .sustained_underflow
+                .store(true, Ordering::Release);
+        }
+    }
+
+    /// 読み出しの不足が [`SUSTAINED_XRUN_CALLBACKS`] 回続いた（1 秒以内）。
+    #[must_use]
+    pub fn sustained_underflow(&self) -> bool {
+        self.counters.sustained_underflow.load(Ordering::Acquire)
     }
 
     /// 溜まっている分を `out` の先頭から読み、読んだ frames を返す。underflow は数えない。
@@ -175,6 +234,18 @@ impl RingMonitor {
     #[must_use]
     pub fn capacity(&self) -> usize {
         self.capacity
+    }
+
+    /// 書き込みの超過が [`SUSTAINED_XRUN_CALLBACKS`] 回続いた（1 秒以内）。
+    #[must_use]
+    pub fn sustained_overflow(&self) -> bool {
+        self.counters.sustained_overflow.load(Ordering::Acquire)
+    }
+
+    /// 読み出しの不足が [`SUSTAINED_XRUN_CALLBACKS`] 回続いた（1 秒以内）。
+    #[must_use]
+    pub fn sustained_underflow(&self) -> bool {
+        self.counters.sustained_underflow.load(Ordering::Acquire)
     }
 
     /// 実際の queue 深さ（frames）。
@@ -220,4 +291,35 @@ pub fn start_when_prefilled(
     }
     stream.start()?;
     Ok(Prefill::Started)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Run, SUSTAINED_XRUN_CALLBACKS};
+
+    #[test]
+    fn ten_failures_in_a_row_within_one_second_trip() {
+        let mut run = Run::default();
+        for callback in 1..SUSTAINED_XRUN_CALLBACKS {
+            assert!(!run.observe(4_800, 1), "{callback} 回目");
+        }
+        assert!(run.observe(4_800, 1), "10 回目で、合計はちょうど 1 秒");
+    }
+
+    #[test]
+    fn a_success_resets_the_run_and_long_callbacks_exceed_the_window() {
+        let mut run = Run::default();
+        for _ in 0..9 {
+            run.observe(128, 1);
+        }
+        assert!(!run.observe(128, 0));
+        for _ in 0..9 {
+            assert!(!run.observe(128, 1), "数え直す");
+        }
+        assert!(run.observe(128, 128));
+        let mut slow = Run::default();
+        for _ in 0..40 {
+            assert!(!slow.observe(4_801, 1), "10 回で 1 秒を超える");
+        }
+    }
 }
