@@ -5,10 +5,10 @@ use std::path::PathBuf;
 
 use audio_core::Params;
 use audio_io::Overwrite;
-use voice_compass_cli::convert::TailMode;
-use voice_compass_cli::engine::TestEnginePolicy;
-use voice_compass_cli::job::{Placement, Request};
-use voice_compass_cli::output::GainDb;
+use offline_render::convert::TailMode;
+use offline_render::engine::TestEnginePolicy;
+use offline_render::job::{Placement, Request};
+use offline_render::output::GainDb;
 
 pub(crate) const USAGE: &str = "\
 使い方: vc-render render --input <path> --output <path> [オプション]
@@ -198,10 +198,10 @@ mod tests {
 
     use audio_core::Params;
     use audio_io::Overwrite;
-    use voice_compass_cli::convert::TailMode;
-    use voice_compass_cli::engine::TestEnginePolicy;
-    use voice_compass_cli::job::{Placement, Request};
-    use voice_compass_cli::output::GainDb;
+    use offline_render::convert::TailMode;
+    use offline_render::engine::TestEnginePolicy;
+    use offline_render::job::{Placement, Request};
+    use offline_render::output::GainDb;
 
     use super::{Command, parse};
 

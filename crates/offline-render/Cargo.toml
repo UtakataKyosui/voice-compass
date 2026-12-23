@@ -1,0 +1,25 @@
+[package]
+name = "offline-render"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+description = "WAV ファイルのオフライン変換（vc-render とデスクトップアプリが共有する）"
+
+[features]
+# 既定はオフ。オンにすると HRTF（Steam Audio）で変換する。STEAM_AUDIO_SDK_DIR が必要。
+steam-audio = ["spatial-dsp/steam-audio"]
+
+[dependencies]
+audio-core.workspace = true
+audio-io.workspace = true
+effects.workspace = true
+spatial-dsp.workspace = true
+tempfile.workspace = true
+trajectory.workspace = true
+
+[dev-dependencies]
+hound = "3.5.1"
+
+[lints]
+workspace = true

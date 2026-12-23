@@ -283,9 +283,9 @@ ael.Component("render_cli") {
     title = "vc-render CLI"
     statement = "crates/voice-compass-cli（バイナリ vc-render）。render サブコマンド、終了コード 0/2/3/4、stdout の JSON レポートを提供する（e01-offline-wav-render の offline-render、Issue #8）。"
     uses = [
-        ael.Use(ref.component("dsp_core")) { purpose = "AudioProcessor を block 単位で呼んで空間化し、Params と PlanarBuffer を使う。" }
-        ael.Use(ref.component("audio_io")) { purpose = "WAV を読み、一時ファイル経由で書く。" }
-        ael.Use(ref.component("trajectory")) { purpose = "軌跡 JSON を読み、block 先頭の位置を評価する。" }
+        ael.Use(ref.component("offline_render")) { purpose = "引数から作った指定で、ファイルからファイルへの変換を実行する（e05-desktop-ui の D10、Issue #91）。" }
+        ael.Use(ref.component("dsp_core")) { purpose = "引数の位置を Params にする。" }
+        ael.Use(ref.component("audio_io")) { purpose = "--overwrite の指定を Overwrite にする。" }
     ]
     preserves = [
         ref.invariant("no_silent_hrtf_substitute")
@@ -301,7 +301,7 @@ impl.Bind(ref.component("render_cli")) {
 }
 
 impl.Bind(ref.component("render_cli").operation("render")) {
-    code = [impl.file("crates/voice-compass-cli/src/job.rs")]
+    code = [impl.file("crates/offline-render/src/job.rs")]
     verified_by = [
         impl.symbol("a_four_second_pass_moves_from_left_to_right", "crates/voice-compass-cli/tests/trajectory.rs")
         impl.symbol("the_log_has_one_line_per_block_with_the_applied_values", "crates/voice-compass-cli/tests/trajectory.rs")
@@ -320,7 +320,7 @@ ael.Invariant("no_silent_hrtf_substitute") {
     title = "代替を HRTF と偽らない"
     statement = "HRTF を含まないビルドは、利用者が --allow-test-engine を明示しない限り変換を失敗させる。"
     description = "許可した場合は engine を test-pan-not-hrtf と報告し、stderr に警告する（e01-offline-wav-render の design D7、Issue #14）。"
-    scope = [ref.component("render_cli")]
+    scope = [ref.component("render_cli"), ref.component("offline_render")]
 }
 
 impl.Bind(ref.invariant("no_silent_hrtf_substitute")) {
@@ -499,13 +499,13 @@ impl.Bind(ref.component("dsp_core").operation("apply_position")) {
     code = [
         impl.symbol("distance_gain", "crates/spatial-dsp/src/distance.rs")
         impl.symbol("apply_distance_gain", "crates/spatial-dsp/src/distance.rs")
-        impl.symbol("PositionSource::position", "crates/voice-compass-cli/src/convert.rs")
+        impl.symbol("PositionSource::position", "crates/offline-render/src/convert.rs")
     ]
     verified_by = [
         impl.symbol("representative_distances_give_the_specified_gains", "crates/spatial-dsp/src/distance.rs")
         impl.symbol("distance_scales_the_energy_by_the_square_of_the_gain", "crates/voice-compass-cli/tests/spatial.rs")
         impl.symbol("engine_distance_scales_the_whole_output_including_the_tail", "crates/spatial-dsp/tests/processor/engine.rs")
-        impl.symbol("a_position_given_during_a_block_applies_from_the_next_block", "crates/voice-compass-cli/src/convert.rs")
+        impl.symbol("a_position_given_during_a_block_applies_from_the_next_block", "crates/offline-render/src/convert.rs")
         impl.symbol("impulses_render_in_six_directions_and_left_right_are_mirrored", "crates/voice-compass-cli/tests/spatial.rs")
     ]
 }
@@ -1018,7 +1018,6 @@ ael.Decision("e05_rust_owns_audio_ui_controls") {
     governs = [ref.component("desktop_shell").operation("start_render"), ref.component("desktop_shell").operation("save_preset")]
 }
 
-# spec-first: crates/offline-render ができた時点で impl.Bind を足す。
 ael.Component("offline_render") {
     runtime = "rust_library_crate"
     title = "オフライン変換"
@@ -1028,9 +1027,32 @@ ael.Component("offline_render") {
         ael.Use(ref.component("audio_io")) { purpose = "WAV を読み、一時ファイル経由で書く。" }
         ael.Use(ref.component("trajectory")) { purpose = "軌跡 JSON から block ごとの Params を得る。" }
     ]
+    preserves = [ref.invariant("cancelled_render_leaves_no_trace")]
     forbids = [
         ael.Forbid(ref.component("desktop_shell")) { reason = "Issue #12（D10）: CLI と UI の両方から使う側で、Tauri に依存しない。" }
         ael.Forbid(ref.component("render_cli")) { reason = "Issue #12（D10）: CLI が変換ループを呼ぶ向きに限る。" }
+    ]
+}
+
+impl.Bind(ref.component("offline_render")) {
+    owns = [impl.glob("crates/offline-render/**")]
+    code = [
+        impl.symbol("render_file", "crates/offline-render/src/job.rs")
+        impl.symbol("render_file_observed", "crates/offline-render/src/job.rs")
+    ]
+}
+
+ael.Invariant("cancelled_render_leaves_no_trace") {
+    category = "safety"
+    title = "取消した変換は何も残さない"
+    statement = "block 境界か確定の直前で取り消した変換は、既存の出力、位置ログ、軌跡の写しを変えず、一時ファイルも残さない。"
+    scope = [ref.component("offline_render")]
+}
+
+impl.Bind(ref.invariant("cancelled_render_leaves_no_trace")) {
+    verified_by = [
+        impl.symbol("cancel_at_a_block_boundary_keeps_the_existing_output", "crates/offline-render/tests/observe.rs")
+        impl.symbol("cancel_keeps_the_existing_sidecar_files", "crates/offline-render/tests/observe.rs")
     ]
 }
 

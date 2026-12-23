@@ -1,11 +1,12 @@
 //! ファイルからファイルへの 1 回の変換（Issue #46、#58）。
 //!
 //! CLI の引数とレポートの形式は知らない。入力と軌跡の検査、processor の用意、出力の作成、変換、
-//! 確定の順に進め、どこで失敗しても既存の出力は変わらず、途中のファイルも残さない。
+//! 確定の順に進め、どこで失敗しても、取り消しても、既存の出力は変わらず、途中のファイルも残さない。
 
 use std::fmt;
 use std::fs;
 use std::io::{self, Write as _};
+use std::ops::ControlFlow;
 use std::path::{Component, Path, PathBuf};
 
 use audio_core::{AudioError, Params};
@@ -67,6 +68,44 @@ pub struct Outcome {
     pub engine_kind: EngineKind,
 }
 
+/// 変換の途中経過。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Progress {
+    /// 処理を終えた入力の長さ（frames）。
+    pub processed_frames: u64,
+    /// 入力の長さ（frames）。
+    pub total_frames: u64,
+}
+
+/// 途中経過を受け取る関数。[`ControlFlow::Break`] を返すと、そこで変換を取り消す。
+pub type Observer<'a> = dyn FnMut(Progress) -> ControlFlow<()> + 'a;
+
+/// `observe` に途中経過を伝え、取消なら失敗にする。
+fn report(observe: &mut Observer<'_>, progress: Progress) -> Result<(), RenderError> {
+    match observe(progress) {
+        ControlFlow::Continue(()) => Ok(()),
+        ControlFlow::Break(()) => Err(RenderError::Cancelled),
+    }
+}
+
+/// block の処理の前に毎回、途中経過を伝えてから位置を返す。
+struct Observed<'a, 'b, P> {
+    positions: &'a mut P,
+    observe: &'a mut Observer<'b>,
+    total_frames: u64,
+}
+
+impl<P: PositionSource> PositionSource for Observed<'_, '_, P> {
+    fn position(&mut self, start_frame: u64) -> Result<audio_core::Params, RenderError> {
+        let progress = Progress {
+            processed_frames: start_frame,
+            total_frames: self.total_frames,
+        };
+        report(self.observe, progress)?;
+        self.positions.position(start_frame)
+    }
+}
+
 /// 失敗の分類。終了コードに対応する。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FailureKind {
@@ -76,6 +115,8 @@ pub enum FailureKind {
     Io,
     /// DSP の失敗。
     Dsp,
+    /// 呼び出し側が取り消した。[`render_file_observed`] でだけ起きる。
+    Cancelled,
 }
 
 /// 変換の失敗。
@@ -121,6 +162,7 @@ impl JobError {
                 WavErrorKind::Internal => FailureKind::Dsp,
             },
             Self::Engine(_) | Self::Render(RenderError::Dsp(_)) => FailureKind::Dsp,
+            Self::Render(RenderError::Cancelled) => FailureKind::Cancelled,
         }
     }
 }
@@ -263,17 +305,32 @@ struct Session<'a> {
 }
 
 impl Session<'_> {
-    /// 変換して書き、確定はしない。
-    fn convert(&mut self, positions: &mut impl PositionSource) -> Result<Outcome, JobError> {
+    /// 変換して書き、確定はしない。確定の直前まで取消を受け付ける。
+    fn convert(
+        &mut self,
+        positions: &mut impl PositionSource,
+        observe: &mut Observer<'_>,
+    ) -> Result<Outcome, JobError> {
+        let total_frames = self.reader.frames();
         let mut stage = OutputStage::new(&mut self.writer, self.gain)
             .map_err(|error| JobError::Render(error.into()))?;
         let lengths = convert(
             &mut self.reader,
             self.engine.processor.as_mut(),
-            positions,
+            &mut Observed {
+                positions,
+                observe: &mut *observe,
+                total_frames,
+            },
             self.request.tail,
             &mut stage,
         )?;
+        // flush の後、確定の前にもう一度だけ確かめる。これより後の取消は受け付けない。
+        let done = Progress {
+            processed_frames: total_frames,
+            total_frames,
+        };
+        report(observe, done)?;
         Ok(Outcome {
             lengths,
             peak: stage.peak(),
@@ -284,14 +341,18 @@ impl Session<'_> {
     }
 
     /// 位置ログと軌跡の写しを伴う変換。WAV の確定に失敗したら、置いた 2 つも元に戻す。
-    fn render_trajectory(mut self, loaded: &Loaded) -> Result<Outcome, JobError> {
+    fn render_trajectory(
+        mut self,
+        loaded: &Loaded,
+        observe: &mut Observer<'_>,
+    ) -> Result<Outcome, JobError> {
         let mut log = Staged::create(&loaded.log).map_err(JobError::Sidecar)?;
         let mut copy = Staged::create(&loaded.copy).map_err(JobError::Sidecar)?;
         copy.writer()
             .write_all(loaded.source.as_bytes())
             .map_err(JobError::Sidecar)?;
         let mut positions = TrajectoryPositions::new(&loaded.trajectory, log.writer());
-        let outcome = self.convert(&mut positions)?;
+        let outcome = self.convert(&mut positions, observe)?;
 
         let overwrite = self.request.overwrite;
         let publish = |staged: Staged| {
@@ -318,7 +379,7 @@ impl Session<'_> {
 /// 指定、入力、軌跡、processor、DSP、書き出しのいずれかの失敗。失敗した場合は出力を作らず、
 /// 既存の出力を変えない。
 pub fn render_file(request: &Request) -> Result<Outcome, JobError> {
-    render(request, None)
+    render(request, None, &mut |_| ControlFlow::Continue(()))
 }
 
 /// [`render_file`] と同じ変換を、共通 DSP chain（[`Chain`]）を通して行う。ライブ処理と同じ実装を
@@ -331,10 +392,30 @@ pub fn render_file_with_chain(
     request: &Request,
     settings: &ChainSettings,
 ) -> Result<Outcome, JobError> {
-    render(request, Some(*settings))
+    render(request, Some(*settings), &mut |_| ControlFlow::Continue(()))
 }
 
-fn render(request: &Request, chain: Option<ChainSettings>) -> Result<Outcome, JobError> {
+/// [`render_file`]（`settings` があれば [`render_file_with_chain`]）と同じ変換で、途中経過を
+/// `observe` に伝える。`observe` は入力の block を処理する前に毎回と、出力を確定する直前に 1 回
+/// 呼ぶ。
+///
+/// # Errors
+/// [`render_file`] の失敗に加えて、`observe` が [`ControlFlow::Break`] を返した場合は
+/// [`RenderError::Cancelled`]（[`JobError::kind`] は [`FailureKind::Cancelled`]）。一時ファイルは
+/// 消え、既存の出力、位置ログ、軌跡の写しは変わらない。
+pub fn render_file_observed(
+    request: &Request,
+    settings: Option<&ChainSettings>,
+    observe: &mut Observer<'_>,
+) -> Result<Outcome, JobError> {
+    render(request, settings.copied(), observe)
+}
+
+fn render(
+    request: &Request,
+    chain: Option<ChainSettings>,
+    observe: &mut Observer<'_>,
+) -> Result<Outcome, JobError> {
     let source = load(request)?;
     let reader = WavReader::open(&request.input)?;
     if let Source::Trajectory(loaded) = &source {
@@ -377,9 +458,9 @@ fn render(request: &Request, chain: Option<ChainSettings>) -> Result<Outcome, Jo
         gain,
     };
     match source {
-        Source::Trajectory(loaded) => session.render_trajectory(&loaded),
+        Source::Trajectory(loaded) => session.render_trajectory(&loaded, observe),
         Source::Fixed(mut params) => {
-            let outcome = session.convert(&mut params)?;
+            let outcome = session.convert(&mut params, observe)?;
             session.writer.finalize()?;
             Ok(outcome)
         }

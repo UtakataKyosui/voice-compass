@@ -1,5 +1,16 @@
 ## ADDED Requirements
 
+### Requirement: CLI と UI が同じ変換を使う
+システムはオフライン変換を `crates/offline-render` にまとめ、vc-render と desktop_shell の両方がこれを使わなければならない（SHALL）。変換は進捗を通知し、処理 block の境界と出力の確定の直前で取消を受け付けなければならない（SHALL）。
+
+#### Scenario: block 境界での取消
+- **WHEN** 途中経過を受け取る関数が中止を返す
+- **THEN** 変換は取消として終わり、既存の出力、位置ログ、軌跡の写しは変わらず、一時ファイルは残らない
+
+#### Scenario: vc-render の挙動
+- **WHEN** 切り出しの後に vc-render のテストを実行する
+- **THEN** 引数、終了コード、出力が変わっていない
+
 ### Requirement: 変換ジョブ
 システムは dialog で入力と保存先を選び、方向を設定して変換を開始できなければならない（SHALL）。start_render は job_id を即返し、変換は worker で行わなければならない（SHALL）。同時に走る render は 1 件で、live 中の render は拒否しなければならない（SHALL）。
 

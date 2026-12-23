@@ -4,9 +4,9 @@
 //! 配線の確認で、HRTF の合格判定ではない。
 
 use audio_core::{Params, SAMPLE_PEAK_CEILING};
-use voice_compass_cli::convert::{FrameSink, RenderError, TailMode, convert};
-use voice_compass_cli::engine::{self, EngineKind, TestEnginePolicy};
-use voice_compass_cli::output::{GainDb, OutputStage};
+use offline_render::convert::{FrameSink, RenderError, TailMode, convert};
+use offline_render::engine::{self, EngineKind, TestEnginePolicy};
+use offline_render::output::{GainDb, OutputStage};
 
 #[derive(Default)]
 struct Collected(Vec<f32>, Vec<f32>);

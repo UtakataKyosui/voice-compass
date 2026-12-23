@@ -3,10 +3,10 @@
 use std::path::Path;
 
 use audio_io::Overwrite;
+use offline_render::convert::TailMode;
+use offline_render::engine::TestEnginePolicy;
+use offline_render::job::{Outcome, Placement, Request, render_file_with_chain};
 use preset::Preset;
-use voice_compass_cli::convert::TailMode;
-use voice_compass_cli::engine::TestEnginePolicy;
-use voice_compass_cli::job::{Outcome, Placement, Request, render_file_with_chain};
 
 /// 軌跡を持つ preset は、軌跡をファイルに書いて `--trajectory` と同じ経路で変換する。
 fn placement(dir: &Path, preset: &Preset, output: &str) -> Placement {

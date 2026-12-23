@@ -1,7 +1,7 @@
 //! 軌跡を block ごとの位置にして、適用した値を記録する（`e02-spatial-trajectory` の
 //! trajectory-render、Issue #58）。
 //!
-//! CLI の引数は知らない。`crates/offline-render`（Issue #91）へそのまま移せるようにする。
+//! CLI の引数は知らない。
 
 use std::io::Write;
 
