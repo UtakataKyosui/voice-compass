@@ -25,3 +25,15 @@ CPU、メモリ、バッファ、リアルタイム headroom の計測は OS/CPU
 #### Scenario: RSS 増加
 - **WHEN** 60 分後の RSS 増加が 20MiB を超える
 - **THEN** allocator の一時増加と継続リークを分けて記録し、解消か ADR まで gate を保留する
+
+#### Scenario: 短い実行
+- **WHEN** 60 分に満たない実行で、停止もドロップアウトも RSS の超過もない
+- **THEN** 合格ではなく未判定にする
+
+#### Scenario: warm-up 後のドロップアウトと停止
+- **WHEN** warm-up の後にドロップアウトがあるか、終了時に Running でない
+- **THEN** 不合格にする
+
+#### Scenario: 切断、権限拒否、時刻の飛び
+- **WHEN** 切断か権限拒否が起きるか、callback のないまま 100ms 以上の時刻が経つ
+- **THEN** 停止して原因を報告し、利用者が開始するまで再生しない

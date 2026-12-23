@@ -9,6 +9,7 @@
 | ライブ経路全体の CPU、RSS、queue 深さ、ドロップアウト、最悪 block 時間 | `live-audio` の example `soak`（この文書） |
 | HRTF だけの block 時間の分布 | `spatial-dsp` の example `dsp_bench`（`hrtf-dsp-benchmark.md`） |
 | HRTF を除く chain の block 時間の分布 | `effects` の example `effects_bench`（`e04-effects-cost.md`） |
+| 60 分 soak の合否と RSS の推移 | `live-audio` の example `soak`（`soak.md`） |
 | vc-render の最大常駐メモリ | `offline-render-memory.md` |
 
 ## 手順（基準実機）

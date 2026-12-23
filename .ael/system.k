@@ -1163,6 +1163,22 @@ impl.Bind(ref.invariant("live_audio_resource_record_names_the_machine")) {
     unverified = [impl.Gap { reason = "基準実機の値と、macOS の ps と sysctl の読み取りは確かめていない" }]
 }
 
+ael.Invariant("live_audio_soak_passes_only_with_evidence") {
+    title = "soak は 60 分の結果でだけ合格にする"
+    statement = "live_audio の soak は、停止、warm-up 後のドロップアウト、5 分からの RSS の 20MiB を超える増加を不合格にし、60 分に満たない実行を合格にしない。callback のないまま時刻が飛べば停止し、自動で再生を再開しない（e07-release-quality の resource-soak、Issue #104）。"
+    category = "consistency"
+    scope = [ref.component("live_audio")]
+}
+
+impl.Bind(ref.invariant("live_audio_soak_passes_only_with_evidence")) {
+    verified_by = [
+        impl.symbol("a_soak_passes_only_after_60_minutes_without_stop_or_dropout", "crates/live-audio/tests/resource.rs")
+        impl.symbol("rss_growth_is_judged_from_5_minutes_and_separates_transient_growth", "crates/live-audio/tests/resource.rs")
+        impl.symbol("a_gap_without_callbacks_stops_muted_and_does_not_resume", "crates/live-audio/tests/safety.rs")
+    ]
+    unverified = [impl.Gap { reason = "基準実機の 60 分 soak と、実機のスリープ復帰で stream がどう振る舞うかは確かめていない" }]
+}
+
 ael.Invariant("live_audio_latency_judged_with_100_samples") {
     title = "遅延の判定は 100 回以上で行う"
     statement = "live_audio の測定は 100 回に満たない結果で 30ms の達成や未達を判定しない。"
@@ -1251,6 +1267,7 @@ ael.Operation(ref.component("live_audio"), "run_realtime") {
         ref.invariant("live_audio_rt_no_alloc")
         ref.invariant("live_audio_uses_the_common_chain")
         ref.invariant("live_audio_resource_record_names_the_machine")
+        ref.invariant("live_audio_soak_passes_only_with_evidence")
         ref.invariant("live_audio_latency_judged_with_100_samples")
         ref.invariant("live_audio_tap_released_to_control")
     ]

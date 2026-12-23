@@ -493,6 +493,25 @@
         }
       }
     },
+    "invariant.live_audio_soak_passes_only_with_evidence": {
+      "verifier_symbols": {
+        "crates::live-audio::tests::resource::a_soak_passes_only_after_60_minutes_without_stop_or_dropout": {
+          "file": "crates/live-audio/tests/resource.rs",
+          "signature_hash": "ad66b1a72b42358caa04ccedc04f0c5c2902f6a4eb6c543729b15ec2fe4cf7e2",
+          "body_hash": "6877dbae9a9a77a2355a4310c386cab536300ad0b10a37027cfce5afd764a07d"
+        },
+        "crates::live-audio::tests::resource::rss_growth_is_judged_from_5_minutes_and_separates_transient_growth": {
+          "file": "crates/live-audio/tests/resource.rs",
+          "signature_hash": "2d42bd94f6b21d7c821f593f6703495ca39c0bb5824d9eb003634628f6093da3",
+          "body_hash": "c8b74f628e79c79ba22793f75388f2144dabbccb372a308a4ea80412d6fb7831"
+        },
+        "crates::live-audio::tests::safety::a_gap_without_callbacks_stops_muted_and_does_not_resume": {
+          "file": "crates/live-audio/tests/safety.rs",
+          "signature_hash": "9948ce7faa8cced5e405ac85157729e74ca8e10e86a7329ca91d38ce18beebfb",
+          "body_hash": "69bfd0452b9dc63bd4f69321e2f9282c9c17387978441cdda0c6bf8f4e9fef73"
+        }
+      }
+    },
     "invariant.live_audio_tap_released_to_control": {
       "verifier_symbols": {
         "crates::live-audio::tests::tap::a_failed_worker_does_not_end_the_tap_before_the_session_does": {

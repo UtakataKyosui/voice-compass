@@ -2,8 +2,11 @@
 
 use std::time::Duration;
 
-use live_audio::resource::{Environment, ResourceSummary, Sample, Usage, parse_ps, read_usage};
-use live_audio::{Metrics, RingStats};
+use live_audio::resource::{
+    Environment, Judgement, RSS_GROWTH_LIMIT_KIB, ResourceSummary, RssGrowth, SOAK_DURATION,
+    Sample, SoakFailure, SoakResult, Usage, parse_ps, read_usage,
+};
+use live_audio::{LiveState, Metrics, RingStats};
 
 fn usage(rss_kib: u64, cpu_ms: u64) -> Usage {
     Usage {
@@ -122,4 +125,127 @@ fn the_record_names_the_machine_the_devices_and_the_commit() {
     ] {
         assert_ne!(value.as_str(), "");
     }
+}
+
+/// 60 分の実行。`rss` は (経過秒, KiB)。
+fn soak(rss: &[(u64, u64)], underflows: &[(u64, u64)]) -> SoakResult {
+    let samples = rss
+        .iter()
+        .map(|&(seconds, kib)| {
+            let events = underflows
+                .iter()
+                .filter(|(at, _)| *at <= seconds)
+                .map(|(_, n)| n)
+                .sum();
+            sample(seconds, kib, seconds, 100, events)
+        })
+        .collect();
+    SoakResult {
+        elapsed: SOAK_DURATION,
+        state: LiveState::Running,
+        dropout_warm_up: Duration::from_secs(60),
+        samples,
+    }
+}
+
+const STEADY: [(u64, u64); 5] = [
+    (0, 1_000),
+    (60, 30_000),
+    (300, 40_000),
+    (1_800, 41_000),
+    (3_600, 40_500),
+];
+
+#[test]
+fn a_soak_passes_only_after_60_minutes_without_stop_or_dropout() {
+    // warm-up の中のドロップアウトは数えない。
+    let passed = soak(&STEADY, &[(0, 4)]);
+    assert_eq!(passed.dropouts(), Some(0));
+    assert_eq!(passed.judge(), Judgement::Pass);
+
+    let short = SoakResult {
+        elapsed: SOAK_DURATION
+            .checked_sub(Duration::from_secs(1))
+            .expect("1 秒より長い"),
+        ..passed.clone()
+    };
+    assert_eq!(
+        short.judge(),
+        Judgement::NotJudged,
+        "短い実行は合格にしない"
+    );
+
+    let dropped = soak(&STEADY, &[(1_800, 1)]);
+    assert_eq!(
+        dropped.judge(),
+        Judgement::Fail(vec![SoakFailure::Dropouts])
+    );
+
+    for state in [LiveState::Faulted, LiveState::Stopped] {
+        // 早く停止して読み取りがなくても失敗にする。
+        let stopped = SoakResult {
+            elapsed: Duration::from_secs(3),
+            state,
+            samples: Vec::new(),
+            ..passed.clone()
+        };
+        assert_eq!(
+            stopped.judge(),
+            Judgement::Fail(vec![SoakFailure::Stopped]),
+            "{state:?}"
+        );
+    }
+}
+
+#[test]
+fn rss_growth_is_judged_from_5_minutes_and_separates_transient_growth() {
+    let limit = RSS_GROWTH_LIMIT_KIB;
+    assert_eq!(limit, 20_480);
+    // 5 分より前の増加は含めない。上限ちょうどは合格。
+    let at_limit = soak(&[(0, 0), (300, 40_000), (3_600, 40_000 + limit)], &[]);
+    assert_eq!(at_limit.judge(), Judgement::Pass);
+    let leaked = soak(&[(0, 0), (300, 40_000), (3_600, 40_001 + limit)], &[]);
+    assert_eq!(
+        leaked.judge(),
+        Judgement::Fail(vec![SoakFailure::RssGrowth])
+    );
+
+    // 一時的に増えて戻った分は、残った増加と分ける。
+    let spiked = soak(&[(300, 40_000), (900, 90_000), (3_600, 41_000)], &[]);
+    let growth = spiked.rss_growth().expect("5 分より後がある");
+    assert_eq!(
+        growth,
+        RssGrowth {
+            baseline_kib: 40_000,
+            end_kib: 41_000,
+            peak_kib: 90_000
+        }
+    );
+    assert_eq!(
+        (growth.retained_kib(), growth.transient_kib()),
+        (1_000, 49_000)
+    );
+    assert_eq!(spiked.judge(), Judgement::Pass);
+
+    let too_short = soak(&[(0, 1), (240, 2)], &[]);
+    assert_eq!(too_short.rss_growth(), None);
+}
+
+#[test]
+fn the_soak_record_keeps_the_rss_trend_and_the_judgement() {
+    let text = soak(&STEADY, &[]).to_markdown();
+    for expected in [
+        "| 実行した時間 | 3600 秒 |",
+        "| 60 秒より後のドロップアウト | 0 |",
+        "起点 40000 / 終了 40500 / 最大 41000 KiB、残った増加 500 KiB、戻った増加 500 KiB",
+        "| 判定 | 合格（クラッシュは別に確かめる） |",
+        "| 0 | 1000 |",
+        "| 300 | 40000 |",
+        "| 1800 | 41000 |",
+        "| 3600 | 40500 |",
+    ] {
+        assert!(text.contains(expected), "{expected}\n{text}");
+    }
+    // 5 分ごとに 1 行。60 秒の読み取りは省く。
+    assert!(!text.contains("| 60 | 30000 |"), "{text}");
 }

@@ -1,5 +1,5 @@
-//! 長時間の実行。warm-up の後のドロップアウトと停止の有無、CPU、RSS、queue 深さ、headroom を
-//! 報告する。手順は `docs/benchmarks/resource-usage.md` と `e03-live-latency.md`。
+//! 長時間の実行。停止の有無、warm-up の後のドロップアウト、5 分からの RSS の増加を判定し、
+//! CPU、queue 深さ、headroom も報告する。手順は `docs/benchmarks/soak.md`。
 //!
 //! `STEAM_AUDIO_SDK_DIR=... cargo run --release -p live-audio --features steam-audio \
 //!  --example soak -- <入力id> <出力id> [分] [warm-up 秒]`
@@ -7,14 +7,17 @@
 //! 機器がない環境では `-- --fake [分] [warm-up 秒]`。fake の機器を実時間の間隔で動かし、
 //! 本物の worker の thread と HRTF を通す。実機の合否には使えない。
 //!
-//! 既定は 60 分、warm-up 60 秒。ドロップアウトがあるか停止したら終了コード 1。
-//! クラッシュは終了コードと OS の記録で確かめる。
+//! 既定は 60 分、warm-up 60 秒（ドロップアウトを数え始める時点）。不合格なら終了コード 1。
+//! 60 分に満たない実行は、失敗がなければ「未判定」で終了コード 0。クラッシュは終了コードと
+//! OS の記録で確かめる。
 
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
 use live_audio::fake::{FakeBackend, device, range_48k};
-use live_audio::resource::{Environment, ResourceSummary, Sample, Usage, read_usage};
+use live_audio::resource::{
+    Environment, Judgement, ResourceSummary, Sample, SoakResult, Usage, read_usage,
+};
 use live_audio::{
     AudioBackend, CpalBackend, Direction, InputSamples, LiveSession, LiveState, OutputSamples,
     PipelineConfig, SampleType, ThreadRunner, hrtf_factory,
@@ -119,23 +122,28 @@ fn run<B: AudioBackend>(
     let cause = session.cause().cloned();
     session.stop()?;
 
-    println!("経過: {:?}", started.elapsed());
-    println!("終了時の状態: {state:?} {cause:?}");
-    println!("warm-up: {:?}", run.warm_up);
-    let summary = ResourceSummary::after(&samples, run.warm_up)
-        .ok_or("warm-up の後の sample が足りません")?;
+    let result = SoakResult {
+        elapsed: started.elapsed(),
+        state,
+        dropout_warm_up: run.warm_up,
+        samples,
+    };
     let environment = Environment::collect(
         run.config.input_device.as_deref().unwrap_or("既定"),
         run.config.output_device.as_deref().unwrap_or("既定"),
     );
-    println!(
-        "{}",
-        summary.to_markdown(&environment, run.config.block.frames())
-    );
-    if state == LiveState::Running && summary.dropouts == 0 {
-        Ok(())
-    } else {
-        Err("停止したか、warm-up の後にドロップアウトがあります".into())
+    println!("停止の原因: {cause:?}");
+    println!("{}", result.to_markdown());
+    // 早く停止すると warm-up の後の読み取りがないことがある。判定は上に出ている。
+    if let Some(summary) = ResourceSummary::after(&result.samples, run.warm_up) {
+        println!(
+            "{}",
+            summary.to_markdown(&environment, run.config.block.frames())
+        );
+    }
+    match result.judge() {
+        Judgement::Pass | Judgement::NotJudged => Ok(()),
+        Judgement::Fail(failures) => Err(format!("不合格: {failures:?}").into()),
     }
 }
 
