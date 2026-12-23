@@ -1,5 +1,7 @@
-// package-macos.sh の検査。macOS の lipo、ditto、hdiutil は代役を PATH に置き、引数の検査、
-// 未署名の名前、失敗の扱い、archive の中身を Linux でも確かめる。実際の .app と .dmg は作らない。
+// package-macos.sh の検査。macOS の lipo、otool、codesign、ditto、hdiutil は代役を PATH に置き、
+// 引数の検査、未署名の名前、otool の出力の解釈、署名の順、archive の中身を Linux でも確かめる。
+// 実際の .app と .dmg は作らない。notice の検査は実物の license-notices.mjs を使うので、
+// libphonon の代役は台帳の hash に合わない。hash の照合を通す検査は node の代役で切り替える。
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -38,19 +40,26 @@ function stub(name, body) {
   write(`bin/${name}`, `#!/usr/bin/env bash\n${body}\n`, 0o755);
 }
 
-function run({ app, cli, deps, out } = {}) {
+function run({ app, cli, phonon, deps, out, env } = {}) {
   return spawnSync(
     "bash",
     [
       script,
       app ?? path.join(dir, "voice-compass.app"),
       cli ?? path.join(dir, "vc-render"),
+      phonon ?? path.join(dir, "libphonon.dylib"),
       deps ?? path.join(dir, "deps.txt"),
       out ?? path.join(dir, "out"),
     ],
     {
       encoding: "utf8",
-      env: { ...process.env, PATH: `${path.join(dir, "bin")}:${process.env.PATH}` },
+      env: {
+        ...process.env,
+        ...env,
+        PATH: `${path.join(dir, "bin")}:${process.env.PATH}`,
+        SIGN_LOG: path.join(dir, "sign.log"),
+        NOTICE_LOG: path.join(dir, "notice.log"),
+      },
     },
   );
 }
@@ -60,7 +69,29 @@ beforeEach(() => {
   write("voice-compass.app/Contents/MacOS/voice-compass", "app binary", 0o755);
   write("vc-render", "cli binary", 0o755);
   write("deps.txt", "deps\n");
-  stub("lipo", 'echo "${FAKE_ARCHS:-arm64}"');
+  write("libphonon.dylib", "phonon");
+  stub("lipo", 'if [[ $2 == *.dylib ]]; then echo "x86_64 arm64"; else echo "${FAKE_ARCHS:-arm64}"; fi');
+  // otool -L と otool -l の出力の形を真似る。参照と rpath は環境変数で変える。
+  stub(
+    "otool",
+    `if [[ $1 == -L ]]; then
+  echo "$2:"
+  if [[ $2 == *vc-render ]]; then
+    ref=\${CLI_REF-@rpath/libphonon.dylib}
+    [[ -z $ref ]] || echo "\t$ref (compatibility version 0.0.0, current version 0.0.0)"
+  fi
+  echo "\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1.0.0)"
+else
+  echo "Load command 14"
+  echo "          cmd LC_RPATH"
+  echo "      cmdsize 32"
+  echo "         path \${CLI_RPATH-@executable_path} (offset 12)"
+fi`,
+  );
+  stub("codesign", 'echo "$*" >>"$SIGN_LOG"');
+  // license-notices.mjs check-bundle は呼び出しだけを記録する。中身の検査は license-notices.test.mjs。
+  stub("node", `if [[ $1 == -p ]]; then exec ${process.execPath} "$@"; fi
+echo "$*" >>"$NOTICE_LOG"; exit "\${NOTICE_STATUS:-0}"`);
   // ditto -c -k --keepParent <src> <dest> と ditto <src> <dest> の 2 通りだけを真似る。
   stub("ditto", 'if [[ $1 == -c ]]; then echo zip >"${!#}"; else cp -R "$1" "$2"; fi');
   stub("hdiutil", 'echo dmg >"${!#}"');
@@ -86,7 +117,7 @@ describe.skipIf(process.platform === "win32")("package-macos.sh", () => {
       .digest("hex");
     expect(readFileSync(path.join(out, "SHA256SUMS"), "utf8")).toContain(`${hash}  ${app}.dmg`);
     const listed = spawnSync("tar", ["-tzf", path.join(out, cli)], { encoding: "utf8" }).stdout;
-    for (const name of ["vc-render", "LICENSE", "THIRD_PARTY_NOTICES", "README.txt"]) {
+    for (const name of ["vc-render", "libphonon.dylib", "LICENSE", "THIRD_PARTY_NOTICES", "README.txt"]) {
       expect(listed).toContain(`vc-render-${version}-macos-arm64/${name}`);
     }
     expect(listed).toContain("THIRD_PARTY_NOTICES_DEPENDENCIES.txt");
@@ -99,7 +130,7 @@ describe.skipIf(process.platform === "win32")("package-macos.sh", () => {
   });
 
   it("入力がないと失敗する", () => {
-    for (const input of ["app", "cli", "deps"]) {
+    for (const input of ["app", "cli", "phonon", "deps"]) {
       const result = run({ [input]: path.join(dir, "missing.app") });
       expect(result.status).toBe(1);
     }
@@ -111,6 +142,41 @@ describe.skipIf(process.platform === "win32")("package-macos.sh", () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("arm64 だけの binary ではありません");
     expect(() => readdirSync(path.join(dir, "out"))).toThrow();
+  });
+
+  it("dylib を先に、次にそれを使う binary を署名し、.app の deep 検証をする", () => {
+    expect(run().status).toBe(0);
+    const log = readFileSync(path.join(dir, "sign.log"), "utf8").trim().split("\n");
+    const signed = log.filter((line) => line.startsWith("--force --sign - "));
+    expect(signed.map((line) => path.basename(line))).toEqual([
+      "libphonon.dylib",
+      "vc-render",
+      "libphonon.dylib",
+      "voice-compass.app",
+    ]);
+    expect(signed[2]).toContain("voice-compass.app/Contents/Frameworks/libphonon.dylib");
+    expect(log.some((line) => line.startsWith("--verify --deep --strict "))).toBe(true);
+  });
+
+  it("notice の検査に失敗すると、署名の前に止まる", () => {
+    const result = run({ env: { NOTICE_STATUS: "1" } });
+    expect(result.status).not.toBe(0);
+    expect(() => readFileSync(path.join(dir, "sign.log"))).toThrow();
+  });
+
+  it("vc-render が libphonon に link していないと失敗する", () => {
+    const result = run({ env: { CLI_REF: "" } });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("link していません");
+  });
+
+  it("libphonon の参照が @rpath でないか、rpath がないと失敗する", () => {
+    const absolute = run({ env: { CLI_REF: "/tmp/sdk/lib/osx/libphonon.dylib" } });
+    expect(absolute.status).toBe(1);
+    expect(absolute.stderr).toContain("@rpath ではありません");
+    const noRpath = run({ env: { CLI_RPATH: "/tmp/sdk/lib/osx" } });
+    expect(noRpath.status).toBe(1);
+    expect(noRpath.stderr).toContain("rpath @executable_path がありません");
   });
 
   it("出力ディレクトリが空でなければ、何も変えずに失敗する", () => {

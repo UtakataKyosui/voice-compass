@@ -34,6 +34,9 @@
 - macOS では Tauri に `.app` だけを作らせ、zip と `.dmg` と CLI archive は `.github/scripts/package-macos.sh` が作る。`.app` に手を加えてから署名して `.dmg` にするためで、Tauri の `.dmg` をそのまま使う案は、後から加えた変更が `.dmg` に入らないので採らない。
 - `.app` の `minimumSystemVersion` と CLI の deployment target を 14.0 にする（D1）。
 - Linux/Windows の artifact は名前に `experimental` を付ける。
+- `libphonon.dylib` は Tauri の `bundle.macOS.frameworks` ではなく `package-macos.sh` が入れる。`frameworks` に書く案は、SDK のない手元と Linux の build が失敗するので採らない。
+- macOS の CLI は `steam-audio` を有効にして作り、`voice-compass-cli/build.rs` が rpath `@executable_path` を入れる。アプリ本体は現状 `spatial-dsp` に依存せず libphonon に link しないので、dylib を `Contents/Frameworks` に入れて rpath だけを用意する。アプリが HRTF を使うようになるまで、アプリでの変換は確かめられない。
+- Developer ID がない間も、dylib、`vc-render`、`.app` は ad-hoc 署名する。台帳の hash は署名前の値なので、照合は署名の前に行う。
 
 ### D5. 公開と version
 GitHub Releases へ手動承認付きで公開する。アプリと CLI の version を揃え、雛形の 0.1.0 を機能完成の証拠にしない（#14）。

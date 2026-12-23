@@ -45,6 +45,7 @@ ael.Component("repo_automation") {
     preserves = [
         ref.invariant("distributed_files_match_notices")
         ref.invariant("unsigned_package_is_labelled")
+        ref.invariant("bundled_libphonon_resolves_by_rpath")
     ]
 }
 
@@ -66,6 +67,19 @@ ael.Invariant("unsigned_package_is_labelled") {
 
 impl.Bind(ref.invariant("unsigned_package_is_labelled")) {
     verified_by = [impl.file(".github/scripts/package-macos.test.mjs")]
+}
+
+ael.Invariant("bundled_libphonon_resolves_by_rpath") {
+    title = "同梱した libphonon は @rpath で読む"
+    statement = "macOS の配布物で libphonon に link する binary は @rpath で参照し、配布物の中の dylib を指す rpath を持つ。違えば配布物を作らない（e07-release-quality の macos-package、Issue #116）。"
+    scope = [ref.component("repo_automation"), ref.component("render_cli")]
+}
+
+impl.Bind(ref.invariant("bundled_libphonon_resolves_by_rpath")) {
+    verified_by = [impl.file(".github/scripts/package-macos.test.mjs")]
+    unverified = [impl.Gap {
+        reason = "テストは otool の代役を使う。macOS で link した binary の参照と dyld の読み込みは、package.yml の実行と実機でだけ確かめられる"
+    }]
 }
 
 ael.Operation(ref.component("repo_automation"), "classify_plugin_addition") {

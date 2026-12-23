@@ -123,7 +123,7 @@
     },
     {
       "id": "steam-audio-sdk",
-      "name": "Steam Audio SDK（libphonon）",
+      "name": "Steam Audio SDK 4.8.1（libphonon.dylib、macOS の配布物だけ）",
       "kind": "sdk",
       "url": "https://github.com/ValveSoftware/steam-audio/releases/download/v4.8.1/steamaudio_4.8.1.zip",
       "version": "v4.8.1 (commit 0da18255cca520771f363ee01f100572b39a308e)",
@@ -133,15 +133,17 @@
         "docs/licenses/texts/Apache-2.0.txt",
         "docs/licenses/texts/steam-audio-THIRDPARTY.md"
       ],
-      "distributed": false,
+      "distributed": true,
       "status": "unconfirmed",
-      "unconfirmed": "zip に LICENSE と NOTICE がない（LICENSE.md はタグのソースで Apache-2.0 と確認）。公式の checksum は未確認。third-party のうち macOS arm64 の binary に入るものは未確認。商標（TRADEMARK_RIGHTS.md）は Valve の推奨や提携を示す使い方を禁じる。",
+      "unconfirmed": "zip に LICENSE と NOTICE がない（LICENSE.md はタグのソースで Apache-2.0 と確認）。公式の checksum は未確認。third-party のうち macOS arm64 の binary に入るものは未確認で、下の THIRDPARTY.md は SDK 全体のもの。商標（TRADEMARK_RIGHTS.md）は Valve の推奨や提携を示す使い方を禁じる。SHA-256 は署名前の値。",
       "files": [
         {
           "path": "lib/osx/libphonon.dylib",
           "sha256": "7cedf26c7e1fdb378971989236c52af6723246226381f14da855a028f142f92c",
           "external": true
-        },
+        }
+      ],
+      "referenceFiles": [
         {
           "path": "lib/linux-x64/libphonon.so",
           "sha256": "faf7c4d69e0f104366f6553cda38d3f946f761f7db223baf12663f6fbf2387da",
@@ -156,17 +158,26 @@
     },
     {
       "id": "steam-audio-default-hrtf",
-      "name": "Steam Audio の内蔵 HRTF",
+      "name": "Steam Audio の内蔵 HRTF（libphonon に内蔵、macOS の配布物だけ）",
       "kind": "hrtf",
       "url": "https://github.com/ValveSoftware/steam-audio/releases/tag/v4.8.1",
       "version": "v4.8.1（libphonon に内蔵）",
       "hash": null,
       "license": "未確認",
-      "licenseTexts": [],
-      "distributed": false,
+      "licenseTexts": [
+        "docs/licenses/texts/Apache-2.0.txt",
+        "docs/licenses/texts/steam-audio-THIRDPARTY.md"
+      ],
+      "distributed": true,
       "status": "unconfirmed",
-      "unconfirmed": "内蔵 HRTF の元データと利用条件を示す資料は未確認。THIRDPARTY.md の CIPIC HRTF Database の謝辞が内蔵 HRTF を指すかも未確認。",
-      "files": []
+      "unconfirmed": "内蔵 HRTF の元データと利用条件を示す資料は未確認。THIRDPARTY.md の CIPIC HRTF Database の謝辞が内蔵 HRTF を指すかも未確認。下の本文は SDK のもので、内蔵 HRTF の条件を示すとは確認していない。",
+      "files": [
+        {
+          "path": "lib/osx/libphonon.dylib",
+          "sha256": "7cedf26c7e1fdb378971989236c52af6723246226381f14da855a028f142f92c",
+          "external": true
+        }
+      ]
     },
     {
       "id": "generated-fixtures",
