@@ -82,6 +82,15 @@
         }
       }
     },
+    "invariant.live_audio_latency_judged_with_100_samples": {
+      "verifier_symbols": {
+        "crates::live-audio::tests::measure::percentiles_use_the_nearest_rank_and_judge_only_with_100_samples": {
+          "file": "crates/live-audio/tests/measure.rs",
+          "signature_hash": "dcf89992daa4d8dd9b4651add9b44e25a9eb9faf81265c52349f76b07e5e339a",
+          "body_hash": "408acb0bfc64b487aa2252b6b50574a4efef445e38fd6b7a329aa68760481815"
+        }
+      }
+    },
     "invariant.live_audio_muted_until_unmute": {
       "verifier_symbols": {
         "crates::live-audio::tests::session::output_is_silent_until_unmute_and_reaches_the_target_after_960_frames": {

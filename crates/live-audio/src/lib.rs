@@ -13,6 +13,7 @@ pub mod error;
 pub mod fake;
 pub mod input;
 pub mod live_output;
+pub mod measure;
 pub mod output;
 pub mod pipeline;
 pub mod ring;
