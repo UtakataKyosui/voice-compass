@@ -153,6 +153,10 @@ export interface Commands {
   set_parameters: { request: { schema_version: number; position: Position }; result: null };
   start_render: { request: StartRenderRequest; result: { job_id: number } };
   cancel_render: { request: { schema_version: number; job_id: number }; result: null };
+  export_trajectory: {
+    request: { schema_version: number; path: string; json: string; overwrite: boolean };
+    result: null;
+  };
   list_presets: { request: undefined; result: PresetList };
   save_preset: { request: { schema_version: number; preset: PresetDraft }; result: null };
   delete_preset: { request: { schema_version: number; id: string }; result: null };

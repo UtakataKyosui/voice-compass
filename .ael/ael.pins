@@ -3,7 +3,7 @@
     "requirement.ipc_contract_is_checked_on_both_sides": {
       "verifier_files": {
         "src/ipc/contract.test.ts": {
-          "content_hash": "111b60feef4cc93b8474dee15942be8fea1163040e13ef509fd4aea945338264"
+          "content_hash": "a79d8a73b993f10bfbbb30cafd9670a29d6dfa5903ed2ed74468f090268c0e23"
         }
       },
       "verifier_symbols": {
@@ -29,7 +29,7 @@
     "requirement.web_ui_file_render": {
       "verifier_files": {
         "src/screens/file.test.tsx": {
-          "content_hash": "2f1bc89942531f32467200f9f8221429808955e7f6c6ddb5a4ad2205540ebdf9"
+          "content_hash": "70ba5c173617c45119d5ce98e9322fe9853d5ec1a2e258cb00e59b274e85feb1"
         }
       }
     },
@@ -37,6 +37,28 @@
       "verifier_files": {
         "src/App.test.tsx": {
           "content_hash": "aea3ec1e13a36a2d52c5c264f40deb770efe382bc8a396e05269dfbfa383a233"
+        }
+      }
+    },
+    "requirement.web_ui_movement_templates": {
+      "verifier_files": {
+        "src/screens/file.test.tsx": {
+          "content_hash": "70ba5c173617c45119d5ce98e9322fe9853d5ec1a2e258cb00e59b274e85feb1"
+        },
+        "src/templates.test.ts": {
+          "content_hash": "1c99e375d54870744514574958a2230b9c0bf2782e97db31b7c8cb3aa904dbbd"
+        }
+      },
+      "verifier_symbols": {
+        "src-tauri::tests::ipc_contract::export_trajectory_writes_the_json_and_never_overwrites_silently": {
+          "file": "src-tauri/tests/ipc_contract.rs",
+          "signature_hash": "8ee0a4e7a78f16770dcedbe7eab0c3db17e5cf35987095029a5a223030c05c46",
+          "body_hash": "6aa3e4d861b941f65bd033c4fea872e2e719dc83b393c983ecae144f9fb6d896"
+        },
+        "src-tauri::tests::templates::the_orbit_turns_right_all_the_way_round": {
+          "file": "src-tauri/tests/templates.rs",
+          "signature_hash": "36ecf1f12b1fd024c88b1dbb7ac84506a3ad86374560ce94c661a81437dccab3",
+          "body_hash": "7fe7a2de4b09b63b86f3ad0c52774bd9ff7b6b88f05da8451c3ff703b9423a70"
         }
       }
     },
@@ -458,6 +480,10 @@
         "src-tauri::src::commands::delete_preset": {
           "file": "src-tauri/src/commands.rs",
           "signature_hash": "f5f9e10eb46efe3dda7f18fdb646bb169438a89f2d63b9e00802e203959f4406"
+        },
+        "src-tauri::src::commands::export_trajectory": {
+          "file": "src-tauri/src/commands.rs",
+          "signature_hash": "e16539f2125d38620674c29882eed1532eb70dfc9558eff2d8c4ad201d9c3442"
         },
         "src-tauri::src::commands::list_devices": {
           "file": "src-tauri/src/commands.rs",

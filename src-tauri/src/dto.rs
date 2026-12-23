@@ -8,9 +8,12 @@
 
 use audio_core::Params;
 use effects::{ChainSettings, EqSettings, GainDb, ReverbWet};
+use std::path::Path;
+
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use trajectory::{Trajectory, TrajectoryError};
 
 use crate::error::{ErrorCode, IpcError};
 
@@ -278,6 +281,43 @@ impl Request for CancelRenderRequest {
     fn validate(&self) -> Result<(), IpcError> {
         Ok(())
     }
+}
+
+/// `export_trajectory` の引数。
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExportTrajectoryRequest {
+    /// DTO の版。
+    pub schema_version: u32,
+    /// dialog で選んだ保存先。拡張子は `.json`。
+    pub path: String,
+    /// 軌跡 schema v1 の JSON。
+    pub json: String,
+    /// 既存のファイルを置き換える。
+    pub overwrite: bool,
+}
+
+impl Request for ExportTrajectoryRequest {
+    fn validate(&self) -> Result<(), IpcError> {
+        // 軌跡以外のファイル（入力の WAV など）を置き換えないように、拡張子を限る。
+        let is_json = Path::new(&self.path)
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("json"));
+        if !is_json {
+            return Err(invalid_dto("path の拡張子は .json です"));
+        }
+        Trajectory::parse(&self.json)
+            .map(drop)
+            .map_err(|error| invalid_trajectory(&error))
+    }
+}
+
+/// 軌跡の不正を UI の code にする。
+pub(crate) fn invalid_trajectory(error: &TrajectoryError) -> IpcError {
+    IpcError::new(ErrorCode::InvalidTrajectory, error.to_string()).with_details(json!({
+        "field": error.field,
+        "reason": error.reason.code(),
+    }))
 }
 
 /// preset の ID はファイル名にも使うので、英数字と `.` `_` `-` だけにする。

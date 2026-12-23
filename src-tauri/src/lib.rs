@@ -3,6 +3,7 @@
 pub mod commands;
 pub mod dto;
 pub mod error;
+pub mod export;
 pub mod presets;
 pub mod render;
 pub mod throttle;
@@ -23,6 +24,7 @@ pub fn register_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::set_parameters,
         commands::start_render,
         commands::cancel_render,
+        commands::export_trajectory,
         commands::list_presets,
         commands::save_preset,
         commands::delete_preset,

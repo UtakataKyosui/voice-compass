@@ -7,13 +7,15 @@ import {
   SCHEMA_VERSION,
   type Tone,
 } from "@/ipc/types";
+import { newTemplate, type Template } from "@/templates";
 
 /** File 画面の指定。画面を切り替えても消えないように App 側で持つ。 */
 export interface RenderForm {
   input: string;
   output: string;
-  mode: "fixed" | "trajectory";
+  mode: "fixed" | "trajectory" | "template";
   trajectoryPath: string;
+  template: Template;
   overwrite: boolean;
   useTone: boolean;
 }
@@ -23,6 +25,7 @@ const INITIAL_FORM: RenderForm = {
   output: "",
   mode: "fixed",
   trajectoryPath: "",
+  template: newTemplate("left_to_right"),
   overwrite: false,
   useTone: true,
 };

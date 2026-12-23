@@ -9,6 +9,7 @@ import type { RenderProgressEvent, StartRenderRequest } from "@/ipc/types";
 
 let started: StartRenderRequest[];
 let cancelled: number[];
+let exported: unknown[];
 /** `plugin:dialog|open` が順に返すパス。 */
 let chosen: (string | null)[];
 
@@ -38,7 +39,8 @@ function mock(onStart?: () => Promise<void>) {
         return chosen.shift() ?? null;
       }
       if (command === "plugin:dialog|save") {
-        return "/music/out.wav";
+        const { options } = payload as { options: { filters: { extensions: string[] }[] } };
+        return `/music/out.${options.filters[0].extensions[0]}`;
       }
       if (command === "start_render") {
         started.push(request as StartRenderRequest);
@@ -47,6 +49,9 @@ function mock(onStart?: () => Promise<void>) {
       }
       if (command === "cancel_render") {
         cancelled.push((request as { job_id: number }).job_id);
+      }
+      if (command === "export_trajectory") {
+        exported.push(request);
       }
       return null;
     },
@@ -57,6 +62,7 @@ function mock(onStart?: () => Promise<void>) {
 beforeEach(() => {
   started = [];
   cancelled = [];
+  exported = [];
   chosen = ["/music/in.wav"];
   mock();
 });
@@ -174,5 +180,51 @@ describe("File 画面", () => {
 
     expect(status()).toBe("変換できませんでした");
     expect(screen.getByRole("alert").textContent).toContain("hrtf_unavailable");
+  });
+
+  it("移動テンプレートをキーボードで選び、値を変えて変換と書き出しに使う", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await choosePaths(user);
+    screen.getByRole("radio", { name: "固定の位置" }).focus();
+    await user.keyboard("{ArrowRight}{ArrowRight}");
+    const select = screen.getByRole<HTMLSelectElement>("combobox", { name: "テンプレート" });
+    // jsdom は select の矢印キーを扱わないので、選択は selectOptions で行う。
+    await user.selectOptions(select, "orbit");
+    screen.getByRole("spinbutton", { name: "長さ（秒）" }).focus();
+    await user.keyboard("{ArrowUp}");
+    screen.getByRole("spinbutton", { name: "周回数（回）" }).focus();
+    await user.keyboard("{ArrowUp}");
+
+    await press(user, "軌跡を JSON に書き出す");
+    await press(user, "変換を開始");
+
+    const placement = started[0].placement;
+    const json = placement.kind === "trajectory_json" ? placement.json : "";
+    const { keyframes } = JSON.parse(json);
+    expect(keyframes).toHaveLength(9);
+    expect(keyframes[8].time_s).toBe(11);
+    expect(exported).toEqual([
+      { schema_version: 1, path: "/music/out.json", json, overwrite: false },
+    ]);
+  });
+
+  it("範囲外の回数では、変換も書き出しもできない", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await choosePaths(user);
+    await user.click(screen.getByRole("radio", { name: "移動テンプレート" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "テンプレート" }), "orbit");
+    const count = screen.getByRole("spinbutton", { name: "周回数（回）" });
+
+    await user.clear(count);
+    await user.type(count, "0");
+
+    expect(screen.getByText("周回数の範囲は 1〜100回 です")).toBeTruthy();
+    expect(startButton().disabled).toBe(true);
+    const write = screen.getByRole<HTMLButtonElement>("button", {
+      name: "軌跡を JSON に書き出す",
+    });
+    expect(write.disabled).toBe(true);
   });
 });

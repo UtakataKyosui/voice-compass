@@ -44,6 +44,12 @@ const VALID: { [K in keyof Commands]?: Commands[K]["request"] } = {
     tone: null,
   },
   cancel_render: { schema_version: 1, job_id: 7 },
+  export_trajectory: {
+    schema_version: 1,
+    path: "/audio/path.json",
+    json: '{"schema_version":1,"keyframes":[{"time_s":0,"azimuth_deg":0,"elevation_deg":0,"distance_m":1}]}',
+    overwrite: false,
+  },
   save_preset: {
     schema_version: 1,
     preset: {

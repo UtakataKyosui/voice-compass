@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "keyframes": [
+    {
+      "time_s": 0.0,
+      "azimuth_deg": -90,
+      "elevation_deg": 0,
+      "distance_m": 0.2
+    },
+    {
+      "time_s": 2.5,
+      "azimuth_deg": 0,
+      "elevation_deg": 0,
+      "distance_m": 0.2
+    },
+    {
+      "time_s": 5.0,
+      "azimuth_deg": 90,
+      "elevation_deg": 0,
+      "distance_m": 0.2
+    },
+    {
+      "time_s": 7.5,
+      "azimuth_deg": 0,
+      "elevation_deg": 0,
+      "distance_m": 0.2
+    },
+    {
+      "time_s": 10.0,
+      "azimuth_deg": -90,
+      "elevation_deg": 0,
+      "distance_m": 0.2
+    }
+  ]
+}

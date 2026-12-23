@@ -4,11 +4,13 @@ import { ErrorNotice } from "@/components/error-notice";
 import { PathField } from "@/components/path-field";
 import { PositionControl } from "@/components/position-control";
 import { RenderStatus } from "@/components/render-status";
+import { TemplateControl } from "@/components/template-control";
 import { Button } from "@/components/ui/button";
 import { toIpcError } from "@/ipc/client";
 import type { IpcError, Placement } from "@/ipc/types";
 import { type RenderForm, useRender } from "@/state/render";
 import { useSound } from "@/state/sound";
+import { templateJson } from "@/templates";
 
 const WAV = [{ name: "WAV", extensions: ["wav"] }];
 const JSON_FILE = [{ name: "軌跡 JSON", extensions: ["json"] }];
@@ -16,15 +18,27 @@ const JSON_FILE = [{ name: "軌跡 JSON", extensions: ["json"] }];
 const MODES = [
   { mode: "fixed", label: "固定の位置" },
   { mode: "trajectory", label: "軌跡の JSON" },
+  { mode: "template", label: "移動テンプレート" },
 ] as const;
 
 export function FileScreen() {
   const { position, setPosition, applied } = useSound();
   const { form, update, busy, start } = useRender();
   const [dialogError, setDialogError] = useState<IpcError | null>(null);
-  const { input, output, mode, trajectoryPath, overwrite, useTone } = form;
-  const fixed = mode === "fixed";
-  const ready = input !== "" && output !== "" && (fixed || trajectoryPath !== "");
+  const { input, output, mode, trajectoryPath, template, overwrite, useTone } = form;
+  /** 選んだ方向の指定。足りなければ `null`。 */
+  function placement(): Placement | null {
+    if (mode === "fixed") {
+      return { kind: "fixed", position };
+    }
+    if (mode === "trajectory") {
+      return trajectoryPath === "" ? null : { kind: "trajectory_file", path: trajectoryPath };
+    }
+    const json = templateJson(template);
+    return json === null ? null : { kind: "trajectory_json", json };
+  }
+  const chosen = placement();
+  const ready = input !== "" && output !== "" && chosen !== null;
 
   /** 選ばなかった場合は、前の指定を残す。 */
   async function choose(
@@ -43,10 +57,9 @@ export function FileScreen() {
   }
 
   function convert() {
-    const placement: Placement = fixed
-      ? { kind: "fixed", position }
-      : { kind: "trajectory_file", path: trajectoryPath };
-    void start(placement, useTone && applied ? applied.tone : null);
+    if (chosen) {
+      void start(chosen, useTone && applied ? applied.tone : null);
+    }
   }
 
   return (
@@ -89,9 +102,11 @@ export function FileScreen() {
             </label>
           ))}
         </div>
-        {fixed ? (
+        {mode === "fixed" && (
           <PositionControl position={position} disabled={busy} onChange={setPosition} />
-        ) : (
+        )}
+        {mode === "template" && <TemplateControl />}
+        {mode === "trajectory" && (
           <PathField
             label="軌跡"
             action="軌跡を選ぶ"
