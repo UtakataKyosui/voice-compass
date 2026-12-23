@@ -1,0 +1,14 @@
+[package]
+name = "live-audio"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+description = "cpal を使うリアルタイム音声経路（Issue #10、E-03）。Tauri には依存しない"
+
+[dependencies]
+# Linux のビルドには ALSA の開発ファイル（libasound2-dev）が要る。
+cpal.workspace = true
+
+[lints]
+workspace = true

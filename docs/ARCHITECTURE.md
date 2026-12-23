@@ -11,6 +11,7 @@ voice-compass/
 ├── crates/
 │   ├── audio-core/     # Tauri や音声 I/O に依存しない音声処理のコア
 │   ├── audio-io/       # WAV の読み書き
+│   ├── live-audio/     # cpal を使うリアルタイム音声経路（Linux では libasound2-dev が要る）
 │   ├── spatial-dsp/    # 空間化 DSP
 │   ├── steam-audio-sys/ # Steam Audio の FFI
 │   └── voice-compass-cli/ # vc-render（オフライン変換の CLI）

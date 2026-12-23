@@ -4,6 +4,7 @@ members = [
   "src-tauri",
   "crates/audio-core",
   "crates/audio-io",
+  "crates/live-audio",
   "crates/spatial-dsp",
   "crates/steam-audio-sys",
   "crates/voice-compass-cli",
@@ -12,6 +13,7 @@ members = [
 default-members = [
   "crates/audio-core",
   "crates/audio-io",
+  "crates/live-audio",
   "crates/spatial-dsp",
   "crates/steam-audio-sys",
   "crates/voice-compass-cli",
@@ -20,6 +22,7 @@ default-members = [
 [workspace.dependencies]
 audio-core = { path = "crates/audio-core" }
 audio-io = { path = "crates/audio-io" }
+cpal = "0.18.2"
 spatial-dsp = { path = "crates/spatial-dsp" }
 steam-audio-sys = { path = "crates/steam-audio-sys" }
 

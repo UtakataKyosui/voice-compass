@@ -382,8 +382,25 @@ ael.Component("live_audio") {
     ]
 }
 
+impl.Bind(ref.component("live_audio")) {
+    owns = [impl.glob("crates/live-audio/**")]
+    code = [impl.file("crates/live-audio/src/lib.rs")]
+}
+
+ael.Invariant("live_audio_rejects_before_open") {
+    title = "対応外の機器は開始前に拒否する"
+    statement = "live_audio は 48kHz、f32/i16/u16、選んだ ch、出力 2ch のいずれかを満たさないデバイスの stream を開かない。"
+    category = "safety"
+    scope = [ref.component("live_audio")]
+}
+
+impl.Bind(ref.invariant("live_audio_rejects_before_open")) {
+    unverified = [impl.Gap { reason = "判定は crates/live-audio/tests/devices.rs::output_without_48khz_is_rejected_with_reason などが守る。実機の backend が申告と違う形式で開く回帰は検出できない。verified_by は利用者が ael pin を承認した後に足す" }]
+}
+
 ael.Operation(ref.component("live_audio"), "start") {
     title = "ライブ経路の開始"
+    preserves = [ref.invariant("live_audio_rejects_before_open")]
     statement = "選んだ入出力デバイスで stream を開き、DSP worker を起動して Running にする（e03-realtime-audio の live-device、live-pipeline、live-safety、Issue #10）。"
     pre = [
         "状態は Stopped。"
