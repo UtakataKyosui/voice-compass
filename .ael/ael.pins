@@ -112,6 +112,13 @@
         }
       }
     },
+    "requirement.web_ui_recording": {
+      "verifier_files": {
+        "src/screens/record.test.tsx": {
+          "content_hash": "3ca852e47f819ec0c53e1d84a9a715315a489a59327e73ceb0d1ad162d346d53"
+        }
+      }
+    },
     "invariant.audio_output_is_compared_with_a_baseline": {
       "verifier_files": {
         "crates/voice-compass-cli/tests/audio_regression.rs": {
@@ -642,6 +649,35 @@
         }
       }
     },
+    "invariant.overwrite_keeps_the_original_until_complete": {
+      "verifier_symbols": {
+        "crates::live-record::tests::overwrite::a_failure_after_the_split_keeps_the_original": {
+          "file": "crates/live-record/tests/overwrite.rs",
+          "signature_hash": "eb78568b3e1c7baf8c9b99d39ab49da1f317db0ad862b7c6ff1c5ccfc4e856fa",
+          "body_hash": "cd10171f61a71caaed957074f0e410d67b7bf7b58557de3ecd9ca4c6c5452537"
+        },
+        "crates::live-record::tests::overwrite::a_file_created_during_the_recording_is_not_replaced": {
+          "file": "crates/live-record/tests/overwrite.rs",
+          "signature_hash": "de228f92f85133a658cdf9891807f9a4091a90a1abb9780f49fa42a7522d2fde",
+          "body_hash": "670e9df47700592beb29b3ba68922cc07ca191ef633c55addc72640693b8dbf9"
+        },
+        "crates::live-record::tests::overwrite::an_interrupted_overwrite_keeps_the_original_and_saves_a_partial_file": {
+          "file": "crates/live-record/tests/overwrite.rs",
+          "signature_hash": "ce7b227a01fb356d261625a8fb2172a23c9496023add0cd3a95ac1ddeaf4e2a0",
+          "body_hash": "44a0daa0bbd1e5ff6d7ffd8340b3e8f3476c0cfee52152a9c86b0ed362d69930"
+        },
+        "crates::live-record::tests::overwrite::overwrite_applies_to_the_chosen_file_only": {
+          "file": "crates/live-record/tests/overwrite.rs",
+          "signature_hash": "b5ac84799cd3291345521cc46cbad58713829cc912439a885cadacd104703b80",
+          "body_hash": "0ecbe1030065250c11230899f1d773727b6549b96c7013b651f2e2a58fb1a452"
+        },
+        "crates::live-record::tests::overwrite::the_original_is_unchanged_until_the_recording_is_finalized": {
+          "file": "crates/live-record/tests/overwrite.rs",
+          "signature_hash": "c9bbb3866359931654f6b61b26014307dac443939285dbaf4ea85602c87def7e",
+          "body_hash": "5b67a607f00845707fd5aca819f5b8e1f4be34107387618dad7c7f43077433a0"
+        }
+      }
+    },
     "invariant.position_out_of_range_rejected": {
       "verifier_symbols": {
         "crates::audio-core::src::processor::tests::invalid_params_are_rejected_with_invalid_parameter": {
@@ -736,6 +772,40 @@
         }
       }
     },
+    "invariant.recording_result_reaches_the_ui_once": {
+      "verifier_symbols": {
+        "src-tauri::tests::record::a_fault_saves_a_partial_file_and_reports_it_once": {
+          "file": "src-tauri/tests/record.rs",
+          "signature_hash": "a2bf5916b3bef6ebb4cbc0a8b53350c729d8bd2f6836e42c03a405ccf0a68721",
+          "body_hash": "bc19f2a64c5efb45fc4b2eb7e1d8ae4b4ce2f14faca21701a617adaf0b8f83b6"
+        },
+        "src-tauri::tests::record::a_recording_reports_its_start_and_one_result_that_matches_the_file": {
+          "file": "src-tauri/tests/record.rs",
+          "signature_hash": "457796a9f59ffa29ce8c0e8e7675a9ea2801b2daa9d322ed469bff39c244518f",
+          "body_hash": "b9546c2daf61e6fb977c56e58d144f53528020e0de456376fcc9d2f5c5ca4163"
+        },
+        "src-tauri::tests::record::a_restart_while_the_writer_is_busy_keeps_the_result": {
+          "file": "src-tauri/tests/record.rs",
+          "signature_hash": "296a448d60f7f0c0288539a7bc389f0b06e3a366d3dfaf3146e20f1ae108cda9",
+          "body_hash": "ba388f348a7e745532f17c1b39bd73ed3e04f2f015c0313efeaa45e2385b656a"
+        },
+        "src-tauri::tests::record::shutdown_after_a_fault_waits_for_the_partial_file": {
+          "file": "src-tauri/tests/record.rs",
+          "signature_hash": "64c79150f511470ce3db6b01f1ea4c8721de9c420e4ac78a91247af0f96a4c5c",
+          "body_hash": "ce901def6a2dc94cb72ace3d5f811b5372159420a233e5ca3bdfef5f590ef3f4"
+        },
+        "src-tauri::tests::record::shutdown_finalizes_the_recording_without_events": {
+          "file": "src-tauri/tests/record.rs",
+          "signature_hash": "bdaa14a0dba22f5f4efdfccdf664c2addfbe9db7331f20debc8a607c5bb436b1",
+          "body_hash": "1550ae94551e678a56143cd96b7f7ffba7558fc3713408834008402496f694be"
+        },
+        "src-tauri::tests::record::stopping_live_finishes_the_recording_and_reports_it_once": {
+          "file": "src-tauri/tests/record.rs",
+          "signature_hash": "8ab2de46aef89e8f5ee5467440d6b55b5f55700139dbd8b0b70c3fa553143c9f",
+          "body_hash": "a4256fe068576989f4620473a4e5718fa4a0b285fbdacdf80ee4fc097fc06f91"
+        }
+      }
+    },
     "invariant.sample_peak_ceiling": {
       "verifier_symbols": {
         "crates::audio-core::src::peak::tests::non_finite_values_become_silence_and_are_counted": {
@@ -820,6 +890,10 @@
           "file": "src/components/level-meters.tsx",
           "signature_hash": "c631839baa5d7597b5233145de8e2130e2c9e5809b0a1fba57e5025ba491d066"
         },
+        "src::components::record-panel::RecordPanel": {
+          "file": "src/components/record-panel.tsx",
+          "signature_hash": "992d25bbaeaf46c504c7ef19adbea694ad6c7445e4633dd4419bad398df6b061"
+        },
         "src::components::sdk-diagnostics::SdkDiagnostics": {
           "file": "src/components/sdk-diagnostics.tsx",
           "signature_hash": "ae43009eada72a5354018d2564eb9f3c47403ddfaba1bf46c28e42492ee10cde"
@@ -835,6 +909,10 @@
         "src::state::live::LiveProvider": {
           "file": "src/state/live.tsx",
           "signature_hash": "b16386e947f9c11b563b481bda81b680844dbebc893ad63b5f1a3a754af07d2e"
+        },
+        "src::state::recording::RecordingProvider": {
+          "file": "src/state/recording.tsx",
+          "signature_hash": "3e9cbb7617f4a062392d2454a5282ce44c48687e9f7643abff41a202ec38229d"
         }
       }
     },

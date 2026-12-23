@@ -18,9 +18,10 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 
 [features]
 # 既定はオフ。オンにすると Live 画面と Live の command（start_live、stop_live、set_parameters、
-# set_live_muted）と event levels、engine_state、engine_error が有効になる。v1.0 の配布物はオフ
-# （Issue #114）。画面は command app_features でこの指定を読むので、指定はここだけである。
-live = []
+# set_live_muted、start_recording、stop_recording）と event levels、engine_state、engine_error、
+# recording_state が有効になる。v1.0 の配布物はオフ（Issue #114）。画面は command app_features で
+# この指定を読むので、指定はここだけである。
+live = ["dep:live-capture", "dep:live-record"]
 # 既定はオフ。オンにすると変換と Live に HRTF（Steam Audio）を使う。STEAM_AUDIO_SDK_DIR が必要。
 # オフのビルドでは変換と Live の開始が hrtf_unavailable で失敗する。
 steam-audio = ["offline-render/steam-audio", "live-audio/steam-audio"]
@@ -34,6 +35,9 @@ audio-io.workspace = true
 effects.workspace = true
 # Linux のビルドには ALSA の開発ファイル（libasound2-dev）が要る。
 live-audio.workspace = true
+# 録音は Live の機能なので、feature `live` のときだけ組み込む。
+live-capture = { workspace = true, optional = true }
+live-record = { workspace = true, optional = true }
 offline-render.workspace = true
 preset.workspace = true
 tempfile.workspace = true

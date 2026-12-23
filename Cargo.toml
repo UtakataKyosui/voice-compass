@@ -37,6 +37,7 @@ audio-io = { path = "crates/audio-io" }
 effects = { path = "crates/effects" }
 offline-render = { path = "crates/offline-render" }
 live-audio = { path = "crates/live-audio" }
+live-capture = { path = "crates/live-capture" }
 live-record = { path = "crates/live-record" }
 preset = { path = "crates/preset" }
 cpal = "0.18.2"

@@ -5,7 +5,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io;
 use std::path::{Path, PathBuf};
 
-use audio_io::WavSink;
+use audio_io::{Overwrite, WavSink};
 
 use crate::RecordError;
 
@@ -31,6 +31,15 @@ impl Storage for FileStorage {
     fn create_new(&mut self, path: &Path) -> io::Result<File> {
         OpenOptions::new().write(true).create_new(true).open(path)
     }
+}
+
+/// 目的の名前で確定するときの扱い。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TargetRule {
+    /// 先にあるファイルは置き換えない。
+    Keep,
+    /// 開始の時点であった出力先を置き換える。
+    Replace,
 }
 
 const PART: &str = ".part.wav";
@@ -99,10 +108,20 @@ impl Names {
 
     /// この録音が使いうる名前のファイルがあれば拒否する。1 時間後の分割で初めて衝突しない
     /// ように、連番も始める前に調べる。
-    pub(crate) fn ensure_unused(&self) -> Result<(), RecordError> {
+    ///
+    /// [`Overwrite::Replace`] のときは出力先だけを許し、[`TargetRule::Replace`] を返す。
+    /// 出力先がなければ [`TargetRule::Keep`] で、録音中にできたファイルは置き換えない。
+    pub(crate) fn check_unused(&self, overwrite: Overwrite) -> Result<TargetRule, RecordError> {
         let first = self.segment(1);
-        for path in [first.target, first.part, first.partial] {
-            // 壊れた symlink も「ある」に数えるため、link をたどらない。
+        let mut rule = TargetRule::Keep;
+        // 壊れた symlink も「ある」に数えるため、link をたどらない。
+        if let Ok(metadata) = fs::symlink_metadata(&first.target) {
+            if overwrite == Overwrite::Deny || metadata.is_dir() {
+                return Err(RecordError::OutputExists(first.target));
+            }
+            rule = TargetRule::Replace;
+        }
+        for path in [first.part, first.partial] {
             if fs::symlink_metadata(&path).is_ok() {
                 return Err(RecordError::OutputExists(path));
             }
@@ -113,7 +132,7 @@ impl Names {
                 return Err(RecordError::OutputExists(entry.path()));
             }
         }
-        Ok(())
+        Ok(rule)
     }
 
     /// `<stem>_<3 桁以上の数字>` の `.wav`、`.part.wav`、`.partial.wav`。

@@ -85,5 +85,53 @@
         "details": null
       }
     }
+  ],
+  "recording_state": [
+    {
+      "schema_version": 1,
+      "state": "recording",
+      "path": "/audio/take.wav",
+      "result": null
+    },
+    {
+      "schema_version": 1,
+      "state": "finished",
+      "path": "/audio/take.wav",
+      "result": {
+        "files": [
+          {
+            "path": "/audio/take.wav",
+            "frames": 48000,
+            "state": "complete"
+          }
+        ],
+        "saved_frames": 48000,
+        "failure": null
+      }
+    },
+    {
+      "schema_version": 1,
+      "state": "finished",
+      "path": "/audio/take.wav",
+      "result": {
+        "files": [
+          {
+            "path": "/audio/take.partial.wav",
+            "frames": 1000,
+            "state": "partial"
+          },
+          {
+            "path": "/audio/take_002.part.wav",
+            "frames": 10,
+            "state": "unfinalized"
+          }
+        ],
+        "saved_frames": 1000,
+        "failure": {
+          "cause": "disk_full",
+          "message": "ディスクが満杯です"
+        }
+      }
+    }
   ]
 }

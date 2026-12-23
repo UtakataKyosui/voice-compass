@@ -1,4 +1,6 @@
 //! Live の開始と停止を受け持つ制御 thread（e05-desktop-ui の live-controls、Issue #86）。
+//! 録音（e06-record-routing、Issue #96）も同じ thread が持つ。[`LiveSession`] と [`Recorder`] は
+//! 組で使い、`poll` の後に録音の終わりを受け取る。
 //!
 //! [`LiveSession`] は `Send` でない前提で、作成から停止まで 1 本の thread が持つ。command は
 //! channel で操作を送って結果を待ち、thread は操作の合間に約 20ms ごとに `poll` する。
@@ -12,14 +14,22 @@ use std::time::{Duration, Instant};
 
 use audio_core::{AudioError, AudioProcessor, FlushResult, Params, SAMPLE_PEAK_CEILING, Timing};
 use live_audio::{
-    AudioBackend, Cause, EventReceiver, InputChannel, InputLevel, LiveSession, LiveState,
-    PipelineConfig, Settings, StreamErrorKind, WorkerRunner,
+    AudioBackend, Cause, EventReceiver, InputChannel, InputLevel, LiveError, LiveSession,
+    LiveState, PipelineConfig, Settings, StreamErrorKind, WorkerRunner,
 };
+use live_capture::{CaptureError, Recorder};
+use live_record::{
+    FailureCause, FileState, FileStorage, Overwrite, RecordError, RecordOptions, RecordReport,
+    Storage,
+};
+
+use serde_json::json;
 
 use crate::devices::live_error;
 use crate::dto::{
-    EngineErrorEvent, EngineState, EngineStateEvent, LevelsEvent, MeterDto, SCHEMA_VERSION,
-    StartLiveRequest,
+    EngineErrorEvent, EngineState, EngineStateEvent, LevelsEvent, MeterDto, RecordedFile,
+    RecordedFileState, RecordingFailure, RecordingFailureCause, RecordingResult, RecordingState,
+    RecordingStateEvent, SCHEMA_VERSION, StartLiveRequest, StartRecordingRequest,
 };
 use crate::error::{ErrorCode, IpcError};
 use crate::render::{LiveGate, LiveHold};
@@ -53,6 +63,8 @@ pub trait LiveEvents: Send + Sync + 'static {
     fn engine_error(&self, event: EngineErrorEvent);
     /// event `levels`。
     fn levels(&self, event: LevelsEvent);
+    /// event `recording_state`。
+    fn recording_state(&self, event: RecordingStateEvent);
 }
 
 /// HRTF のないビルドの processor。値がないので、呼ばれることはない。
@@ -135,10 +147,99 @@ pub fn describe(cause: &Cause) -> (EngineState, IpcError) {
     (state, error)
 }
 
-/// Live の状態機械と、変換との排他、event の送信。
+fn recording_busy(message: &str) -> IpcError {
+    IpcError::new(ErrorCode::RecordingBusy, message)
+}
+
+/// 録音を始められない理由を UI の code にする。呼び出し側は Running を確かめてから始める。
+fn capture_error(error: &CaptureError) -> IpcError {
+    let code = match error {
+        CaptureError::AlreadyRecording => {
+            return recording_busy("前の録音がまだ終わっていません");
+        }
+        // Running で受けられないのは、直前の録音の受け口が worker から戻る前だけである。
+        CaptureError::Live(LiveError::InvalidState) => {
+            return recording_busy("直前の録音の後片付け中です。もう一度押してください");
+        }
+        CaptureError::Live(error) => return live_error(error),
+        CaptureError::Record(RecordError::InvalidPath(_)) => ErrorCode::InvalidDto,
+        CaptureError::Record(RecordError::OutputExists(_)) => ErrorCode::OutputExists,
+        CaptureError::Record(RecordError::PermissionDenied(_)) => ErrorCode::PermissionDenied,
+        CaptureError::Record(RecordError::Io(_)) => ErrorCode::IoFailed,
+    };
+    // 同じ code でも次の操作が違うので、画面は録音の失敗だと分かるようにする。
+    IpcError::new(code, error.to_string()).with_details(json!({ "operation": "record" }))
+}
+
+fn failure(cause: FailureCause) -> RecordingFailure {
+    let (cause, message) = match cause {
+        FailureCause::QueueOverrun => (
+            RecordingFailureCause::QueueOverrun,
+            "書き込みが追いつかず、録音の queue が満杯になりました".to_owned(),
+        ),
+        FailureCause::DiskFull => (
+            RecordingFailureCause::DiskFull,
+            "ディスクが満杯です".to_owned(),
+        ),
+        FailureCause::PermissionDenied => (
+            RecordingFailureCause::PermissionDenied,
+            "録音先に書き込む権限がありません".to_owned(),
+        ),
+        FailureCause::Interrupted => (
+            RecordingFailureCause::Interrupted,
+            "ライブ経路の異常で中断しました".to_owned(),
+        ),
+        FailureCause::OutputExists => (
+            RecordingFailureCause::OutputExists,
+            "録音中に、保存先と同じ名前のファイルができました".to_owned(),
+        ),
+        FailureCause::Io(kind) => (
+            RecordingFailureCause::Io,
+            format!("ファイルの読み書きに失敗しました: {kind}"),
+        ),
+        FailureCause::WriterPanicked => (
+            RecordingFailureCause::WriterPanicked,
+            "録音の処理が異常終了しました。保存の状態は分かりません".to_owned(),
+        ),
+    };
+    RecordingFailure { cause, message }
+}
+
+/// 録音の結果を、中身を変えずに DTO にする。
+fn recording_result(report: &RecordReport) -> RecordingResult {
+    RecordingResult {
+        files: report
+            .files
+            .iter()
+            .map(|file| RecordedFile {
+                path: file.path.to_string_lossy().into_owned(),
+                frames: file.frames,
+                state: match file.state {
+                    FileState::Complete => RecordedFileState::Complete,
+                    FileState::Partial => RecordedFileState::Partial,
+                    FileState::Unfinalized => RecordedFileState::Unfinalized,
+                },
+            })
+            .collect(),
+        saved_frames: report.saved_frames(),
+        failure: report.failure.map(failure),
+    }
+}
+
+/// 結果をまだ送っていない録音。
+#[derive(Debug)]
+struct Take {
+    /// 利用者が選んだ録音先。
+    path: String,
+}
+
+/// Live の状態機械と、録音、変換との排他、event の送信。
 pub struct LiveController<B, R, P> {
     /// `None` は HRTF のないビルド。
     session: Option<LiveSession<B, R, P>>,
+    /// `session` より後に置く。drop は宣言の順なので、session が終わりを知らせた後に録音を待つ。
+    recorder: Recorder,
+    take: Option<Take>,
     changes: Option<EventReceiver>,
     gate: LiveGate,
     /// Starting か Running の間だけ持つ。
@@ -172,6 +273,8 @@ where
         let changes = session.as_mut().and_then(LiveSession::take_event_receiver);
         Self {
             session,
+            recorder: Recorder::new(),
+            take: None,
             changes,
             gate,
             hold: None,
@@ -304,12 +407,83 @@ where
         }
     }
 
+    /// Running の Live で録音を始める。monitor の mute と出力は変えない。
+    ///
+    /// # Errors
+    /// Running でなければ `live_not_running`、録音中は `recording_busy`、録音先が使えなければ
+    /// `output_exists`、`permission_denied`、`io_failed`。どの場合もファイルを作らない。
+    pub fn start_recording(&mut self, request: &StartRecordingRequest) -> Result<(), IpcError> {
+        self.start_recording_with(request, FileStorage)
+    }
+
+    /// [`LiveController::start_recording`] と同じ。書き込み先を `storage` で作る（試験で失敗を
+    /// 起こすため）。
+    ///
+    /// # Errors
+    /// [`LiveController::start_recording`] と同じ。
+    pub fn start_recording_with<S: Storage>(
+        &mut self,
+        request: &StartRecordingRequest,
+        storage: S,
+    ) -> Result<(), IpcError> {
+        // 終わった録音の結果は、次を始める前に送る。
+        self.collect_recording();
+        if self.state() != LiveState::Running {
+            return Err(not_running());
+        }
+        let session = self.session.as_mut().ok_or_else(not_running)?;
+        let mut options = RecordOptions::new(&request.path);
+        if request.overwrite {
+            options.overwrite = Overwrite::Replace;
+        }
+        self.recorder
+            .start_with(session, &options, storage)
+            .map_err(|error| capture_error(&error))?;
+        self.take = Some(Take {
+            path: request.path.clone(),
+        });
+        self.send_recording(RecordingState::Recording, request.path.clone(), None);
+        Ok(())
+    }
+
+    /// 録音の停止を指示する。書き切るのを待たず、結果は後の周回で送る。録音していなければ
+    /// 何もしない。
+    pub fn stop_recording(&mut self) {
+        if let Some(session) = &mut self.session {
+            self.recorder.request_stop(session);
+        }
+    }
+
+    /// 終わった録音があれば、結果を 1 回だけ送る。待たない。
+    fn collect_recording(&mut self) {
+        let Some(session) = &mut self.session else {
+            return;
+        };
+        let Some(report) = self.recorder.take_finished(session) else {
+            return;
+        };
+        if let Some(take) = self.take.take() {
+            let result = recording_result(&report);
+            self.send_recording(RecordingState::Finished, take.path, Some(result));
+        }
+    }
+
+    fn send_recording(&self, state: RecordingState, path: String, result: Option<RecordingResult>) {
+        self.events.recording_state(RecordingStateEvent {
+            schema_version: SCHEMA_VERSION,
+            state,
+            path,
+            result,
+        });
+    }
+
     /// 起動を進め、異常を調べて event を送る。`now` は単調に増える任意の起点からの時刻。
     pub fn tick(&mut self, now: Duration) {
         if let Some(session) = &mut self.session {
             session.poll(now);
         }
         self.forward_changes();
+        self.collect_recording();
         self.send_levels(now);
     }
 
@@ -327,11 +501,14 @@ where
         }
     }
 
-    /// アプリの終了時に停止する。event は送らない。
+    /// アプリの終了時に停止する。event は送らない。録音は書き切って確定するまで待つ。
     pub fn shutdown(&mut self) {
         if let Some(session) = &mut self.session {
             // 終了中で、失敗を知らせる先がない。
             drop(session.stop());
+            // 停止の後なので、録音の 0 frame 以降はすべて queue にある。結果の届け先はない。
+            drop(self.recorder.stop(session));
+            self.take = None;
         }
         self.hold = None;
     }
@@ -376,6 +553,8 @@ enum Action {
     Stop,
     SetPosition(Params),
     SetMuted(bool),
+    StartRecording(StartRecordingRequest),
+    StopRecording,
 }
 
 struct Message {
@@ -398,6 +577,11 @@ where
                     Action::Stop => controller.stop(),
                     Action::SetPosition(position) => controller.set_position(position),
                     Action::SetMuted(muted) => controller.set_muted(muted),
+                    Action::StartRecording(request) => controller.start_recording(&request),
+                    Action::StopRecording => {
+                        controller.stop_recording();
+                        Ok(())
+                    }
                 };
                 // 待つ側がいなくなっていても、操作は済んでいる。
                 drop(reply.send(result));
@@ -490,6 +674,22 @@ impl LiveHandle {
     #[expect(clippy::fn_params_excessive_bools, reason = "ミュートするかの 1 値")]
     pub fn set_muted(&self, muted: bool) -> Result<(), IpcError> {
         self.request(Action::SetMuted(muted))
+    }
+
+    /// [`LiveController::start_recording`] を頼む。
+    ///
+    /// # Errors
+    /// [`LiveController::start_recording`] の失敗と、制御 thread の終了。
+    pub fn start_recording(&self, request: StartRecordingRequest) -> Result<(), IpcError> {
+        self.request(Action::StartRecording(request))
+    }
+
+    /// [`LiveController::stop_recording`] を頼む。
+    ///
+    /// # Errors
+    /// 制御 thread の終了。
+    pub fn stop_recording(&self) -> Result<(), IpcError> {
+        self.request(Action::StopRecording)
     }
 
     /// アプリの終了時に、Live を停止して制御 thread の終了を待つ。

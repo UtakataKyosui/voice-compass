@@ -18,8 +18,8 @@ use live_audio::{
 };
 use offline_render::engine::TestEnginePolicy;
 use voice_compass_lib::dto::{
-    EngineErrorEvent, EngineState, EngineStateEvent, LevelsEvent, PositionDto, SCHEMA_VERSION,
-    StartLiveRequest,
+    EngineErrorEvent, EngineState, EngineStateEvent, LevelsEvent, PositionDto, RecordingStateEvent,
+    SCHEMA_VERSION, StartLiveRequest,
 };
 use voice_compass_lib::error::ErrorCode;
 use voice_compass_lib::live::{LiveController, LiveEvents, LiveHandle, NoHrtf};
@@ -62,6 +62,8 @@ impl LiveEvents for Recorder {
     fn levels(&self, event: LevelsEvent) {
         self.levels.lock().expect("lock").push(event);
     }
+
+    fn recording_state(&self, _event: RecordingStateEvent) {}
 }
 
 fn devices() -> Vec<DeviceInfo> {
@@ -372,6 +374,7 @@ fn the_control_thread_serves_requests_and_stops_on_shutdown() {
         }
         fn engine_error(&self, _event: EngineErrorEvent) {}
         fn levels(&self, _event: LevelsEvent) {}
+        fn recording_state(&self, _event: RecordingStateEvent) {}
     }
     let jobs = RenderJobs::new(TestEnginePolicy::Deny);
     let gate = jobs.live_gate();

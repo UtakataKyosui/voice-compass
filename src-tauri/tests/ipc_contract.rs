@@ -26,9 +26,9 @@ use voice_compass_lib::devices::DeviceSource;
 use voice_compass_lib::dto::{
     AppFeatures, CancelRenderRequest, DeletePresetRequest, DeviceList, Diagnostics,
     EngineErrorEvent, EngineStateEvent, ExportTrajectoryRequest, LevelsEvent, PresetList,
-    RenderProgressEvent, Request, RevealOutputRequest, SavePresetRequest, SetLiveMutedRequest,
-    SetParametersRequest, StartLiveRequest, StartRenderRequest, StartRenderResponse,
-    StopLiveRequest, decode,
+    RecordingStateEvent, RenderProgressEvent, Request, RevealOutputRequest, SavePresetRequest,
+    SetLiveMutedRequest, SetParametersRequest, StartLiveRequest, StartRecordingRequest,
+    StartRenderRequest, StartRenderResponse, StopLiveRequest, StopRecordingRequest, decode,
 };
 use voice_compass_lib::error::{ErrorCode, IpcError};
 #[cfg(feature = "live")]
@@ -46,11 +46,13 @@ fn fake_headphones() -> DeviceInfo {
 }
 
 /// feature `live` のときだけ登録する command（Issue #114）。
-const LIVE_COMMANDS: [&str; 4] = [
+const LIVE_COMMANDS: [&str; 6] = [
     "start_live",
     "stop_live",
     "set_parameters",
     "set_live_muted",
+    "start_recording",
+    "stop_recording",
 ];
 
 #[cfg(feature = "live")]
@@ -61,6 +63,7 @@ impl LiveEvents for Silent {
     fn engine_state(&self, _event: EngineStateEvent) {}
     fn engine_error(&self, _event: EngineErrorEvent) {}
     fn levels(&self, _event: LevelsEvent) {}
+    fn recording_state(&self, _event: RecordingStateEvent) {}
 }
 
 fn fixture(text: &str) -> Value {
@@ -99,6 +102,8 @@ fn validate(command: &str, request: Value) -> Result<(), IpcError> {
         "stop_live" => check::<StopLiveRequest>(request),
         "set_live_muted" => check::<SetLiveMutedRequest>(request),
         "set_parameters" => check::<SetParametersRequest>(request),
+        "start_recording" => check::<StartRecordingRequest>(request),
+        "stop_recording" => check::<StopRecordingRequest>(request),
         "start_render" => check::<StartRenderRequest>(request),
         "cancel_render" => check::<CancelRenderRequest>(request),
         "export_trajectory" => check::<ExportTrajectoryRequest>(request),
@@ -151,6 +156,14 @@ fn event_fixtures_match_the_dto() {
     }
     for value in each("engine_error") {
         roundtrip::<EngineErrorEvent>(&value);
+    }
+}
+
+#[test]
+fn recording_event_fixtures_match_the_dto() {
+    let events = fixture(include_str!("fixtures/ipc/events.json"));
+    for value in events["recording_state"].as_array().expect("配列") {
+        roundtrip::<RecordingStateEvent>(value);
     }
 }
 
@@ -257,11 +270,14 @@ fn live_commands_never_report_success_without_a_live_engine() {
         ("start_live", "hrtf_unavailable"),
         ("set_parameters", "live_not_running"),
         ("set_live_muted", "live_not_running"),
+        ("start_recording", "live_not_running"),
     ] {
         let error = invoke(&app, command, valid_request(command)).expect_err("失敗を返す");
         assert_eq!(error["code"], code, "{command}");
     }
     invoke(&app, "stop_live", valid_request("stop_live")).expect("停止中の停止は何もしない");
+    invoke(&app, "stop_recording", valid_request("stop_recording"))
+        .expect("録音していないときの停止は何もしない");
 }
 
 /// Live のないビルド（v1.0 の配布物）は、Live の command を登録しない。

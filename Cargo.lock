@@ -4197,6 +4197,8 @@ dependencies = [
  "effects",
  "hound",
  "live-audio",
+ "live-capture",
+ "live-record",
  "offline-render",
  "preset",
  "serde",

@@ -8,6 +8,7 @@
     "render_busy",
     "live_running",
     "live_not_running",
+    "recording_busy",
     "unsupported_device",
     "permission_denied",
     "device_lost",
