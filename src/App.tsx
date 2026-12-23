@@ -3,13 +3,14 @@ import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { SCREENS, type ScreenId, START_SCREEN } from "@/screens";
+import { SoundProvider } from "@/state/sound";
 import "./App.css";
 
 // キーボードだけで使えるように、フォーカス中の要素を背景と十分に区別できる線で示す。
 const FOCUS_OUTLINE =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-foreground";
 
-function App() {
+function Shell() {
   const [currentId, setCurrentId] = useState<ScreenId>(START_SCREEN);
   const headingId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -53,6 +54,14 @@ function App() {
         {current && <current.Component />}
       </main>
     </div>
+  );
+}
+
+function App() {
+  return (
+    <SoundProvider>
+      <Shell />
+    </SoundProvider>
   );
 }
 

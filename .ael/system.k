@@ -36,7 +36,7 @@ ael.Component("web_ui") {
     title = "Web UI"
     statement = "Vite+ でビルドし Tauri の WebView で動く React の画面。Rust 側の機能には Tauri コマンド経由でだけ触れる。"
     consumes = [ref.interface("tauri_commands")]
-    satisfies = [ref.requirement("web_ui_keyboard_navigation")]
+    satisfies = [ref.requirement("web_ui_keyboard_navigation"), ref.requirement("web_ui_position_control")]
     forbids = [ael.Forbid(ref.component("desktop_shell")) {
         reason = "UI から Rust 実装や DSP/SDK を直接参照しない（Epic #7 のレビュー観点）。境界は tauri_commands の IPC だけにする。"
     }]
@@ -179,6 +179,17 @@ ael.Requirement("web_ui_keyboard_navigation") {
 
 impl.Bind(ref.requirement("web_ui_keyboard_navigation")) {
     verified_by = [impl.file("src/App.test.tsx")]
+}
+
+ael.Requirement("web_ui_position_control") {
+    title = "位置の操作"
+    statement = "web_ui の上面図と数値入力は同じ位置を変え、矢印キーは 1°（Shift で 10°）動かし、Live の実行中でなければ Live 画面の操作を無効にする。"
+}
+
+impl.Bind(ref.requirement("web_ui_position_control")) {
+    verified_by = [
+        impl.file("src/components/position-control.test.tsx")
+    ]
 }
 
 impl.Bind(ref.component("repo_automation")) {

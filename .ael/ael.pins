@@ -26,6 +26,13 @@
         }
       }
     },
+    "requirement.web_ui_position_control": {
+      "verifier_files": {
+        "src/components/position-control.test.tsx": {
+          "content_hash": "fc65da8fce5f23fe2dfc15d2c5a6a8ad1f43542eb8bcfc463d556b2532b0b090"
+        }
+      }
+    },
     "invariant.audio_output_is_compared_with_a_baseline": {
       "verifier_files": {
         "crates/voice-compass-cli/tests/audio_regression.rs": {

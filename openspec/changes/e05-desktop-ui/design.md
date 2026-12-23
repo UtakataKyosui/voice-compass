@@ -98,6 +98,11 @@ JSON は -∞ を表せないので、`levels` の `rms_dbfs` と `peak_dbfs` �
 ### D20. fixture の変更は Rust とフロントの両方の job を動かす
 `.github/scripts/classify-changes.sh` は `src-tauri/tests/fixtures/ipc/**` を両方に分類する。fixture だけを変える PR で TypeScript の契約テストが走らないのを防ぐ。
 
+### D21. 位置の操作の置き場所と部品（実装時の判断（要レビュー））
+位置の操作は File 画面（固定方向の指定、D12）と Live 画面に置き、同じ値を App の state で持つ。Live 画面では `engine_state` が `running` の間だけ操作でき、変更は最大 30Hz で `set_parameters` に送る。上面図は図の上のドラッグと、見えない `input type=range`（-180〜180）で作る。支援技術とキーボードはこのスライダーを操作する。方位角は `[-180, 180)` に正規化して持つ。数値入力の左右の矢印はカーソル移動に残し、上下の矢印で 1°（Shift で 10°）動かす。
+- 却下: SVG に `role="slider"` を付ける案。標準の部品があり、lint（useSemanticElements）にも合わない
+- 却下: Live が停止中でも位置の操作を有効にする案。音に反映されないのに動くように見える
+
 ## Risks / Trade-offs
 
 - [UI の state 更新が音声 callback を詰まらせる] → levels は DSP 側で集計し、desktop_shell が 20Hz に間引いて送る

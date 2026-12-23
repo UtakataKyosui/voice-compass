@@ -58,6 +58,7 @@ export function subscribe<K extends keyof Events>(
   })();
   return () => {
     active = false;
-    void unlisten.then((stop) => stop?.());
+    // 解除に失敗しても、`active` が false なので event は届かない。
+    void unlisten.then((stop) => stop?.()).catch(() => undefined);
   };
 }
