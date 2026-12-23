@@ -12,9 +12,11 @@ pub mod drift;
 pub mod error;
 pub mod fake;
 pub mod input;
+pub mod live_output;
 pub mod output;
 pub mod pipeline;
 pub mod ring;
+pub mod session;
 pub mod stage;
 pub mod worker;
 
@@ -32,11 +34,15 @@ pub use device::{
 };
 pub use error::LiveError;
 pub use input::{DiscardSink, InputLevel, InputStream, LevelMeter, MonoSink, open_input};
+pub use live_output::{LiveOutput, MuteSwitch, UNMUTE_START_GAIN};
 pub use output::{OutputStream, StereoSource, TestSignal, open_output};
 pub use pipeline::{Pipeline, PipelineConfig, Progress};
 pub use ring::{
     FrameConsumer, FrameProducer, PREFILL_FRAMES, RING_CAPACITY_FRAMES, RingMonitor, RingStats,
-    frame_ring,
+    SUSTAINED_XRUN_CALLBACKS, frame_ring,
+};
+pub use session::{
+    Cause, EventReceiver, LiveSession, LiveState, Metrics, NO_PROGRESS_TIMEOUT, StateChange,
 };
 pub use stage::{BlockSize, InputStage};
 pub use worker::{

@@ -20,3 +20,8 @@ spatial-dsp.workspace = true
 
 [lints]
 workspace = true
+
+# 実機でマイク→HRTF→ヘッドホンを動かす。HRTF の SDK が要る。
+[[example]]
+name = "live_monitor"
+required-features = ["steam-audio"]

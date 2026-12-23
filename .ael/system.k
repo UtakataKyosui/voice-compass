@@ -664,6 +664,51 @@ impl.Bind(ref.invariant("live_audio_settings_are_atomic")) {
     unverified = [impl.Gap { reason = "移動中の聞こえ方は人が試聴していない" }]
 }
 
+ael.Invariant("live_audio_faults_mute_and_latch") {
+    title = "連続異常と無進捗はミュートして Faulted"
+    statement = "live_audio は連続 10 callback の不足か超過、100ms の無進捗で出力をミュートして Faulted にし、明示的な reset まで開始しない。"
+    category = "safety"
+    scope = [ref.component("live_audio")]
+}
+
+impl.Bind(ref.invariant("live_audio_faults_mute_and_latch")) {
+    verified_by = [
+        impl.symbol("ten_consecutive_underflows_mute_and_fault_with_the_cause", "crates/live-audio/tests/session.rs")
+        impl.symbol("a_stopped_dsp_worker_faults_after_100_ms_even_without_underflows", "crates/live-audio/tests/session.rs")
+        impl.symbol("faulted_needs_an_explicit_reset_and_never_restarts_by_itself", "crates/live-audio/tests/session.rs")
+    ]
+    unverified = [impl.Gap { reason = "実機で callback が止まる故障は起こしていない" }]
+}
+
+ael.Invariant("live_audio_muted_until_unmute") {
+    title = "開始直後はミュート"
+    statement = "live_audio は Running に入った直後の出力を無音にし、明示的な Unmute の後に目標の -12dB から 960 frames で目標ゲインにする。"
+    category = "safety"
+    scope = [ref.component("live_audio")]
+}
+
+impl.Bind(ref.invariant("live_audio_muted_until_unmute")) {
+    verified_by = [
+        impl.symbol("output_is_silent_until_unmute_and_reaches_the_target_after_960_frames", "crates/live-audio/tests/session.rs")
+        impl.symbol("the_ramp_is_relative_to_the_configured_gain", "crates/live-audio/tests/session.rs")
+    ]
+    unverified = [impl.Gap { reason = "聞こえ方は試聴していない" }]
+}
+
+ael.Invariant("live_audio_output_peak_ceiling") {
+    title = "ライブ出力の peak 制限"
+    statement = "live_audio の出力 callback の値の絶対値は 0.891251 以下である。"
+    category = "safety"
+    scope = [ref.component("live_audio")]
+}
+
+impl.Bind(ref.invariant("live_audio_output_peak_ceiling")) {
+    verified_by = [
+        impl.symbol("loud_dsp_output_never_exceeds_the_sample_peak_ceiling", "crates/live-audio/tests/session.rs")
+    ]
+    unverified = [impl.Gap { reason = "デバイスの形式への変換と OS の音量の後の値は検査しない" }]
+}
+
 ael.Operation(ref.component("live_audio"), "start") {
     title = "ライブ経路の開始"
     preserves = [
@@ -696,6 +741,9 @@ ael.Operation(ref.component("live_audio"), "run_realtime") {
         ref.invariant("live_audio_bounded_correction")
         ref.invariant("live_audio_dsp_off_callbacks")
         ref.invariant("live_audio_settings_are_atomic")
+        ref.invariant("live_audio_faults_mute_and_latch")
+        ref.invariant("live_audio_muted_until_unmute")
+        ref.invariant("live_audio_output_peak_ceiling")
     ]
     statement = "Running 中の入力 callback、DSP worker、出力 callback が守る約束（e03-realtime-audio の live-pipeline、live-control、live-safety、live-measurement、Issue #10）。"
     pre = ["状態は Running。"]

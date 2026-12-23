@@ -3,6 +3,14 @@
 ### Requirement: 状態機械
 システムは Stopped→Starting→Running→Stopping→Stopped の状態を持ち、異常時は Faulted に遷移しなければならない（SHALL）。現在の状態と、Faulted の原因を観測できなければならない（SHALL）。
 
+#### Scenario: Faulted からの復帰
+- **WHEN** Faulted で停止か開始を要求する
+- **THEN** 状態は Faulted のまま変わらず、原因を確認する明示的な reset でだけ Stopped に戻る
+
+#### Scenario: 開始の失敗
+- **WHEN** stream を開けないか、worker の準備に失敗するか、出力を始める前に DSP かリサンプラーが失敗する
+- **THEN** Running にならず Stopped に戻り、原因を観測できる
+
 #### Scenario: 停止と開始の繰り返し
 - **WHEN** 開始と停止を 20 回繰り返す
 - **THEN** 毎回 Stopped→Starting→Running→Stopping→Stopped と遷移し、クラッシュしない
@@ -17,6 +25,10 @@
 #### Scenario: 無進捗
 - **WHEN** DSP worker を 100ms 止める
 - **THEN** 出力はミュートされ、状態は Faulted になる
+
+#### Scenario: 途切れた不足
+- **WHEN** 9 callback 続けて不足した後、1 回足りる
+- **THEN** 数え直し、Faulted にしない
 
 ### Requirement: デバイス異常での安全停止
 システムは権限拒否、デバイス切断、サンプルレート変更を検知したら出力をミュートして停止しなければならない（SHALL）。デバイスが再接続されても自動で再生を再開してはならない（MUST NOT）。
@@ -38,7 +50,7 @@
 
 #### Scenario: Unmute
 - **WHEN** Unmute する
-- **THEN** 出力ゲインは -12dB から 960 frames かけて目標値に達し、急な段差を作らない
+- **THEN** 出力ゲインは目標値の -12dB から 960 frames かけて目標値に達し、急な段差を作らない
 
 ### Requirement: 出力 sample peak 制限
 システムは出力の最終段で、#8 と同じ ±0.891251 の sample peak 制限を掛けなければならない（SHALL）。

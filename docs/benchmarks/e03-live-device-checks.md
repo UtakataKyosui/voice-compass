@@ -32,7 +32,14 @@ CI と開発用の container には実際のマイクとヘッドホンがない
 
 ## DSP worker と HRTF（#66）
 
-自動の確認は fake のデバイスと仮想時間で行う（`cargo test -p live-audio`。本物の HRTF は `--features steam-audio` の `tests/hrtf.rs`）。実機のマイクとヘッドホンでの確認は、ミュートと出力の制限を持つ状態機械（#71）の実行例で行う。
+自動の確認は fake のデバイスと仮想時間で行う（`cargo test -p live-audio`。本物の HRTF は `--features steam-audio` の `tests/hrtf.rs`）。実機のマイクとヘッドホンでの確認は、次の実行例で行う。
+
+1. 有線ヘッドホンをつなぎ、OS の音量を下げる。マイクはヘッドホンから離す。
+2. まず `unmute` なしで実行し、状態が Starting、Running と進み、音が出ないことを確かめる:
+   `STEAM_AUDIO_SDK_DIR=... cargo run --release -p live-audio --features steam-audio --example live_monitor -- 10 90`
+3. `unmute` を付けて実行し、声が右から聞こえること、途切れがないこと、開始の段差がないことを確かめる:
+   同じコマンドの末尾を `-- 30 90 unmute` にする。
+4. 終了時の観測値（overflow、underflow、補正量）を記録する。
 
 | 項目 | 実施日 | 機器 / OS | 結果 |
 | --- | --- | --- | --- |
