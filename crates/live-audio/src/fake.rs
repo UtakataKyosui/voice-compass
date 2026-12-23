@@ -359,17 +359,7 @@ impl AudioProcessor for PanProcessor {
     }
 }
 
-trait Step {
-    fn step(&mut self) -> Result<usize, LiveError>;
-}
-
-impl<P: AudioProcessor> Step for DspWorker<P> {
-    fn step(&mut self) -> Result<usize, LiveError> {
-        self.run_available()
-    }
-}
-
-type Slot = Rc<RefCell<Option<Box<dyn Step>>>>;
+type Slot = Rc<RefCell<Option<DspWorker>>>;
 
 /// thread を作らず、呼び出し側が [`ManualRunner::pump`] で処理ループを 1 周ずつ進める runner。
 /// 仮想時間の試験に使う。
@@ -394,7 +384,7 @@ impl ManualRunner {
         self.slot
             .borrow_mut()
             .as_mut()
-            .map_or(Ok(0), |worker| worker.step())
+            .map_or(Ok(0), DspWorker::run_available)
     }
 
     /// worker が起動していて止められていない。
@@ -438,7 +428,7 @@ impl WorkerRunner for ManualRunner {
     ) -> Result<Box<dyn WorkerHandle>, LiveError> {
         let readiness = match launch.build() {
             Ok(worker) => {
-                *self.slot.borrow_mut() = Some(Box::new(worker));
+                *self.slot.borrow_mut() = Some(worker);
                 Readiness::Ready
             }
             Err(error) => Readiness::Failed(error),

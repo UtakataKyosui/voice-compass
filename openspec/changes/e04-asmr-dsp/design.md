@@ -85,7 +85,7 @@ HRTF を除いたエフェクト全体の 1 block の処理時間は、最悪値
 - 却下: chain に距離 gain の段を作る案。E-02 の実装と重複し、二重に掛かる
 
 ### D12. chain の配線（実装時の判断、要レビュー）
-ファイル変換は `render_file_with_chain` が chain を使う。`vc-render` の引数からの指定は、どの Issue にもないので足さない（引数のない `render_file` は E-01 のまま）。ライブは `live-audio` に DSP worker がまだないので配線しない。worker は chain を `AudioProcessor` として block ごとに呼ぶ。limiter を外す設定は持たない。
+ファイル変換は `render_file_with_chain` が chain を使う。`vc-render` の引数からの指定は、どの Issue にもないので足さない（引数のない `render_file` は E-01 のまま）。ライブは `live-audio` の DSP worker が chain を `AudioProcessor` として block ごとに呼ぶ（D17）。limiter を外す設定は持たない。
 - 却下: `vc-render` の既定の経路を chain に置き換える案。E-01 の出力と `limited_samples` の意味が変わる
 
 ### D13. HRTF の前の余裕（実装時の判断、要レビュー）
@@ -113,6 +113,17 @@ HRTF を除いたエフェクト全体の 1 block の処理時間は、最悪値
 - Orbit は全キーが入力の終端以下という E-02 の検査を受けるので、8 秒より短い入力は拒否される。入力に合わせた繰り返しや伸縮はしない
 - サンプル WAV はリポジトリに置かず、`render_presets` で固定 seed の雑音（8 秒）から作る
 - 却下: schema に版のフィールドを足す案。#11 の確定したフィールドにない
+
+### D17. ライブ経路の配線と音量の整理（実装時の判断、要レビュー）
+- worker の factory は HRTF の processor を作り、worker がそれを必ず `Chain` に入れる。ライブ経路は chain を迂回できない
+- input gain、EQ、master gain は E-03 の一括 snapshot（`Settings`）に載せ、worker が block の先頭で chain の `set_*` を呼ぶ。範囲は `GainDb` と `EqSettings` の型が制御側で保証する
+- 従来の `Settings.gain`（線形 0〜1、HRTF の後）は廃止し、chain の master gain（-60〜0dB、limiter の直前）に一本化する。無音にする手段はミュート。音量を下げると limiter の働きも減る
+- reverb の wet は開始時の設定（`PipelineConfig::reverb`）で、変えるにはライブ経路を開始し直す（D4）
+- EQ の crossfade（20ms）の途中で届いた EQ は、D4 のとおり crossfade の終了後に移り始める。このときだけ、同じ snapshot の位置とゲインより EQ の開始が最大 20ms 遅れる
+- 却下: `gain` を残して master gain を 0dB に固定する案。chain の master gain が使われず、preset の `master_gain_db` をそのまま渡せない
+- 却下: `gain` を limiter の後の monitor 音量として残す案。同じ役目の音量が 2 つになる。monitor の音量を求める Issue はない
+- 却下: `gain` の線形値を dB に換算して master gain にする案。0 を表せず、範囲の扱いが 2 通りになる
+- 却下: factory が `Chain` を作る案。chain でない processor も渡せて、順序の固定を型で保てない
 
 ## Risks / Trade-offs
 

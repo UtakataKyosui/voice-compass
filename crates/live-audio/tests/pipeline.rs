@@ -263,7 +263,8 @@ fn overshoot_after_resampling_does_not_fail_the_dsp() {
     assert!(runner.pump().expect("DSP は失敗しない") > 0);
     assert!(!pipeline.worker_status().failed());
     let max = log.lock().expect("記録").max_abs_input;
-    assert!(max <= 1.0 && max > 0.99, "{max}");
+    // chain は HRTF に渡す前に 1/8 にする（e04-asmr-dsp の D13）。
+    assert!(max <= 0.125 && max > 0.99 * 0.125, "{max}");
 }
 
 struct Broken;

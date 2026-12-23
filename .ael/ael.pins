@@ -223,7 +223,7 @@
         "crates::live-audio::tests::session::the_ramp_is_relative_to_the_configured_gain": {
           "file": "crates/live-audio/tests/session.rs",
           "signature_hash": "99c6433bc8374d85e43920576beba7ec100ad12ea0dc21cc43d2d12e6dd3d05e",
-          "body_hash": "f7e3668fe98185bfa745578ae47b6bf1c27a041dd3a3bae31d62f40f1d4e4b23"
+          "body_hash": "dae56588b567310d2f8d44bf32a1449e3a6e3addb5909f36f3ddd9bbf16818b9"
         }
       }
     },
@@ -248,6 +248,11 @@
     },
     "invariant.live_audio_output_peak_ceiling": {
       "verifier_symbols": {
+        "crates::live-audio::src::live_output::tests::the_callback_limits_the_peak_on_its_own": {
+          "file": "crates/live-audio/src/live_output.rs",
+          "signature_hash": "e69bfa84023c1852c1efad00a4c3a99610a233549712dc065ef16ecd295d7d82",
+          "body_hash": "6cbb6775ed9965e1192aa9e59e9d8ee6d4ffe2b4f47637793d61e343e951e367"
+        },
         "crates::live-audio::tests::session::loud_dsp_output_never_exceeds_the_sample_peak_ceiling": {
           "file": "crates/live-audio/tests/session.rs",
           "signature_hash": "6457c41298a7683385e3fbda3378892ee7a30a1cef0bae888fd73e7e4dbd6066",
@@ -312,12 +317,12 @@
         "crates::live-audio::tests::rt_audit::callbacks_and_the_worker_loop_do_not_allocate": {
           "file": "crates/live-audio/tests/rt_audit.rs",
           "signature_hash": "cbeef433c40d0c930a984802156d9710e51459a5e8340f76c1c30ea045cbfcc3",
-          "body_hash": "d0afde0c5d3c5999905c87c6ac529eea632017cacc51dc080959d541c52f3f86"
+          "body_hash": "857e9b0fac7e073794827e93fffe3588acec720821a036a6bffa6bbb38805f6a"
         },
         "crates::live-audio::tests::rt_audit_sdk::the_worker_loop_with_the_real_hrtf_does_not_allocate": {
           "file": "crates/live-audio/tests/rt_audit_sdk.rs",
           "signature_hash": "db88b0b61b1ac6836e54173698931aa57157f8e0ff2ba366a7a571aa56c0df04",
-          "body_hash": "c4b63f7db50ca39db610a314059fa4ede51ac571f006397894466976a08a2345"
+          "body_hash": "fea16f5e7ee67e2aaa814f827923630ce29603903efca06c7e0225077b5573e8"
         }
       }
     },
@@ -332,6 +337,11 @@
     },
     "invariant.live_audio_settings_are_atomic": {
       "verifier_symbols": {
+        "crates::live-audio::tests::chain::eq_and_gains_change_together_at_the_next_block_boundary": {
+          "file": "crates/live-audio/tests/chain.rs",
+          "signature_hash": "1c4691ffbe17728d77174dd9dd187d683e4ba786a481ea27c634649a7659b614",
+          "body_hash": "5b7316c5b774714df4f8aba2a759efbae865c4c994bd8664fffe7d7335777f86"
+        },
         "crates::live-audio::tests::control::a_full_queue_never_blocks_and_keeps_only_the_latest": {
           "file": "crates/live-audio/tests/control.rs",
           "signature_hash": "0a0f471c72610d86bd9dd9748cd5bcf5d6aee4d23ad2d50a1218b4aea5807abe",
@@ -340,12 +350,31 @@
         "crates::live-audio::tests::control::an_update_during_a_block_takes_effect_from_the_next_block": {
           "file": "crates/live-audio/tests/control.rs",
           "signature_hash": "2339e684c97e44a57b378b0b927b405879388e097f76440c8fcca09749b4eddf",
-          "body_hash": "ef860472340863d24d5bff36dbf5df77466f33b73c988201734700f4cddd8ac3"
+          "body_hash": "144069ba3bb4fa9c49fc37b609e78a34caba1c2dd3c7fcb7fad69e27783df099"
         },
         "crates::live-audio::tests::control::azimuth_and_gain_move_together_and_never_mix_old_and_new": {
           "file": "crates/live-audio/tests/control.rs",
           "signature_hash": "bf887e5dfbe7841980a281b2dea46e1b141316185979ed9a20459580789c550e",
-          "body_hash": "08109964d56476b2faf00f095514384e47a0dd690c0e68c3076a79605e975437"
+          "body_hash": "9069c7d12f40a6e009da3ff34d4d902c5ccdad8570de0db6f4cb5fe0aaa04e64"
+        }
+      }
+    },
+    "invariant.live_audio_uses_the_common_chain": {
+      "verifier_symbols": {
+        "crates::live-audio::tests::chain::the_configured_reverb_reaches_the_live_output": {
+          "file": "crates/live-audio/tests/chain.rs",
+          "signature_hash": "533c798e953798a8bdd503dccb7e9b6f0fe18308212397a03c1cc935b6dfc921",
+          "body_hash": "90ca85882c5160284e8b708d2fca5056c9c205d8c38ae9bc0970ef8fc5c33508"
+        },
+        "crates::live-audio::tests::chain::the_live_worker_and_the_offline_chain_produce_the_same_output": {
+          "file": "crates/live-audio/tests/chain.rs",
+          "signature_hash": "4ecd0f2b50ff39a617d729be90384b8d813f2187028beb0e335ea05c2ee580c5",
+          "body_hash": "1c465e7fcff72fafb6f2d83d40137aef454e741eb3885c368e8730b29d001f63"
+        },
+        "crates::live-audio::tests::chain::the_worker_output_is_already_limited_and_delayed_by_the_lookahead": {
+          "file": "crates/live-audio/tests/chain.rs",
+          "signature_hash": "158a5ae693fdc66224611c485ff9596c839a3f14e28452c6ac6d2a6b818f6301",
+          "body_hash": "4ebc5869b279f3b6e8d668f63aff20a634bf700a80f7e08b52b415188a38f2d7"
         }
       }
     },

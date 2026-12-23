@@ -10,8 +10,8 @@ use std::sync::atomic::{AtomicPtr, AtomicU64, Ordering};
 
 use audio_core::{AudioProcessor, Params};
 use live_audio::{
-    BlockSize, RING_CAPACITY_FRAMES, Settings, WorkerLaunch, WorkerStatus, frame_ring,
-    hrtf_factory, settings_queue,
+    BlockSize, EqSettings, GainDb, RING_CAPACITY_FRAMES, ReverbWet, Settings, WorkerLaunch,
+    WorkerStatus, frame_ring, hrtf_factory, settings_queue,
 };
 
 static VIOLATIONS: AtomicU64 = AtomicU64::new(0);
@@ -193,6 +193,7 @@ fn the_worker_loop_with_the_real_hrtf_does_not_allocate() {
         output,
         block: BlockSize::Frames256,
         settings: Settings::default(),
+        reverb: ReverbWet::new(0.15).expect("範囲内"),
         updates,
         status: std::sync::Arc::clone(&status),
     }
@@ -209,7 +210,9 @@ fn the_worker_loop_with_the_real_hrtf_does_not_allocate() {
             settings_tx
                 .send(Settings {
                     position,
-                    gain: 0.8,
+                    input_gain: GainDb::new(-1.0).expect("範囲内"),
+                    eq: EqSettings::new(f32::from(round % 13) - 6.0, 6.0).expect("範囲内"),
+                    master_gain: GainDb::new(-2.0).expect("範囲内"),
                 })
                 .expect("有効");
         }

@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use common::{CALLBACK, Rig, TICK, config};
-use live_audio::{Cause, LiveError, LiveState, Settings, UNMUTE_START_GAIN};
+use live_audio::{Cause, GainDb, LiveError, LiveState, Settings, UNMUTE_START_GAIN};
 
 const PEAK: f32 = 0.891_251;
 
@@ -89,7 +89,8 @@ fn the_ramp_is_relative_to_the_configured_gain() {
     let mut rig = Rig::new(1.0);
     rig.session
         .update_settings(Settings {
-            gain: 0.5,
+            // -6.0206dB は線形で 0.5。
+            master_gain: GainDb::new(-6.020_6).expect("範囲内"),
             ..Settings::default()
         })
         .expect("有効");

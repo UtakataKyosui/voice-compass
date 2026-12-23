@@ -11,7 +11,7 @@ use spatial_dsp::ramp::RAMP_FRAMES;
 use crate::output::StereoSource;
 use crate::ring::FrameConsumer;
 
-/// Unmute の ramp を始めるゲイン（-12dB）。worker が掛ける音量に対する相対値。
+/// Unmute の ramp を始めるゲイン（-12dB）。worker の chain が掛ける音量に対する相対値。
 pub const UNMUTE_START_GAIN: f32 = 0.251_188_64;
 
 /// 制御側と出力 callback が共有する値。
@@ -109,5 +109,42 @@ impl StereoSource for LiveOutput {
             write(limited);
         });
         self.ramp = ramp;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::num::NonZeroUsize;
+    use std::sync::Arc;
+
+    use audio_core::SAMPLE_PEAK_CEILING;
+
+    use super::{LiveOutput, MuteSwitch};
+    use crate::output::StereoSource;
+    use crate::ring::frame_ring;
+
+    /// chain の limiter を通らない値が ring にあっても、callback が上限に収める。
+    #[test]
+    fn the_callback_limits_the_peak_on_its_own() {
+        let capacity = NonZeroUsize::new(2_048).expect("0 でない");
+        let (mut tx, rx, _) = frame_ring::<[f32; 2]>(capacity);
+        tx.push(std::iter::repeat_n([4.0, -4.0], 1_500));
+        let switch = Arc::new(MuteSwitch::default());
+        switch.unmute();
+        let mut output = LiveOutput::new(rx, switch);
+        let mut played = Vec::new();
+        output.pull(1_500, |frame| played.push(frame));
+        assert!(
+            played
+                .iter()
+                .flatten()
+                .all(|v| v.abs() <= SAMPLE_PEAK_CEILING),
+            "上限を超えた"
+        );
+        assert_eq!(
+            played.last().map(|[l, _]| l.to_bits()),
+            Some(SAMPLE_PEAK_CEILING.to_bits()),
+            "制限に達している"
+        );
     }
 }

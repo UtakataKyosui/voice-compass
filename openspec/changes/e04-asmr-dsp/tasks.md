@@ -1,6 +1,7 @@
 ## 1. chain と遅延（dsp-chain）
 
 - [x] 1.1 `crates/effects` を作り、共通 chain の順序と HRTF 100% wet、遅延と tail の合算、オフラインの補償を実装する（04-01、#74）
+- [x] 1.2 ライブ経路の DSP worker を chain に通し、EQ と input/master gain を一括 snapshot に載せる（#74。実機の音と E2E 遅延は未実測）
 
 ## 2. エフェクト（asmr-effects、output-limiter）
 
