@@ -60,6 +60,20 @@ impl.Bind(ref.invariant("distributed_files_match_notices")) {
     verified_by = [impl.file(".github/scripts/license-notices.test.mjs")]
 }
 
+ael.Invariant("audio_output_is_compared_with_a_baseline") {
+    category = "consistency"
+    title = "出力は baseline と波形で比べる"
+    statement = "固定入力の出力は、同じ engine と platform の baseline と frame 長、有限性、peak、差分波形で比べ、hash の一致だけで合否を決めない（e07-release-quality の audio-regression、Issue #102）。"
+    scope = [ref.component("render_cli")]
+}
+
+impl.Bind(ref.invariant("audio_output_is_compared_with_a_baseline")) {
+    verified_by = [impl.file("crates/voice-compass-cli/tests/audio_regression.rs")]
+    unverified = [impl.Gap {
+        reason = "Steam Audio の baseline は、内蔵 HRTF を公開する条件が未確認なので置いておらず、HRTF の出力の波形は比べない"
+    }]
+}
+
 ael.Invariant("unsigned_package_is_labelled") {
     title = "未署名の配布物は名前で分かる"
     statement = "Developer ID 署名と notarization をしていない macOS の配布物は、ファイル名に unsigned を含む（e07-release-quality の macos-package、Issue #105）。"
@@ -273,7 +287,10 @@ ael.Component("render_cli") {
         ael.Use(ref.component("audio_io")) { purpose = "WAV を読み、一時ファイル経由で書く。" }
         ael.Use(ref.component("trajectory")) { purpose = "軌跡 JSON を読み、block 先頭の位置を評価する。" }
     ]
-    preserves = [ref.invariant("no_silent_hrtf_substitute")]
+    preserves = [
+        ref.invariant("no_silent_hrtf_substitute")
+        ref.invariant("audio_output_is_compared_with_a_baseline")
+    ]
     forbids = [ael.Forbid(ref.component("desktop_shell")) {
         reason = "Issue #8: CLI はアプリ本体 voice-compass と分け、Tauri に依存しない。"
     }]

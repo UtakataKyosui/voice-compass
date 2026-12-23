@@ -7,6 +7,13 @@
         }
       }
     },
+    "invariant.audio_output_is_compared_with_a_baseline": {
+      "verifier_files": {
+        "crates/voice-compass-cli/tests/audio_regression.rs": {
+          "content_hash": "54ba47e07d79145268bc00db3b5287ec1bbc6cfdb1a4624620ffbbec462f64b5"
+        }
+      }
+    },
     "invariant.bundled_libphonon_resolves_by_rpath": {
       "verifier_files": {
         ".github/scripts/package-macos.test.mjs": {

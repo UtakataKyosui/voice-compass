@@ -86,5 +86,5 @@ cargo run --locked -p audio-core --example generate_fixtures -- fixtures/audio
 
 ## 容量方針
 
-- 初期の fixture は git に WAV を入れない（生成物）。
+- 初期の fixture は git に WAV を入れない（生成物）。例外は音響回帰の固定入力と baseline（[`tests/fixtures/regression/`](../tests/fixtures/regression/README.md)）。baseline は「その時点の出力の記録」なので、生成器から作り直さず commit する。
 - 外部素材を将来追加するときの上限は 1 ファイル 10 MiB、総量 50 MiB。超える場合は git に入れず、別途 artifact 方式にする。
