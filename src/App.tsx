@@ -1,50 +1,58 @@
-import { useState } from "react";
-import reactLogo from "./assets/react.svg";
-import { invoke } from "@tauri-apps/api/core";
+import { cn } from "cn";
+import { useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { Button } from "@/components/ui/button";
+import { SCREENS, type ScreenId, START_SCREEN } from "@/screens";
 import "./App.css";
 
-function App() {
-  const [greetMsg, setGreetMsg] = useState("");
-  const [name, setName] = useState("");
+// キーボードだけで使えるように、フォーカス中の要素を背景と十分に区別できる線で示す。
+const FOCUS_OUTLINE =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-foreground";
 
-  async function greet() {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    setGreetMsg(await invoke("greet", { name }));
+function App() {
+  const [currentId, setCurrentId] = useState<ScreenId>(START_SCREEN);
+  const headingId = useId();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const current = SCREENS.find((screen) => screen.id === currentId);
+
+  function open(id: ScreenId) {
+    // 見出しの文言が入れ替わってからフォーカスを移し、移った先の画面名が読み上げられるようにする。
+    flushSync(() => setCurrentId(id));
+    headingRef.current?.focus();
   }
 
   return (
-    <main className="container">
-      <h1>Welcome to Tauri + React</h1>
-
-      <div className="row">
-        <a href="https://vite.dev" target="_blank" rel="noopener">
-          <img src="/vite.svg" className="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank" rel="noopener">
-          <img src="/tauri.svg" className="logo tauri" alt="Tauri logo" />
-        </a>
-        <a href="https://react.dev" target="_blank" rel="noopener">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <p>Click on the Tauri, Vite, and React logos to learn more.</p>
-
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          greet();
-        }}
-      >
-        <input
-          id="greet-input"
-          onChange={(e) => setName(e.currentTarget.value)}
-          placeholder="Enter a name..."
-        />
-        <button type="submit">Greet</button>
-      </form>
-      <p>{greetMsg}</p>
-    </main>
+    <div className="flex h-screen">
+      <nav aria-label="画面の切り替え" className="w-44 shrink-0 border-r bg-sidebar p-3">
+        <ul className="flex flex-col gap-1">
+          {SCREENS.map(({ id, label, icon: Icon }) => (
+            <li key={id}>
+              <Button
+                variant={id === currentId ? "default" : "ghost"}
+                size="lg"
+                className={cn("w-full justify-start", FOCUS_OUTLINE)}
+                aria-current={id === currentId ? "page" : undefined}
+                onClick={() => open(id)}
+              >
+                <Icon data-icon="inline-start" />
+                {label}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <main aria-labelledby={headingId} className="flex-1 overflow-y-auto p-6">
+        <h1
+          id={headingId}
+          ref={headingRef}
+          tabIndex={-1}
+          className={cn("mb-4 w-fit rounded-sm text-xl font-semibold outline-none", FOCUS_OUTLINE)}
+        >
+          {current?.label}
+        </h1>
+        {current && <current.Component />}
+      </main>
+    </div>
   );
 }
 
