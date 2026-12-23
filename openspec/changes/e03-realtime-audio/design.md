@@ -156,6 +156,11 @@ backend の error callback の切断、経路の切り替え、構成の変更�
 Rust の確保は試験の global allocator で、SDK の確保と mutex は Linux（glibc）の試験で `malloc` の一群と `pthread_mutex_lock` を横取りして数える。最悪 block 時間はリサンプリングから出力側の ring への書き込みまでを worker が測る。I/O、ログ、再入はコードの確認で扱う。
 - 却下: `assert_no_alloc` などの crate を足す案。依存が増え、SDK の確保は数えられない
 
+### D27. 遅延と長時間試験の測り方（実装時の判断（要レビュー））
+出力をケーブルで入力へ戻し、出力の callback の後にクリックを足す。入力に届いた 1 回目と、ライブ経路とケーブルを一周した 2 回目の間隔を E2E 遅延とする。backend を包んで観測と注入をし、経路の RT の処理は変えない。百分位は nearest-rank。長時間試験の warm-up は指定できるようにし、既定は 60 秒（仮想時間の試験と同じ）。ドロップアウトは両 ring の overflow と underflow の回数の合計。
+- 却下: 出力の ring に書いた時刻と入力の時刻を比べる案。機器の遅延が入らない
+- 却下: 外部の録音機器で測る案。機器と手順が増え、100 回の自動測定ができない
+
 ## Risks / Trade-offs
 
 - block 256 frames と蓄積 512 frames だけで約 16ms になる。デバイスの callback と変換を足すと 30ms に収まらない可能性がある

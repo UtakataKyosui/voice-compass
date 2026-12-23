@@ -25,3 +25,12 @@ workspace = true
 [[example]]
 name = "live_monitor"
 required-features = ["steam-audio"]
+
+# loopback の E2E 遅延と、長時間の実機試験（#68）。実機が要る。
+[[example]]
+name = "measure_latency"
+required-features = ["steam-audio"]
+
+[[example]]
+name = "soak"
+required-features = ["steam-audio"]

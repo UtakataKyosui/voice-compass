@@ -740,6 +740,20 @@ impl.Bind(ref.invariant("live_audio_rt_no_alloc")) {
     unverified = [impl.Gap { reason = "実機の backend と macOS の SDK 内の確保は検査しない。lock、IO、ログはコードの確認による" }]
 }
 
+ael.Invariant("live_audio_latency_judged_with_100_samples") {
+    title = "遅延の判定は 100 回以上で行う"
+    statement = "live_audio の測定は 100 回に満たない結果で 30ms の達成や未達を判定しない。"
+    category = "consistency"
+    scope = [ref.component("live_audio")]
+}
+
+impl.Bind(ref.invariant("live_audio_latency_judged_with_100_samples")) {
+    verified_by = [
+        impl.symbol("percentiles_use_the_nearest_rank_and_judge_only_with_100_samples", "crates/live-audio/tests/measure.rs")
+    ]
+    unverified = [impl.Gap { reason = "実機の遅延と 60 分の安定性は測っていない" }]
+}
+
 ael.Operation(ref.component("live_audio"), "start") {
     title = "ライブ経路の開始"
     preserves = [
@@ -777,6 +791,7 @@ ael.Operation(ref.component("live_audio"), "run_realtime") {
         ref.invariant("live_audio_output_peak_ceiling")
         ref.invariant("live_audio_no_auto_resume")
         ref.invariant("live_audio_rt_no_alloc")
+        ref.invariant("live_audio_latency_judged_with_100_samples")
     ]
     statement = "Running 中の入力 callback、DSP worker、出力 callback が守る約束（e03-realtime-audio の live-pipeline、live-control、live-safety、live-measurement、Issue #10）。"
     pre = ["状態は Running。"]
