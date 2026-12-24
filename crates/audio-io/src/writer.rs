@@ -108,9 +108,11 @@ fn same_inode(a: &Path, b: &Path) -> bool {
     (a.dev(), a.ino()) == (b.dev(), b.ino())
 }
 
+/// 標準ライブラリの file index は安定版で使えないので、`same-file` で volume と file index を
+/// 比べる。どちらかを開けなければ同じではない。
 #[cfg(not(unix))]
-fn same_inode(_: &Path, _: &Path) -> bool {
-    false
+fn same_inode(a: &Path, b: &Path) -> bool {
+    ::same_file::is_same_file(a, b).unwrap_or(false)
 }
 
 fn create_temp(directory: &Path) -> io::Result<NamedTempFile> {

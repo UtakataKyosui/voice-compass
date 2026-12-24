@@ -182,15 +182,19 @@ fn same_path_is_refused_even_with_overwrite() {
     let input = dir.path().join("in.wav");
     std::fs::write(&input, b"keep").expect("書ける");
     std::fs::create_dir(dir.path().join("sub")).expect("作れる");
-    let mut aliases = vec![input.clone(), dir.path().join("sub/../in.wav")];
-    #[cfg(unix)]
-    {
-        let symlink = dir.path().join("symlink.wav");
-        std::os::unix::fs::symlink(&input, &symlink).expect("symlink");
-        let hard_link = dir.path().join("hard.wav");
-        std::fs::hard_link(&input, &hard_link).expect("hard link");
-        aliases.extend([symlink, hard_link]);
-    }
+    let hard_link = dir.path().join("hard.wav");
+    std::fs::hard_link(&input, &hard_link).expect("hard link");
+    let aliases = [
+        input.clone(),
+        dir.path().join("sub/../in.wav"),
+        hard_link,
+        #[cfg(unix)]
+        {
+            let symlink = dir.path().join("symlink.wav");
+            std::os::unix::fs::symlink(&input, &symlink).expect("symlink");
+            symlink
+        },
+    ];
     let before = entries(&dir);
     for alias in aliases {
         let options = WriteOptions {

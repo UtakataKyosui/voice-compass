@@ -10,6 +10,10 @@ description = "48 kHz の WAV をストリーミングで読み書きする"
 hound = "3.5.1"
 tempfile.workspace = true
 
+# unix は標準ライブラリの device と inode で比べる。
+[target.'cfg(not(unix))'.dependencies]
+same-file.workspace = true
+
 [dev-dependencies]
 audio-core.workspace = true
 
