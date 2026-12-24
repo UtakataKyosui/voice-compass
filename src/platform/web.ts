@@ -45,13 +45,27 @@ function discardRendered() {
   }
 }
 
+/** 閉じると変換中か保存前の結果を失うときに、ブラウザの確認を出す。文はブラウザが決める。 */
+function confirmLeaving(event: BeforeUnloadEvent) {
+  event.preventDefault();
+  // Chrome 118 以前は preventDefault だけでは確認を出さない。
+  event.returnValue = true;
+}
+
+function stopConfirming() {
+  window.removeEventListener("beforeunload", confirmLeaving);
+}
+
 const renderer = createRenderer({
   // `crates/web-render/build-wasm.sh` の出力を、ページと同じ場所の `wasm/` に置く。
   moduleUrl: new URL("wasm/web-render.mjs", document.baseURI).href,
   onEvent(event, output) {
     if (output) {
       const name = `${inputName.replace(/\.wav$/i, "")}-binaural.wav`;
-      rendered = { job_id: event.job_id, url: URL.createObjectURL(output), name };
+      const url = URL.createObjectURL(output);
+      rendered = { job_id: event.job_id, url, name, onSave: stopConfirming };
+    } else if (event.state !== "running") {
+      stopConfirming();
     }
     for (const listener of listeners) {
       listener(event);
@@ -88,6 +102,7 @@ async function startRender({ input, placement, tone }: StartRenderRequest) {
   const job_id = renderer.start(file, settings);
   discardRendered();
   inputName = input;
+  window.addEventListener("beforeunload", confirmLeaving);
   return { job_id };
 }
 

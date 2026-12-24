@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import type { RenderedFile } from "@/platform/types";
 
 /** 完了した変換の試聴と保存。再生は利用者が始める。 */
-export function RenderResult({ file: { url, name } }: { file: RenderedFile }) {
+export function RenderResult({ file: { url, name, onSave } }: { file: RenderedFile }) {
   const [playable, setPlayable] = useState(true);
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
@@ -22,7 +22,11 @@ export function RenderResult({ file: { url, name } }: { file: RenderedFile }) {
           このブラウザでは結果を再生できません。保存して、ほかのアプリで聞いてください。
         </p>
       )}
-      <Button variant="outline" nativeButton={false} render={<a href={url} download={name} />}>
+      <Button
+        variant="outline"
+        nativeButton={false}
+        render={<a href={url} download={name} onClick={onSave} />}
+      >
         WAV を保存
       </Button>
     </div>
