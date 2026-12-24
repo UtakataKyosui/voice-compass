@@ -6,8 +6,11 @@ import { MiniDial } from "@/components/top-view";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Preset } from "@/ipc/types";
+import platform from "@/platform/desktop";
 import { usePresets } from "@/state/presets";
 import { NEUTRAL_TONE, useSound } from "@/state/sound";
+
+const { presetEditing } = platform.capabilities;
 
 const newId = () => `user.${crypto.randomUUID()}`;
 
@@ -32,9 +35,11 @@ function PresetRow({ preset, onEdit }: { preset: Preset; onEdit: (id: string) =>
       <Button size="sm" variant="outline" onClick={() => applyPreset(preset)}>
         読み込む
       </Button>
-      <Button size="sm" variant="ghost" onClick={() => void duplicate()}>
-        複製
-      </Button>
+      {presetEditing && (
+        <Button size="sm" variant="ghost" onClick={() => void duplicate()}>
+          複製
+        </Button>
+      )}
       {!builtin && (
         <>
           <Button size="sm" variant="ghost" onClick={() => onEdit(id)}>
@@ -78,12 +83,14 @@ export function PresetsScreen() {
           <PresetRow key={preset.id} preset={preset} onEdit={setEditingId} />
         ))}
       </ul>
-      <div className="flex flex-wrap items-end gap-2">
-        <TextField label="現在の設定を保存する名前" value={name} onChange={setName} />
-        <Button disabled={name.trim() === ""} onClick={() => void saveCurrent()}>
-          新しい preset として保存
-        </Button>
-      </div>
+      {presetEditing && (
+        <div className="flex flex-wrap items-end gap-2">
+          <TextField label="現在の設定を保存する名前" value={name} onChange={setName} />
+          <Button disabled={name.trim() === ""} onClick={() => void saveCurrent()}>
+            新しい preset として保存
+          </Button>
+        </div>
+      )}
       {editing && (
         <PresetEditor key={editing.id} preset={editing} onClose={() => setEditingId(null)} />
       )}

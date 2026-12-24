@@ -1,5 +1,3 @@
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import {
   type Commands,
   ERROR_CODES,
@@ -7,6 +5,7 @@ import {
   type IpcError,
   SCHEMA_VERSION,
 } from "@/ipc/types";
+import platform from "@/platform/desktop";
 
 function isIpcError(value: unknown): value is IpcError {
   if (typeof value !== "object" || value === null) {
@@ -30,7 +29,8 @@ export async function call<K extends keyof Commands>(
   ...[request]: Commands[K]["request"] extends undefined ? [] : [Commands[K]["request"]]
 ): Promise<Commands[K]["result"]> {
   try {
-    return await invoke<Commands[K]["result"]>(command, request ? { request } : {});
+    // 形は契約テスト（`contract.test.ts`）が確かめる。
+    return (await platform.invoke(command, request ? { request } : {})) as Commands[K]["result"];
   } catch (error) {
     throw toIpcError(error);
   }
@@ -38,7 +38,7 @@ export async function call<K extends keyof Commands>(
 
 /**
  * event を購読し、解除する関数を返す。知らない `schema_version` の event は捨てる。
- * Tauri の外（ブラウザでの画面の確認）では event が届かないだけにする。
+ * 購読できない環境では event が届かないだけにする。
  */
 export function subscribe<K extends keyof Events>(
   event: K,
@@ -47,7 +47,8 @@ export function subscribe<K extends keyof Events>(
   let active = true;
   const unlisten = (async () => {
     try {
-      return await listen<Events[K]>(event, ({ payload }) => {
+      return await platform.listen(event, (received) => {
+        const payload = received as Events[K];
         if (active && payload.schema_version === SCHEMA_VERSION) {
           handler(payload);
         }

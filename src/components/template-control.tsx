@@ -1,4 +1,3 @@
-import { save } from "@tauri-apps/plugin-dialog";
 import { useId, useState } from "react";
 import { ErrorNotice } from "@/components/error-notice";
 import { RangeField } from "@/components/range-field";
@@ -7,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { call, toIpcError } from "@/ipc/client";
 import { type IpcError, SCHEMA_VERSION } from "@/ipc/types";
+import platform from "@/platform/desktop";
 import { DISTANCE_RANGE, ELEVATION_RANGE } from "@/position";
 import { useRender } from "@/state/render";
 import {
@@ -46,7 +46,7 @@ export function TemplateControl() {
     setExported(null);
     setError(null);
     try {
-      const path = await save({ filters: [{ name: "軌跡 JSON", extensions: ["json"] }] });
+      const path = await platform.saveFile([{ name: "軌跡 JSON", extensions: ["json"] }]);
       if (path !== null && json !== null) {
         await call("export_trajectory", {
           schema_version: SCHEMA_VERSION,
@@ -124,11 +124,13 @@ export function TemplateControl() {
           onChange={(count) => change({ count })}
         />
       )}
-      <div className="col-span-full">
-        <Button size="sm" variant="outline" disabled={json === null} onClick={() => void write()}>
-          軌跡を JSON に書き出す
-        </Button>
-      </div>
+      {platform.capabilities.files && (
+        <div className="col-span-full">
+          <Button size="sm" variant="outline" disabled={json === null} onClick={() => void write()}>
+            軌跡を JSON に書き出す
+          </Button>
+        </div>
+      )}
       {exported && <p className="col-span-full text-sm break-all">書き出しました: {exported}</p>}
       {error && (
         <div className="col-span-full">
