@@ -1,8 +1,8 @@
 # Web 版で配布するものの利用条件
 
-Web 版を公開してよいかを決めるための資料です（Issue #203、OpenSpec `e08-web-render` の D10）。確認日は 2026-12-24 です。
+Web 版の配布の条件を調べた資料です（Issue #203、OpenSpec `e08-web-render` の D10）。確認日は 2026-12-24 です。
 
-**公開してよいかは、まだ決めていません。** 法務の確認も受けていません。決まるまで、wasm と、内蔵 HRTF で変換した WAV は、公開の場所にも CI の artifact にも置きません。
+**4 節の A（内蔵 HRTF のまま、著作権表示を付けて公開する）に決めました（2026-12-24）。** 2 節の「確かめられなかったこと」は残っていて、法務の確認も受けていません。公開先を決めて公開するまで、wasm と、内蔵 HRTF で変換した WAV は、公開の場所にも CI の artifact にも置きません。
 
 ## 1. わかったこと
 
@@ -50,16 +50,17 @@ Web 版を公開してよいかを決めるための資料です（Issue #203、
 | もの | 版 | 条件 | 表示の本文 |
 |---|---|---|---|
 | Steam Audio | v4.8.1 | Apache-2.0（タグの `LICENSE.md`） | リポジトリにある |
-| 内蔵 HRTF（CIPIC） | subject 124 | 上の 2 節 | リポジトリにある（`THIRDPARTY.md`） |
+| 内蔵 HRTF（CIPIC） | subject 124 | 上の 2 節 | リポジトリにある（`texts/cipic-hrtf-database.txt`） |
 | Google Spherical Harmonics Library | Steam Audio に同梱 | Apache-2.0 | リポジトリにある（`THIRDPARTY.md`） |
-| PFFFT | `e0bf595c98ded55cc457a371c1b29c8cab552628` | BSD 系（`LICENSE.txt`） | リポジトリにある（`THIRDPARTY.md`） |
-| libmysofa | `dd315a8ec1fee7193d40e4a59b12c5590a4a918c` | BSD 3 条項（`LICENSE`） | リポジトリにある（`THIRDPARTY.md`） |
-| FlatBuffers | Steam Audio の指定は `6df40a2471737b27271bdd9b900ab5f3aec746c7` | Apache-2.0 | **`THIRDPARTY.md` に項目がない** |
-| zlib | 1.3.1（Emscripten の port） | zlib License | **ない** |
-| Emscripten の runtime と標準ライブラリ | 4.0.10 | Emscripten は MIT または NCSA。musl、libc++、libc++abi、compiler-rt などは、それぞれのライセンス文書による | **ない** |
-| Rust の crate と標準ライブラリ | `Cargo.lock` | crate は MIT、Apache-2.0 など | crate は `license-notices.mjs deps` で作れる。**標準ライブラリはない** |
+| PFFFT | `e0bf595c98ded55cc457a371c1b29c8cab552628` | BSD 系（`LICENSE.txt`） | リポジトリにある（`texts/pffft.txt`） |
+| libmysofa | `dd315a8ec1fee7193d40e4a59b12c5590a4a918c` | BSD 3 条項（`LICENSE`） | リポジトリにある（`texts/libmysofa.txt`） |
+| FlatBuffers | Steam Audio の指定は `6df40a2471737b27271bdd9b900ab5f3aec746c7` | Apache-2.0 | リポジトリにある。`THIRDPARTY.md` には項目がない |
+| zlib | 1.3.1（Emscripten の port） | zlib License | リポジトリにある（`texts/zlib.txt`） |
+| Emscripten の runtime と標準ライブラリ | 4.0.10 | Emscripten は MIT または NCSA。musl、libc++、libc++abi、compiler-rt などは、それぞれのライセンス文書による | リポジトリにある（`texts/` の `emscripten.txt`、`musl.txt`、`llvm-*.txt`） |
+| Rust の crate と標準ライブラリ | `Cargo.lock` | crate は MIT、Apache-2.0 など | ビルドのときに集める。標準ライブラリは toolchain に付属する文書を使う |
 
 - FlatBuffers と zlib は、手元で作った wasm の中の文字列で確かめました。
+- 表示は `vp run build:web` が `licenses.html` にまとめ、「ファイル」画面からリンクします。元の記録は [`web.json`](web.json) です。
 - 使っていないコードはビルドで除かれるので、Emscripten の標準ライブラリのうち何が wasm に残るかは確かめていません。
 - libmysofa に付属する SOFA ファイルは、wasm に入れていません。
 - `THIRDPARTY.md` にある Intel IPP、FFTS、Embree、RadeonRays、TrueAudio Next は、Steam Audio のビルド設定（`core/CMakeLists.txt`、`core/build/dependencies.json`）では wasm の対象外です。
@@ -92,13 +93,10 @@ C の候補は SADIE II（ヨーク大学）です。Steam Audio のタグには
 
 ## 6. 決めること
 
-1. A から D のどれにするか。
-2. A か C なら、公開先をどこにするか。
-3. A なら、商用にあたるか、大学に書面で知らせるか。
+1. 公開先をどこにするか。
+2. 商用にあたるか、大学に書面で知らせるか。
 
 決まった後に、次を行います。
 
-- 台帳に Web 版の項目と、足りない表示の本文を足す。
-- 著作権表示を画面から読めるようにする。
 - 公開先の HTTP ヘッダで CSP を設定し、Worker からも配信元以外へ通信できないことを確かめる。
 - `tasks.md` の 3.2 と、AEL の仮定 `e08_builtin_hrtf_may_be_served_on_the_web` を、決めた内容に合わせる。

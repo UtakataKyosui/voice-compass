@@ -75,6 +75,10 @@ describe("Web 版の画面", () => {
   it("explains privacy and headphones before anything is chosen", () => {
     render(<App />);
     expect(screen.getByText(/音声はサーバーに送らず/)).toBeTruthy();
+    // 同じタブで開くと、変換中の結果を失う。
+    const notices = screen.getByRole("link", { name: /著作権表示/ });
+    expect(notices.getAttribute("href")).toBe("licenses.html");
+    expect(notices.getAttribute("target")).toBe("_blank");
     expect(screen.getByText(/ヘッドホンで聞いてください/)).toBeTruthy();
   });
 

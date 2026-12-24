@@ -30,6 +30,8 @@
 
 配布する素材の未確認は、`check --require-confirmed` が失敗にします。**v1.0 のリリース判定ではこれが通る必要があります。現状は通りません**（アイコン、Steam Audio SDK、内蔵 HRTF）。
 
+Web 版の wasm に入るものは、[`web.json`](web.json) に分けて記録します（[利用条件](web-distribution.md)）。`vp run build:web` が、これと依存の一覧から著作権表示のページ（`licenses.html`）を作ります。
+
 ## 3. 検査と更新の手順
 
 リポジトリのルートで実行します。CI の `license-notices` job は `check`、`check-dist`、`deps` を実行します。
@@ -51,6 +53,7 @@ node .github/scripts/license-notices.mjs check --require-confirmed   # リリー
 | フォントの版の更新 | `check`、`check-dist` | 台帳の `version`、`hash`、`files` を更新し、`notices` を実行。`sha256sum` で値を取る |
 | tauri の設定に resource や `externalBin` を追加 | `check` | 台帳に `distributed: true` の項目を足す |
 | SDK の版の更新 | `check-bundle` | `steam-audio-sdk` と `steam-audio-default-hrtf` の版と SHA-256（署名前の `libphonon.dylib`）を更新し、`notices` を実行 |
+| SDK、Emscripten、`build-deps.sh` の版の更新 | 自動では失敗しない | `web.json` の版と SHA-256、`texts/` の本文を、同じ版のものに更新する |
 | 配布する binary を追加（`vc-render` は登録済み） | `check-bundle`（検査に含める場合） | script の `generated` に binary のパスを足す |
 
 ## 4. 検査していないもの（未確認）
