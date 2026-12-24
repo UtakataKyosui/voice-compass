@@ -2,7 +2,7 @@
 
 Web 版の配布の条件を調べた資料です（Issue #203、OpenSpec `e08-web-render` の D10）。確認日は 2026-12-24 です。
 
-**4 節の A（内蔵 HRTF のまま、著作権表示を付けて公開する）に決めました（2026-12-24）。** 2 節の「確かめられなかったこと」は残っていて、法務の確認も受けていません。公開先を決めて公開するまで、wasm と、内蔵 HRTF で変換した WAV は、公開の場所にも CI の artifact にも置きません。
+**4 節の A（内蔵 HRTF のまま、著作権表示を付けて公開する）に決めました（2026-12-24）。** 2 節の「確かめられなかったこと」は残っていて、法務の確認も受けていません。公開するまで、wasm と、内蔵 HRTF で変換した WAV は、公開の場所にも CI の artifact にも置きません。
 
 ## 1. わかったこと
 
@@ -80,7 +80,9 @@ C の候補は SADIE II（ヨーク大学）です。Steam Audio のタグには
 
 内蔵 HRTF は macOS の配布物にも入ります。A から D のどれを選ぶかは、デスクトップ版の配布にも関わります。
 
-## 5. 公開先の候補
+## 5. 公開先
+
+**Cloudflare Workers に決めました（2026-12-24）。** 設定と手元での確認は[配信の手順](../release/web-site.md)にあります。
 
 通信先を配信元だけにするには、CSP を HTTP ヘッダで送れる公開先が要ります。HTML の meta で書いた CSP は、変換をする Worker には効かないからです。
 
@@ -89,14 +91,14 @@ C の候補は SADIE II（ヨーク大学）です。Steam Audio のタグには
 | Cloudflare Workers の static assets | [`_headers` ファイルでできる](https://developers.cloudflare.com/workers/static-assets/headers/) | [1 ファイル 25 MiB](https://developers.cloudflare.com/workers/platform/limits/) |
 | GitHub Pages | [設定できないという利用者の報告](https://github.com/orgs/community/discussions/54257)がある（検索結果の要約で見ただけ）。公式の資料では未確認 | [サイト全体で 1 GB、通信量は月 100 GB が目安](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) |
 
-手元の wasm は約 6.3 MB で、どちらの上限にも収まります。実際に置いて確かめてはいません。ほかの公開先は調べていません。
+手元の wasm は約 6.3 MB で、どちらの上限にも収まります。Cloudflare に実際に置いて確かめてはいません。ほかの公開先は調べていません。
 
 ## 6. 決めること
 
-1. 公開先をどこにするか。
+1. 公開する URL をどうするか。
 2. 商用にあたるか、大学に書面で知らせるか。
 
 決まった後に、次を行います。
 
-- 公開先の HTTP ヘッダで CSP を設定し、Worker からも配信元以外へ通信できないことを確かめる。
-- `tasks.md` の 3.2 と、AEL の仮定 `e08_builtin_hrtf_may_be_served_on_the_web` を、決めた内容に合わせる。
+- 公開した URL でも、Worker から配信元以外へ通信できないことを確かめる（手元の配信では確認済み）。
+- `tasks.md` の 3.2 を、決めた内容に合わせる。

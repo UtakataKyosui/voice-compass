@@ -33,3 +33,6 @@ dist-web
 
 # vc-render の出力例
 /out/
+
+# wrangler の作業ファイル
+/.wrangler/

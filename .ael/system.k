@@ -1814,7 +1814,7 @@ ael.Decision("e08_browser_only_render_in_worker") {
 ael.Assumption("e08_builtin_hrtf_may_be_served_on_the_web") {
     title = "内蔵 HRTF の Web 配布"
     statement = "Steam Audio の内蔵 HRTF を含む wasm を、公開の Web ページから配布できる。"
-    description = "条件は未確認。確認の記録ができるまで公開しない（e08-web-render の D10、Issue #198）。"
+    description = "元データの利用条件を確かめ、著作権表示を付けて公開すると決めた。配布元の原文と、変更したデータの再配布の扱いは未確認（e08-web-render の D10、Issue #203）。"
     if_broken = "Web 版を公開できず、条件の明確な HRTF データを使う別の処理が要る。"
 }
 

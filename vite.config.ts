@@ -7,8 +7,8 @@ import tailwindcss from "@tailwindcss/vite";
 const host = process.env.TAURI_DEV_HOST;
 
 /**
- * Web 版のページの通信先を配信元だけにする（e08-web-render の D9）。Worker には、公開先が同じ内容を
- * HTTP ヘッダで返したときだけ効く。
+ * Web 版のページの通信先を配信元だけにする（e08-web-render の D9）。Worker には HTML の指定が効かないので、
+ * 同じ内容を HTTP ヘッダでも返す。
  */
 const WEB_CSP = [
   "default-src 'none'",
@@ -23,6 +23,15 @@ const WEB_CSP = [
   "form-action 'none'",
 ].join("; ");
 
+/**
+ * Cloudflare Workers が静的ファイルに付けるヘッダ（e08-web-render の D11）。`frame-ancestors` は HTML の meta では
+ * 効かないので、ここだけに書く。
+ */
+const WEB_HEADERS = `/*
+  Content-Security-Policy: ${WEB_CSP}; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+`;
+
 const webCsp: Plugin = {
   name: "web-csp",
   apply: "build",
@@ -33,6 +42,9 @@ const webCsp: Plugin = {
       injectTo: "head-prepend",
     },
   ],
+  generateBundle() {
+    this.emitFile({ type: "asset", fileName: "_headers", source: WEB_HEADERS });
+  },
 };
 
 // https://vite.dev/config/

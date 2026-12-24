@@ -14,6 +14,13 @@
 - **WHEN** Safari での変換、試聴、保存の記録がない
 - **THEN** 対応表の Safari は「未確認」になる
 
+### Requirement: 配信元での通信の制限
+システムは配信元が返す全部のファイルに、通信先を配信元だけにする Content Security Policy を HTTP ヘッダで付けなければならない（SHALL）。内容は HTML の指定と一致しなければならない（SHALL）。
+
+#### Scenario: Worker からの通信
+- **WHEN** 変換に使う Worker から配信元のほかへ通信を試みる
+- **THEN** ブラウザが通信を止める
+
 ### Requirement: 著作権表示
 システムは公開する Web 版に、wasm に含まれるライブラリとデータの著作権表示を同梱し、画面から読めるようにしなければならない（SHALL）。
 

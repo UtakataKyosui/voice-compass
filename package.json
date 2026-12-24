@@ -13,6 +13,7 @@
     "spike:wasm": "node tests/wasm-spike/compare.mjs",
     "check:web-render": "node tests/web-render/check.mjs",
     "check:web-ui": "node tests/web-render/ui-check.mjs",
+    "check:web-site": "node tests/web-render/site-check.mjs",
     "lint:duplicates": "fallow dupes --fail-on-issues",
     "tauri": "tauri",
     "dev:blaze": "tauri dev --runner cargo-blaze",
