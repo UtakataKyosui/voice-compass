@@ -1,4 +1,3 @@
-import { save } from "@tauri-apps/plugin-dialog";
 import { CheckField } from "@/components/check-field";
 import { ErrorNotice } from "@/components/error-notice";
 import { PathField } from "@/components/path-field";
@@ -9,6 +8,7 @@ import type {
   RecordingFailureCause,
   RecordingStateEvent,
 } from "@/ipc/types";
+import platform from "@/platform/desktop";
 import { useRecording } from "@/state/recording";
 
 const WAV = [{ name: "WAV", extensions: ["wav"] }];
@@ -85,7 +85,7 @@ export function RecordPanel({ running }: { running: boolean }) {
 
   async function choose() {
     try {
-      const chosen = await save({ filters: WAV });
+      const chosen = await platform.saveFile(WAV);
       if (chosen !== null) {
         recording.choosePath(chosen);
       }

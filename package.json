@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vp dev",
     "build": "tsc && vp build",
+    "build:web": "tsc && vp build --mode web --outDir dist-web",
     "preview": "vp preview",
     "lint:biome": "biome lint src vite.config.ts",
     "lint:fallow": "fallow dead-code --baseline .fallow-baseline.json --fail-on-parse-error",

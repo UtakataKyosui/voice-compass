@@ -91,7 +91,7 @@ GitHub Actions の参照はコミット SHA に固定し、Dependabot で更新�
 | --- | --- | --- | --- |
 | Rust のみ（`src-tauri/**`、`crates/**`、`Cargo.toml`、`Cargo.lock`、`clippy.toml`、`rust-toolchain.toml`） | 省略 | 実行 | 実行 |
 | フロントのみ（`src/**`、`public/**`） | 実行 | 省略 | 省略 |
-| `src-tauri/tests/fixtures/ipc/**`、`src-tauri/tauri*.json`、`src-tauri/*.plist` | 実行 | 実行 | 実行 |
+| `src-tauri/tests/fixtures/ipc/**`、`crates/preset/presets/**`、`src-tauri/tauri*.json`、`src-tauri/*.plist` | 実行 | 実行 | 実行 |
 | `fixtures/**` のみ | 省略 | 実行 | 実行 |
 | 共通 workflow・設定（上記以外。例: `ci.yml`、`package.json`） | 実行 | 実行 | 実行 |
 | docs のみ（`README.md`、`LICENSE`、`docs/**`） | 省略 | 省略 | 省略 |
@@ -108,6 +108,12 @@ Linux x64）は分けています。
 （`.github/scripts/fetch-sdk-asset.sh`）。不一致のときは失敗し、別の版へは
 フォールバックしません。配布物は `target/release/bundle/` に出力します
 （`--target` を指定した場合は `target/<triple>/release/bundle/`）。
+
+### Web 版のビルド
+
+`vp run build:web` は、Tauri を使わない Web 版の画面を `dist-web/` に出力します。環境に頼む処理は
+`src/platform/desktop.ts` にまとめてあり、このビルドでは `src/platform/web.ts` に差し替わります。
+Tauri の API を画面から直接 import しないでください。Web 版の変換はまだ動きません（Issue #198）。
 
 ### コード品質
 

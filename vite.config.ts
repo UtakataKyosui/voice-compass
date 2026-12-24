@@ -7,7 +7,7 @@ import tailwindcss from "@tailwindcss/vite";
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
-export default defineConfig(() => ({
+export default defineConfig(({ mode }) => ({
   plugins: lazyPlugins(() => [react(), tailwindcss()]),
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
@@ -33,6 +33,10 @@ export default defineConfig(() => ({
   },
   resolve: {
     alias: {
+      // Web 版（`--mode web`）は Tauri の実装を差し替え、Tauri の API を含めない。先に書いた方が優先される。
+      ...(mode === "web" && {
+        "@/platform/desktop": fileURLToPath(new URL("./src/platform/web.ts", import.meta.url)),
+      }),
       "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
   },
