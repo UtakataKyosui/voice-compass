@@ -5,6 +5,7 @@
 //! 入力長 N を基準にするので、padding の区間に現れる tail は残り、padding 由来の無音は出ない。
 
 use std::fmt;
+use std::io::{Read, Seek};
 
 use audio_core::{AudioError, AudioProcessor, ErrorCode, FlushStatus, Params, PlanarBuffer};
 use audio_io::{SAMPLE_RATE_HZ, WavError, WavReader, WavWriter};
@@ -91,7 +92,7 @@ impl FrameSource for &[f32] {
     }
 }
 
-impl FrameSource for WavReader {
+impl<R: Read + Seek> FrameSource for WavReader<R> {
     fn read(&mut self, out: &mut [f32]) -> Result<usize, RenderError> {
         Ok(self.read_block(out)?)
     }

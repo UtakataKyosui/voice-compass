@@ -39,6 +39,17 @@ impl WavSink for fs::File {
     }
 }
 
+/// 呼び出し側が持つ書き込み先に書く。[`StreamingWavWriter::finish`] の後で中身を取り出せる。
+impl<S: WavSink + ?Sized> WavSink for &mut S {
+    fn truncate(&mut self, len: u64) -> io::Result<()> {
+        (**self).truncate(len)
+    }
+
+    fn sync(&mut self) -> io::Result<()> {
+        (**self).sync()
+    }
+}
+
 /// data が空の header。末尾の 4 bytes が data chunk の大きさ。
 fn empty_header() -> Result<Vec<u8>, WavError> {
     let mut header = Cursor::new(Vec::new());
@@ -96,6 +107,21 @@ impl<S: WavSink> StreamingWavWriter<S> {
         self.max_frames
     }
 
+    /// 合計 `frames` frames が上限に収まるかを、書く前に確かめる。
+    ///
+    /// # Errors
+    /// 上限を超える場合は `TooLarge`。
+    pub const fn ensure_capacity(&self, frames: u64) -> Result<(), WavError> {
+        if frames > self.max_frames {
+            Err(WavError::TooLarge {
+                frames,
+                max_frames: self.max_frames,
+            })
+        } else {
+            Ok(())
+        }
+    }
+
     /// `[L, R]` の frame を末尾に足す。失敗した呼び出しの frame は数えない。
     /// 失敗した後は [`finish`](Self::finish) だけを呼ぶ。
     ///
@@ -104,12 +130,7 @@ impl<S: WavSink> StreamingWavWriter<S> {
     pub fn append(&mut self, frames: &[[f32; 2]]) -> Result<(), WavError> {
         let added = u64::try_from(frames.len()).unwrap_or(u64::MAX);
         let total = self.frames.saturating_add(added);
-        if total > self.max_frames {
-            return Err(WavError::TooLarge {
-                frames: total,
-                max_frames: self.max_frames,
-            });
-        }
+        self.ensure_capacity(total)?;
         self.bytes.clear();
         self.bytes
             .extend(frames.iter().flatten().flat_map(|v| v.to_le_bytes()));

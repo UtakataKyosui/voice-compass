@@ -5,7 +5,7 @@
 
 use std::fmt;
 use std::fs;
-use std::io::{self, Write as _};
+use std::io::{self, Read, Seek, Write as _};
 use std::ops::ControlFlow;
 use std::path::{Component, Path, PathBuf};
 
@@ -14,8 +14,8 @@ use audio_io::{Overwrite, WavError, WavErrorKind, WavReader, WavWriter, WriteOpt
 use effects::{Chain, ChainSettings};
 use trajectory::{Trajectory, TrajectoryError};
 
-use crate::convert::{Lengths, PositionSource, RenderError, TailMode, convert};
-use crate::engine::{self, EngineError, EngineKind, TestEnginePolicy};
+use crate::convert::{FrameSink, Lengths, PositionSource, RenderError, TailMode, convert};
+use crate::engine::{self, Engine, EngineError, EngineKind, TestEnginePolicy};
 use crate::output::{GainDb, OutputStage};
 use crate::positions::{TrajectoryPositions, Unlogged};
 use crate::sidecar::Staged;
@@ -322,47 +322,88 @@ fn load(request: &Request) -> Result<Source, JobError> {
 /// 変換に使う開いた入出力。
 struct Session<'a> {
     reader: WavReader,
-    engine: engine::Engine,
+    engine: Engine,
     writer: WavWriter,
     request: &'a Request,
     /// 出力段で掛けるゲイン。chain を通すときは chain が掛けるので 1 倍にする。
     gain: GainDb,
 }
 
+/// `reader` を変換して `sink` に書き、確定はしない。確定の直前まで取消を受け付ける。
+pub(crate) fn convert_observed<R: Read + Seek>(
+    reader: &mut WavReader<R>,
+    engine: &mut Engine,
+    sink: &mut impl FrameSink,
+    (tail, gain): (TailMode, GainDb),
+    positions: &mut impl PositionSource,
+    observe: &mut Observer<'_>,
+) -> Result<Outcome, JobError> {
+    let total_frames = reader.frames();
+    let mut stage = OutputStage::new(sink, gain).map_err(|error| JobError::Render(error.into()))?;
+    let lengths = convert(
+        reader,
+        engine.processor.as_mut(),
+        &mut Observed {
+            positions,
+            observe: &mut *observe,
+            total_frames,
+        },
+        tail,
+        &mut stage,
+    )?;
+    // flush の後、確定の前にもう一度だけ確かめる。これより後の取消は受け付けない。
+    let done = Progress {
+        processed_frames: total_frames,
+        total_frames,
+    };
+    report(observe, done)?;
+    Ok(Outcome {
+        lengths,
+        peak: stage.peak(),
+        limited_samples: stage.limited_samples(),
+        engine: engine.name,
+        engine_kind: engine.kind,
+    })
+}
+
+/// processor と、出力段で掛けるゲインを用意する。chain を通すときは chain がゲインを掛けるので、
+/// 出力段は 1 倍にする。
+pub(crate) fn prepare(
+    policy: TestEnginePolicy,
+    chain: Option<ChainSettings>,
+    gain: GainDb,
+) -> Result<(Engine, GainDb), JobError> {
+    let prepared = match chain {
+        None => engine::create(policy).map(|engine| (engine, gain)),
+        Some(settings) => engine::create_with(policy, &|hrtf| Box::new(Chain::new(hrtf, settings)))
+            .map(|engine| (engine, GainDb::UNITY)),
+    };
+    prepared.map_err(JobError::Engine)
+}
+
+/// 出力の長さ（frames）。長い入力を処理してから上限で失敗しないように、変換の前に使う。
+pub(crate) fn expected_frames(input_frames: u64, engine: &Engine, tail: TailMode) -> u64 {
+    let tail = match tail {
+        TailMode::Preserve => engine.processor.timing().tail_frames,
+        TailMode::Trim => 0,
+    };
+    input_frames.saturating_add(u64::try_from(tail).unwrap_or(u64::MAX))
+}
+
 impl Session<'_> {
-    /// 変換して書き、確定はしない。確定の直前まで取消を受け付ける。
     fn convert(
         &mut self,
         positions: &mut impl PositionSource,
         observe: &mut Observer<'_>,
     ) -> Result<Outcome, JobError> {
-        let total_frames = self.reader.frames();
-        let mut stage = OutputStage::new(&mut self.writer, self.gain)
-            .map_err(|error| JobError::Render(error.into()))?;
-        let lengths = convert(
+        convert_observed(
             &mut self.reader,
-            self.engine.processor.as_mut(),
-            &mut Observed {
-                positions,
-                observe: &mut *observe,
-                total_frames,
-            },
-            self.request.tail,
-            &mut stage,
-        )?;
-        // flush の後、確定の前にもう一度だけ確かめる。これより後の取消は受け付けない。
-        let done = Progress {
-            processed_frames: total_frames,
-            total_frames,
-        };
-        report(observe, done)?;
-        Ok(Outcome {
-            lengths,
-            peak: stage.peak(),
-            limited_samples: stage.limited_samples(),
-            engine: self.engine.name,
-            engine_kind: self.engine.kind,
-        })
+            &mut self.engine,
+            &mut self.writer,
+            (self.request.tail, self.gain),
+            positions,
+            observe,
+        )
     }
 
     /// 出力の WAV だけを作る変換。
@@ -467,30 +508,14 @@ fn render(
             check_paths(request, loaded)?;
         }
     }
-    let engine = match chain {
-        None => engine::create(request.engine_policy),
-        Some(settings) => engine::create_with(request.engine_policy, &|hrtf| {
-            Box::new(Chain::new(hrtf, settings))
-        }),
-    };
-    let engine = engine.map_err(JobError::Engine)?;
-    let gain = match chain {
-        None => request.gain,
-        Some(_) => GainDb::UNITY,
-    };
+    let (engine, gain) = prepare(request.engine_policy, chain, request.gain)?;
     let options = WriteOptions {
         input: Some(&request.input),
         overwrite: request.overwrite,
         ..WriteOptions::default()
     };
     let writer = WavWriter::create(&request.output, options)?;
-    // 長い入力を処理してから上限で失敗しないように、先に確かめる。
-    let tail = match request.tail {
-        TailMode::Preserve => engine.processor.timing().tail_frames,
-        TailMode::Trim => 0,
-    };
-    let tail = u64::try_from(tail).unwrap_or(u64::MAX);
-    writer.ensure_capacity(reader.frames().saturating_add(tail))?;
+    writer.ensure_capacity(expected_frames(reader.frames(), &engine, request.tail))?;
 
     let session = Session {
         reader,
