@@ -23,7 +23,7 @@
 | アプリアイコン 16 ファイル | する | 未確認 | crates.io の create-tauri-app 4.8.0 の crate を取得し、SHA-256 の一致を確認。商標としての利用条件が未確認 |
 | Geist Variable フォント | する | 確認済み | npm の package 同梱の LICENSE（OFL-1.1）。hash は `pnpm-lock.yaml` の integrity とビルド出力の SHA-256 |
 | Steam Audio SDK | する（macOS の配布物だけ） | 未確認 | 展開した zip の `THIRDPARTY.md`。SDK 本体はタグの `LICENSE.md`（Apache-2.0）。`texts/Apache-2.0.txt` は同じ license の標準の本文 |
-| Steam Audio の内蔵 HRTF | する（libphonon に内蔵） | 未確認 | 元データと利用条件を示す資料が未確認 |
+| Steam Audio の内蔵 HRTF | する（libphonon に内蔵） | 未確認 | 元データが CIPIC の subject 124 であることと、その利用条件の文を確認。配布元の原文と、配布してよいかの判断が残る（[調べた結果](web-distribution.md)） |
 | 音声 fixture | しない | 確認済み | 本リポジトリの generator が作る。外部音源はない |
 | 音響回帰の固定入力と baseline | しない | 確認済み | 入力は本リポジトリの generator、baseline は代替 processor の出力。内蔵 HRTF を畳み込んだ出力は、公開の条件が未確認なので置いていない |
 | 追加の HRIR | なし | — | 追加していない。足すときは台帳に `kind: "hrir"` の項目を作る |

@@ -170,7 +170,7 @@
       ],
       "distributed": true,
       "status": "unconfirmed",
-      "unconfirmed": "内蔵 HRTF の元データと利用条件を示す資料は未確認。THIRDPARTY.md の CIPIC HRTF Database の謝辞が内蔵 HRTF を指すかも未確認。下の本文は SDK のもので、内蔵 HRTF の条件を示すとは確認していない。",
+      "unconfirmed": "元データは CIPIC HRTF Database の subject 124 で、THIRDPARTY.md の「CIPIC HRTF Database」に利用条件がある（docs/licenses/web-distribution.md）。配布元の原文、変更したデータの再配布の扱いは未確認で、この条件で配布してよいかは決めていない。",
       "files": [
         {
           "path": "lib/osx/libphonon.dylib",
