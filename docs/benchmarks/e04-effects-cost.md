@@ -18,8 +18,8 @@ Issue #79、`e04-asmr-dsp` の effect-evaluation。基準実機の測定は未�
 | --- | --- | --- | --- | --- | --- |
 | reverb OFF | 240 | 0 | 4.3 | 52.9 | 187.3 |
 | reverb ON | 240 | 96000 | 7.6 | 50.1 | 1022.9 |
-| reverb OFF + EQ crossfade | 240 | 0 | 4.5 | 70.8 | 953.7 |
-| reverb ON + EQ crossfade | 240 | 96000 | 11.1 | 77.2 | 832.5 |
+| reverb OFF + EQ crossfade | 240 | 1044 | 4.5 | 70.8 | 953.7 |
+| reverb ON + EQ crossfade | 240 | 97044 | 11.1 | 77.2 | 832.5 |
 
 最悪値は 1 回の測定の最大で、VM の割り込みやほかの負荷を含む。
 
