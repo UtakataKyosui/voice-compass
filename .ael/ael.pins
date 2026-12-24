@@ -916,6 +916,13 @@
         }
       }
     },
+    "invariant.web_audio_never_leaves_the_browser": {
+      "verifier_files": {
+        "tests/web-render/ui-check.mjs": {
+          "content_hash": "605364e44c6747032a326506e6ccc22bdfc55ec7a17b88876f0ca782270f8b8e"
+        }
+      }
+    },
     "invariant.web_failure_exposes_no_partial_output": {
       "verifier_files": {
         "src/platform/web-render/renderer.test.ts": {
@@ -923,6 +930,12 @@
         },
         "src/platform/web-render/run.test.ts": {
           "content_hash": "cd49b905c6aaa5fcea33be2a5f77556681047a11c8f4009f9b6b8ca85cfd52be"
+        },
+        "tests/web-render/check.mjs": {
+          "content_hash": "403fadf0bbb9f668e312b0558138c8c81a01cc19a3a1e26295955ef34ce6f169"
+        },
+        "tests/web-render/ui-check.mjs": {
+          "content_hash": "605364e44c6747032a326506e6ccc22bdfc55ec7a17b88876f0ca782270f8b8e"
         }
       }
     },

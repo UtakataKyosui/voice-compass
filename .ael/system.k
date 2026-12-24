@@ -1787,7 +1787,7 @@ ael.Invariant("web_audio_never_leaves_the_browser") {
     category = "security"
     title = "音声をブラウザの外に送らない"
     statement = "Web 版は入力、出力、ファイル名、変換の設定をブラウザの外に送らない。"
-    description = "Content Security Policy で通信先を配信元だけにし、変換の間に通信がないことをブラウザのテストで確かめる。テストは未整備（e08-web-render の D9、Issue #198）。"
+    description = "Content Security Policy で通信先を配信元だけにし、変換の間に通信がないことをブラウザのテストで確かめる（e08-web-render の D9、Issue #206）。"
     scope = [ref.component("web_render"), ref.interface("web_render_worker")]
 }
 
@@ -1795,7 +1795,7 @@ ael.Invariant("web_failure_exposes_no_partial_output") {
     category = "safety"
     title = "途中の出力を渡さない"
     statement = "Web 版で失敗したか取り消した変換は、途中までの出力を試聴も保存もできる状態にしない。"
-    description = "テストは未整備（e08-web-render の browser-render、Issue #198）。"
+    description = "偽の Worker を使うテストと、実際の wasm を使うブラウザのテストで確かめる（e08-web-render の browser-render、Issue #204、#206）。"
     scope = [ref.component("web_render"), ref.interface("web_render_worker")]
 }
 
@@ -1819,15 +1819,18 @@ ael.Assumption("e08_builtin_hrtf_may_be_served_on_the_web") {
 }
 
 impl.Bind(ref.invariant("web_audio_never_leaves_the_browser")) {
-    unverified = [impl.Gap { reason = "Web 版が未実装。変換の間に通信がないことを確かめるブラウザのテストを、画面を作る PR で足す（08-09）" }]
+    verified_by = [impl.file("tests/web-render/ui-check.mjs")]
+    unverified = [impl.Gap { reason = "確かめたのは Chromium だけ。HTML の CSP は Worker に効かないので、公開先の HTTP ヘッダでの確認が残る（Issue #202、#203）" }]
 }
 
 impl.Bind(ref.invariant("web_failure_exposes_no_partial_output")) {
     verified_by = [
         impl.file("src/platform/web-render/run.test.ts")
         impl.file("src/platform/web-render/renderer.test.ts")
+        impl.file("tests/web-render/check.mjs")
+        impl.file("tests/web-render/ui-check.mjs")
     ]
-    unverified = [impl.Gap { reason = "実際の wasm とブラウザでの確認は tests/web-render/check.mjs で行い、まだ CI で動かない（08-08）。試聴と保存の画面は未実装（08-09）" }]
+    unverified = [impl.Gap { reason = "確かめたのは Chromium だけ（Issue #202）" }]
 }
 
 impl.Bind(ref.component("web_render")) {
