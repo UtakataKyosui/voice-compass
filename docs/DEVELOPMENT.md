@@ -130,7 +130,7 @@ HRTF ありの wasm と変換後の WAV には内蔵 HRTF が
 対応ブラウザは人が確かめます。手順と記録は [release/web-browsers.md](release/web-browsers.md) にあります。
 
 Web 用のビルドは、通信先を配信元だけにする Content Security Policy を HTML に入れます。Worker には
-HTML の指定が効かないので、公開するときは同じ内容を HTTP ヘッダでも返してください。
+HTML の指定が効かないので、同じ内容の HTTP ヘッダを `dist-web/_headers` にも書きます（[配信の手順](release/web-site.md)）。
 
 ### コード品質
 

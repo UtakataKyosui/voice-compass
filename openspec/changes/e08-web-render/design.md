@@ -56,6 +56,11 @@ Web ページに wasm を置くと内蔵 HRTF を配布することになる。#
 
 確認の結果、内蔵 HRTF のまま、著作権表示を付けて公開すると決めた（2026-12-24、`docs/licenses/web-distribution.md`）。著作権表示は Web 用のビルドで静的なページにし、変換中の結果を失わないように別のタブで開く。公開の workflow は公開先を決めてから作る。
 
+### D11. 公開先は Cloudflare Workers の静的ファイル
+Worker には HTML の CSP が効かないので、CSP を HTTP ヘッダで返せる公開先が要る。Cloudflare Workers は `_headers` で返せる。GitHub Pages は設定できないという報告があるので選ばない。
+
+`_headers` は HTML と同じ値から Web 用のビルドで作り、2 つの内容がずれないようにする。公開を決めるまで、配置しても外から開けない設定にしておく。
+
 ## Risks / Trade-offs
 
 - [Safari と Firefox で動かない、または遅い] → 08-05 で確かめる。記録がないものは「未確認」と表示する
@@ -68,4 +73,4 @@ Web ページに wasm を置くと内蔵 HRTF を配布することになる。#
 
 - 対応と表示するブラウザの範囲。スマートフォンを含めるか
 - 入力の長さの上限。08-05 で測ってから決める
-- 公開先（候補は `docs/licenses/web-distribution.md`）
+- 公開する URL
