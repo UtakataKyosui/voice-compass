@@ -113,12 +113,17 @@ Linux x64）は分けています。
 
 `vp run build:web` は、Tauri を使わない Web 版の画面を `dist-web/` に出力します。環境に頼む処理は
 `src/platform/desktop.ts` にまとめてあり、このビルドでは `src/platform/web.ts` に差し替わります。
-Tauri の API を画面から直接 import しないでください。Web 版の画面からの変換はまだできません（Issue #206）。
+Tauri の API を画面から直接 import しないでください。手元で試すには、ビルドの後に wasm を `dist-web/wasm/` に
+作り（ビルドは `dist-web/` を空にするので、この順にします）、`vp preview --outDir dist-web` で開きます。
 
 変換の本体は `crates/web-render` で、`src/platform/web-render/` の Web Worker から呼びます。wasm は
 `crates/web-render/build-wasm.sh` で作り、`vp run check:web-render` で Chromium の Worker での動作を
-ネイティブ版と比べます（使い方は各ファイルの先頭）。HRTF ありの wasm と変換後の WAV には内蔵 HRTF が
+ネイティブ版と比べます。`vp run check:web-ui` は、画面の操作、保存した WAV、通信先を確かめます
+（使い方は各ファイルの先頭）。HRTF ありの wasm と変換後の WAV には内蔵 HRTF が
 含まれるので、リポジトリにも artifact にも置かないでください（Issue #203）。
+
+Web 用のビルドは、通信先を配信元だけにする Content Security Policy を HTML に入れます。Worker には
+HTML の指定が効かないので、公開するときは同じ内容を HTTP ヘッダでも返してください。
 
 ### コード品質
 

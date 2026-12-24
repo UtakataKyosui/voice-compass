@@ -124,7 +124,7 @@ export function TemplateControl() {
           onChange={(count) => change({ count })}
         />
       )}
-      {platform.capabilities.files && (
+      {platform.capabilities.output === "path" && (
         <div className="col-span-full">
           <Button size="sm" variant="outline" disabled={json === null} onClick={() => void write()}>
             軌跡を JSON に書き出す

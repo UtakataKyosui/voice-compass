@@ -1,19 +1,26 @@
 import { ErrorNotice } from "@/components/error-notice";
 import { Gauge } from "@/components/gauge";
+import { RenderResult } from "@/components/render-result";
 import { Button } from "@/components/ui/button";
 import type { RenderState } from "@/ipc/types";
+import platform from "@/platform/desktop";
 import { useRender } from "@/state/render";
+
+const choosesOutput = platform.capabilities.output === "path";
 
 const STATE_TEXT: Record<RenderState, string> = {
   running: "変換しています",
   completed: "変換が終わりました",
-  cancelled: "取り消しました。出力は変えていません",
+  cancelled: choosesOutput
+    ? "取り消しました。出力は変えていません"
+    : "取り消しました。途中の結果は残っていません",
   failed: "変換できませんでした",
 };
 
 /** 変換の状態、進捗、取消。 */
 export function RenderStatus() {
   const { job, error, cancel, reveal } = useRender();
+  const file = job?.state === "completed" ? platform.renderedFile(job.job_id) : null;
   const percent =
     job && job.total_frames > 0 ? Math.floor((job.processed_frames / job.total_frames) * 100) : 0;
 
@@ -33,12 +40,13 @@ export function RenderStatus() {
             </Button>
           </>
         )}
-        {job?.state === "completed" && (
+        {choosesOutput && job?.state === "completed" && (
           <Button variant="outline" onClick={() => void reveal()}>
             Finder で表示
           </Button>
         )}
       </div>
+      {file && <RenderResult key={file.url} file={file} />}
       {error && <ErrorNotice error={error} />}
       {job?.error && <ErrorNotice error={job.error} />}
     </div>

@@ -5,11 +5,13 @@ import type { Platform } from "@/platform/types";
 
 /** Tauri のデスクトップ版。Tauri の API を使うのはこのファイルだけにする。 */
 const platform: Platform = {
-  capabilities: { files: true, presetEditing: true, settings: true },
+  capabilities: { output: "path", presetEditing: true, settings: true },
   invoke,
   listen: (event, handler) => listen(event, ({ payload }) => handler(payload)),
   openFile: (filters) => open({ filters }),
   saveFile: (filters) => save({ filters }),
+  unsupportedReason: () => null,
+  renderedFile: () => null,
 };
 
 export default platform;
