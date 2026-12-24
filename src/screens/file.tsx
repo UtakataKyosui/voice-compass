@@ -6,7 +6,7 @@ import { PathField } from "@/components/path-field";
 import { PositionControl } from "@/components/position-control";
 import { RenderStatus } from "@/components/render-status";
 import { TemplateControl } from "@/components/template-control";
-import { UnsupportedNotice } from "@/components/unsupported-notice";
+import { WebNotice } from "@/components/web-notice";
 import { Button } from "@/components/ui/button";
 import { toIpcError } from "@/ipc/client";
 import type { IpcError, Placement } from "@/ipc/types";
@@ -24,7 +24,7 @@ const MODES = [
   { mode: "template", label: "移動テンプレート" },
 ] as const;
 
-const { files } = platform.capabilities;
+const choosesOutput = platform.capabilities.output === "path";
 
 export function FileScreen() {
   const { position, setPosition, applied } = useSound();
@@ -43,7 +43,9 @@ export function FileScreen() {
     return json === null ? null : { kind: "trajectory_json", json };
   }
   const chosen = placement();
-  const ready = input !== "" && output !== "" && chosen !== null;
+  const unsupported = platform.unsupportedReason();
+  const ready =
+    input !== "" && (output !== "" || !choosesOutput) && chosen !== null && unsupported === null;
 
   /** 選ばなかった場合は、前の指定を残す。 */
   async function choose(
@@ -69,40 +71,41 @@ export function FileScreen() {
 
   return (
     <div className="flex flex-1 flex-col gap-5">
-      {files ? (
-        <div className="flex flex-col gap-2">
-          <PathField
-            label="入力"
-            note="（48kHz mono の WAV）"
-            action="入力を選ぶ"
-            path={input}
-            disabled={busy}
-            onChoose={() => void choose("input", () => platform.openFile(WAV))}
-          />
-          <PathField
-            label="保存先"
-            action="保存先を選ぶ"
-            path={output}
-            disabled={busy}
-            onChoose={() => void choose("output", () => platform.saveFile(WAV))}
-          />
-          <div className="pl-37">
-            <CheckField
-              checked={overwrite}
+      {!choosesOutput && <WebNotice unsupported={unsupported} />}
+      <div className="flex flex-col gap-2">
+        <PathField
+          label="入力"
+          note="（48kHz mono の WAV）"
+          action="入力を選ぶ"
+          path={input}
+          disabled={busy}
+          onChoose={() => void choose("input", () => platform.openFile(WAV))}
+        />
+        {choosesOutput && (
+          <>
+            <PathField
+              label="保存先"
+              action="保存先を選ぶ"
+              path={output}
               disabled={busy}
-              onChange={(checked) => update({ overwrite: checked })}
-            >
-              保存先にファイルがあれば上書きする
-            </CheckField>
-          </div>
-        </div>
-      ) : (
-        <UnsupportedNotice>Web 版の変換はまだ作っている途中で、使えません。</UnsupportedNotice>
-      )}
+              onChoose={() => void choose("output", () => platform.saveFile(WAV))}
+            />
+            <div className="pl-37">
+              <CheckField
+                checked={overwrite}
+                disabled={busy}
+                onChange={(checked) => update({ overwrite: checked })}
+              >
+                保存先にファイルがあれば上書きする
+              </CheckField>
+            </div>
+          </>
+        )}
+      </div>
       <fieldset className="flex flex-col gap-3" disabled={busy}>
         <legend className="mb-2 text-base font-semibold">方向</legend>
         <div className="flex w-fit gap-1 rounded-lg bg-muted p-1 text-sm">
-          {MODES.filter(({ mode: id }) => files || id !== "trajectory").map((option) => (
+          {MODES.map((option) => (
             <label
               key={option.mode}
               className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-1 has-checked:bg-background has-checked:font-medium has-checked:shadow-sm has-disabled:cursor-not-allowed has-disabled:opacity-60"
@@ -141,19 +144,17 @@ export function FileScreen() {
           preset「{applied.name}」の音の設定（EQ、reverb、音量）を使う
         </CheckField>
       )}
-      {files && (
-        <ActionBar>
-          <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-            <Button size="lg" className="px-4" disabled={busy || !ready} onClick={convert}>
-              変換を開始
-            </Button>
-            <div className="min-w-64 flex-1">
-              <RenderStatus />
-            </div>
+      <ActionBar>
+        <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
+          <Button size="lg" className="px-4" disabled={busy || !ready} onClick={convert}>
+            変換を開始
+          </Button>
+          <div className="min-w-64 flex-1">
+            <RenderStatus />
           </div>
-          {dialogError && <ErrorNotice error={dialogError} />}
-        </ActionBar>
-      )}
+        </div>
+        {dialogError && <ErrorNotice error={dialogError} />}
+      </ActionBar>
     </div>
   );
 }

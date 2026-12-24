@@ -6,12 +6,23 @@ interface FileFilter {
 
 /** 環境（デスクトップ版か Web 版）で使える機能。使えないものは画面に出さない。 */
 interface Capabilities {
-  /** WAV と軌跡のファイルを選び、変換して保存できる。 */
-  files: boolean;
+  /**
+   * 変換の出力の渡し方。`path` は先に選んだ保存先に書く。`download` は完了した後に、画面で試聴して
+   * 保存する。
+   */
+  output: "path" | "download";
   /** 利用者の preset を保存、編集、削除できる。 */
   presetEditing: boolean;
   /** デバイスと診断の Settings 画面がある。 */
   settings: boolean;
+}
+
+/** 画面で試聴して保存できる、完了した変換の出力。 */
+export interface RenderedFile {
+  /** この画面の中だけで有効な URL。 */
+  url: string;
+  /** 保存するときの名前。 */
+  name: string;
 }
 
 /**
@@ -28,4 +39,8 @@ export interface Platform {
   openFile: (filters: FileFilter[]) => Promise<string | null>;
   /** 保存先を選ぶ。選ばなければ `null`。 */
   saveFile: (filters: FileFilter[]) => Promise<string | null>;
+  /** 変換に必要な機能がないときの理由。あれば `null`。 */
+  unsupportedReason: () => string | null;
+  /** `output` が `download` のときの、完了した job の出力。なければ `null`。 */
+  renderedFile: (jobId: number) => RenderedFile | null;
 }
