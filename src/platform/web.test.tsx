@@ -196,6 +196,33 @@ describe("Web 版の変換", () => {
     expect(saveLink()).toBeNull();
   });
 
+  it("asks before leaving only while a result would be lost", async () => {
+    // jsdom はリンクでの保存に対応していないので、ここではクリックだけを確かめる。
+    const leaving = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    render(<App />);
+    expect(leaving(), "始める前").toBe(false);
+    const { user, worker } = await startConversion();
+    expect(leaving(), "変換中").toBe(true);
+    await user.click(button("取消"));
+    expect(leaving(), "取消の後").toBe(false);
+
+    await startConversion(user);
+    workers[1].send({
+      state: "failed",
+      error: { code: "invalid_input", message: "mono ではない", retryable: false, details: null },
+    });
+    expect(leaving(), "失敗の後").toBe(false);
+
+    await startConversion(user);
+    workers[2].send(COMPLETED);
+    await user.click(button("Presets"));
+    expect(leaving(), "保存前は、ほかの画面でも").toBe(true);
+    await user.click(button("File"));
+    await user.click(screen.getByText("WAV を保存"));
+    expect(leaving(), "保存の後").toBe(false);
+    expect(worker.terminated).toBe(true);
+  });
+
   it("reads the chosen trajectory file and keeps the choice when the dialog is closed", async () => {
     const user = userEvent.setup();
     render(<App />);

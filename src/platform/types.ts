@@ -23,6 +23,8 @@ export interface RenderedFile {
   url: string;
   /** 保存するときの名前。 */
   name: string;
+  /** 利用者が保存を始めたことを知らせる。 */
+  onSave: () => void;
 }
 
 /**
