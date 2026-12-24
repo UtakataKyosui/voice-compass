@@ -104,6 +104,10 @@ workspace のルート、`target/` の位置、`Cargo.lock` が 1 個である�
 SDK なしの core 検査（`rust`）と、本物の SDK を使う統合検査（`sdk-integration`。macOS arm64 と
 Linux x64）は分けています。
 
+`web-render` ジョブは、フロントエンドと Rust のどちらかの検査が動く変更で動きます。
+`.github/scripts/web-render.sh` で Web 版の wasm と画面を作り、Chromium での変換をネイティブ版と比べ、
+画面の操作と通信先を確かめます。差の最大はログに出すだけで、合否にしません。
+
 ネイティブ SDK は固定した release asset を取得し、SHA-256 を照合します
 （`.github/scripts/fetch-sdk-asset.sh`）。不一致のときは失敗し、別の版へは
 フォールバックしません。配布物は `target/release/bundle/` に出力します
@@ -119,7 +123,8 @@ Tauri の API を画面から直接 import しないでください。手元で�
 変換の本体は `crates/web-render` で、`src/platform/web-render/` の Web Worker から呼びます。wasm は
 `crates/web-render/build-wasm.sh` で作り、`vp run check:web-render` で Chromium の Worker での動作を
 ネイティブ版と比べます。`vp run check:web-ui` は、画面の操作、保存した WAV、通信先を確かめます
-（使い方は各ファイルの先頭）。HRTF ありの wasm と変換後の WAV には内蔵 HRTF が
+（使い方は各ファイルの先頭）。`.github/scripts/web-render.sh <SDK>` は、これらをまとめて実行します。
+HRTF ありの wasm と変換後の WAV には内蔵 HRTF が
 含まれるので、リポジトリにも artifact にも置かないでください（Issue #203）。
 
 Web 用のビルドは、通信先を配信元だけにする Content Security Policy を HTML に入れます。Worker には
