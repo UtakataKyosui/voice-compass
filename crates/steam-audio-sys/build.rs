@@ -34,6 +34,7 @@ fn main() -> Result<(), String> {
         // 配布物の dylib は x86_64 と arm64 の universal binary。
         ("macos", "x86_64" | "aarch64") => "osx",
         ("windows", "x86_64") => "windows-x64",
+        ("emscripten", "wasm32") => "wasm",
         (os, arch) => {
             return Err(format!(
                 "Steam Audio SDK の配布物は {os}/{arch} に対応していません"
@@ -49,7 +50,13 @@ fn main() -> Result<(), String> {
     }
 
     println!("cargo:rustc-link-search=native={}", lib_dir.display());
-    println!("cargo:rustc-link-lib=dylib=phonon");
+    // wasm の配布物は静的ライブラリだけ。C++ の標準ライブラリは emcc がリンクする。
+    let kind = if target_os == "emscripten" {
+        "static"
+    } else {
+        "dylib"
+    };
+    println!("cargo:rustc-link-lib={kind}=phonon");
     Ok(())
 }
 
