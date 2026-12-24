@@ -1,0 +1,25 @@
+[package]
+name = "web-render"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+description = "ブラウザの Web Worker から呼ぶ WAV の変換（Web 版）"
+
+[features]
+# 既定はオフ。オンにすると HRTF（Steam Audio）で変換する。STEAM_AUDIO_SDK_DIR が必要。
+steam-audio = ["offline-render/steam-audio"]
+
+[dependencies]
+audio-core.workspace = true
+audio-io.workspace = true
+effects.workspace = true
+offline-render.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+
+[dev-dependencies]
+hound = "3.5.1"
+
+[lints]
+workspace = true

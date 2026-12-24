@@ -20,7 +20,8 @@ voice-compass/
 │   ├── spatial-dsp/    # 空間化 DSP
 │   ├── steam-audio-sys/ # Steam Audio の FFI
 │   ├── trajectory/     # 音源の軌跡 JSON の検証と補間
-│   └── voice-compass-cli/ # vc-render（オフライン変換の CLI）
+│   ├── voice-compass-cli/ # vc-render（オフライン変換の CLI）
+│   └── web-render/     # ブラウザの Web Worker で動く変換（wasm）
 ├── src-tauri/          # Tauri アプリ（package: voice-compass、lib: voice_compass_lib）
 ├── src/                # React フロントエンド
 ├── package.json        # vp run build / vp run tauri dev / blaze:* などのスクリプト

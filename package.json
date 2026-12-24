@@ -11,6 +11,7 @@
     "lint:biome": "biome lint src vite.config.ts",
     "lint:fallow": "fallow dead-code --baseline .fallow-baseline.json --fail-on-parse-error",
     "spike:wasm": "node tests/wasm-spike/compare.mjs",
+    "check:web-render": "node tests/web-render/check.mjs",
     "lint:duplicates": "fallow dupes --fail-on-issues",
     "tauri": "tauri",
     "dev:blaze": "tauri dev --runner cargo-blaze",

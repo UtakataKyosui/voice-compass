@@ -1748,7 +1748,7 @@ ael.Decision("e07_macos_arm64_release_with_evidence") {
 }
 
 # ---- E-08 Web 版（OpenSpec change: e08-web-render、Issue #198）----
-# web_render と Web 版の画面はまだない。impl.Bind と verified_by はコードとテストができた PR で足す。
+# Web 版の画面からの変換はまだない。残りの verified_by は、テストができた PR で足す。
 
 ael.Interface("web_render_worker") {
     mechanism = "api"
@@ -1762,7 +1762,7 @@ ael.Component("web_render") {
     runtime = "wasm32_emscripten_module"
     title = "ブラウザ内の変換"
     statement = "crates/web-render。offline_render の変換を WebAssembly にして、Web Worker から呼べる入口を提供する。"
-    description = "JavaScript との受け渡しだけを受け持つ。crate は未作成（e08-web-render の D1、Issue #198）。"
+    description = "JavaScript との受け渡しだけを受け持つ。Worker の側は web_ui の src/platform/web-render にある（e08-web-render の D1、Issue #204）。"
     implements = [ref.interface("web_render_worker")]
     uses = [
         ael.Use(ref.component("offline_render")) { purpose = "パスを使わない変換を呼び、進捗を受け取る（e08-web-render の D1）。" }
@@ -1823,5 +1823,14 @@ impl.Bind(ref.invariant("web_audio_never_leaves_the_browser")) {
 }
 
 impl.Bind(ref.invariant("web_failure_exposes_no_partial_output")) {
-    unverified = [impl.Gap { reason = "crates/web-render が未実装。取消と失敗のテストを、Worker を作る PR で足す（08-07）" }]
+    verified_by = [
+        impl.file("src/platform/web-render/run.test.ts")
+        impl.file("src/platform/web-render/renderer.test.ts")
+    ]
+    unverified = [impl.Gap { reason = "実際の wasm とブラウザでの確認は tests/web-render/check.mjs で行い、まだ CI で動かない（08-08）。試聴と保存の画面は未実装（08-09）" }]
+}
+
+impl.Bind(ref.component("web_render")) {
+    owns = [impl.glob("crates/web-render/**")]
+    code = [impl.symbol("render", "crates/web-render/src/lib.rs")]
 }
