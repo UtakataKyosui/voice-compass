@@ -342,16 +342,6 @@ fn non_finite_stage_output_mutes_and_faults() {
 fn caller_mistakes_do_not_fault_the_chain() {
     let mut chain = prepared(Mock::boxed(0, 0, (1.0, 1.0)), ChainSettings::default(), 128);
     let (mut l, mut r) = (vec![0.0; 128], vec![0.0; 128]);
-    let mut bad = [0.0; 128];
-    bad[3] = 1.5;
-    let error = chain
-        .process(&bad, &mut l, &mut r, &front())
-        .expect_err("範囲外の入力");
-    assert_eq!(
-        (error.code, error.frame),
-        (ErrorCode::NonFiniteSample, Some(3)),
-        "位置を返す"
-    );
     let error = chain
         .process(&[0.0; 64], &mut l, &mut r, &front())
         .expect_err("長さ違い");
@@ -359,6 +349,49 @@ fn caller_mistakes_do_not_fault_the_chain() {
     chain
         .process(&[0.0; 128], &mut l, &mut r, &front())
         .expect("続けられる");
+}
+
+/// 不正な音声入力は、当該 block を無音にして `Faulted` にする
+/// （`docs/AUDIO_PIPELINE.md` の 8、9 節）。`reset` で戻る。
+#[test]
+fn invalid_input_mutes_and_faults() {
+    for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, 1.5, -1.0001] {
+        let mut chain = prepared(Mock::boxed(0, 0, (1.0, 1.0)), ChainSettings::default(), 128);
+        let (mut l, mut r) = (vec![0.0; 128], vec![0.0; 128]);
+        chain
+            .process(&[0.5; 128], &mut l, &mut r, &front())
+            .expect("process");
+        let mut mono = [0.0; 128];
+        mono[5] = bad;
+        l.fill(0.5);
+        r.fill(0.5);
+        let error = chain
+            .process(&mono, &mut l, &mut r, &front())
+            .expect_err("不正な入力");
+        assert_eq!(
+            (error.code, error.frame),
+            (ErrorCode::NonFiniteSample, Some(5)),
+            "{bad}"
+        );
+        assert!(
+            l.iter().chain(&r).all(|v| v.to_bits() == 0),
+            "当該 block は無音: {bad}"
+        );
+        let error = chain
+            .process(&[0.0; 128], &mut l, &mut r, &front())
+            .expect_err("Faulted の process");
+        assert_eq!(error.code, ErrorCode::InvalidState, "{bad}");
+        let error = chain.flush(&mut l, &mut r).expect_err("Faulted の flush");
+        assert_eq!(error.code, ErrorCode::InvalidState, "{bad}");
+        chain.reset().expect("reset で戻る");
+        chain
+            .process(&[0.0; 128], &mut l, &mut r, &front())
+            .expect("復帰後は process できる");
+        assert!(
+            l.iter().chain(&r).all(|v| v.to_bits() == 0),
+            "reset 後は前の入力が limiter の遅延線に残らない: {bad}"
+        );
+    }
 }
 
 #[test]
@@ -939,23 +972,11 @@ fn silent_input_stays_silent_with_every_stage_enabled() {
     );
 }
 
-/// 不正な入力と位置は、段の処理に入る前に拒否し、出力にも状態にも触れない（Issue #101）。
+/// 不正な位置は、段の処理に入る前に拒否し、出力にも状態にも触れない（Issue #101）。
 #[test]
-fn non_finite_input_and_invalid_positions_are_rejected_without_side_effects() {
+fn invalid_positions_are_rejected_without_side_effects() {
     let mut chain = prepared(Mock::boxed(0, 0, (1.0, 1.0)), ChainSettings::default(), 128);
     let (mut l, mut r) = (vec![0.5; 128], vec![0.5; 128]);
-    for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
-        let mut mono = [0.0; 128];
-        mono[5] = bad;
-        let error = chain
-            .process(&mono, &mut l, &mut r, &front())
-            .expect_err("非有限の入力");
-        assert_eq!(
-            (error.code, error.frame),
-            (ErrorCode::NonFiniteSample, Some(5)),
-            "{bad}"
-        );
-    }
     let invalid = [
         Params {
             azimuth_deg: f32::NAN,
@@ -985,6 +1006,6 @@ fn non_finite_input_and_invalid_positions_are_rejected_without_side_effects() {
         .expect("Faulted にならない");
     assert!(
         l.iter().chain(&r).all(|v| v.to_bits() == 0),
-        "拒否した入力は limiter の遅延線に残らない"
+        "拒否した block は limiter の遅延線に残らない"
     );
 }
