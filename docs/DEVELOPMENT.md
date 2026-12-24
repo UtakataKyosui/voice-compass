@@ -127,6 +127,8 @@ Tauri の API を画面から直接 import しないでください。手元で�
 HRTF ありの wasm と変換後の WAV には内蔵 HRTF が
 含まれるので、リポジトリにも artifact にも置かないでください（Issue #203）。
 
+対応ブラウザは人が確かめます。手順と記録は [release/web-browsers.md](release/web-browsers.md) にあります。
+
 Web 用のビルドは、通信先を配信元だけにする Content Security Policy を HTML に入れます。Worker には
 HTML の指定が効かないので、公開するときは同じ内容を HTTP ヘッダでも返してください。
 
