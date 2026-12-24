@@ -13,6 +13,7 @@ name: CI
 # | 共通 workflow・設定（上記以外、例: ci.yml, package.json）   | run      | run  | run                      | run                    |
 # | docs のみ（README.md, LICENSE, docs/**）                    | skip     | skip | skip                     | run                    |
 #
+# web-render は frontend 列か rust 列のどちらかが run なら動く（画面と変換の両方を使うため）。
 # base を判定できない push・schedule・workflow_dispatch は frontend と rust の両方を実行する。
 # ael ジョブ（AEL の仕様検査）は差分によらず常に実行する。
 # 任意のジョブ失敗（skip は除く）で auto-merge-plugin は動かない。
@@ -20,6 +21,7 @@ name: CI
 # macOS arm64 と Linux x64）は分離する。mock だけが通った CI を HRTF の合格にしない。
 # sdk-integration は src-tauri の feature steam-audio のビルドと、本物の HRTF を使う変換のテストも実行する。
 # sdk-integration は Rust の差分があるときだけ動く。runner の結果は基準実機の合格や主観評価の代わりにしない。
+# web-render は Web 版の wasm を作り、Chromium でネイティブ版と比べる。wasm と変換後の WAV は残さない。
 on:
   pull_request:
   push:
@@ -33,6 +35,11 @@ env:
   # 固定した SDK の版。cache key と取得 URL に使う。版を変えるときは hash、FFI、smoke の期待値も変える。
   NATIVE_SDK_VERSION: "4.8.1"
   NATIVE_SDK_SHA256: 4a0aa5ec1176f38f0b0993a37c2259d9e86f27e22d5e24f83ec4c3cb9a1d5449
+  # Web 版のビルドに使う emsdk（タグ 4.0.10 の commit）と、確認に使う Playwright。Chromium の版は
+  # Playwright の版で決まる。PFFFT と libmysofa の版は tests/wasm-spike/build-deps.sh で固定している。
+  EMSDK_VERSION: "4.0.10"
+  EMSDK_COMMIT: 62a853cd3b3134398ce85cde8bb5cbb2ef0194cb
+  PLAYWRIGHT_VERSION: "1.63.0"
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -226,6 +233,60 @@ jobs:
           path: ${{ runner.temp }}/sdk-logs
           if-no-files-found: error
           retention-days: 30
+  web-render:
+    # wasm、変換後の WAV、cargo の target には内蔵 HRTF が入る。配布の条件を確かめるまで（Issue #203）、
+    # artifact にも、fork の PR から読める cache にも保存しない。
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@v1.23.1
+        with:
+          node-version: "24.22.1"
+          cache: true
+      - run: vp install --frozen-lockfile
+      # 配布元の zip そのもの。sdk-integration と同じ key を使う。
+      - uses: actions/cache@v6.1.0
+        id: sdk-cache
+        with:
+          path: ${{ runner.temp }}/steamaudio.zip
+          key: steam-audio-sdk-${{ runner.os }}-${{ env.NATIVE_SDK_VERSION }}-${{ env.NATIVE_SDK_SHA256 }}
+      - name: Fetch Steam Audio SDK
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
+        run: >-
+          .github/scripts/fetch-sdk-asset.sh
+          "https://github.com/ValveSoftware/steam-audio/releases/download/v$NATIVE_SDK_VERSION/steamaudio_$NATIVE_SDK_VERSION.zip"
+          "$NATIVE_SDK_SHA256" "$RUNNER_TEMP/steamaudio.zip"
+      - name: Unpack SDK
+        run: |
+          # cache から復元した zip も、展開する前に照合する。
+          echo "$NATIVE_SDK_SHA256  $RUNNER_TEMP/steamaudio.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/steamaudio.zip" -d "$RUNNER_TEMP/sdk"
+      - name: Install Emscripten
+        run: |
+          git init -q "$RUNNER_TEMP/emsdk"
+          cd "$RUNNER_TEMP/emsdk"
+          git fetch -q --depth 1 https://github.com/emscripten-core/emsdk.git "$EMSDK_COMMIT"
+          git checkout -q --detach FETCH_HEAD
+          ./emsdk install "$EMSDK_VERSION"
+          ./emsdk activate "$EMSDK_VERSION"
+          echo "$RUNNER_TEMP/emsdk/upstream/emscripten" >> "$GITHUB_PATH"
+      - run: rustup target add wasm32-unknown-emscripten
+      # リポジトリの依存には加えず、外に入れて NODE_PATH で渡す。
+      - name: Install Playwright
+        run: |
+          mkdir "$RUNNER_TEMP/playwright"
+          cd "$RUNNER_TEMP/playwright"
+          npm install --no-audit --no-fund --save-exact "playwright@$PLAYWRIGHT_VERSION"
+          node_modules/.bin/playwright install --with-deps --only-shell chromium
+          echo "NODE_PATH=$RUNNER_TEMP/playwright/node_modules" >> "$GITHUB_ENV"
+      - run: .github/scripts/web-render.sh "$RUNNER_TEMP/sdk/steamaudio"
   rust-coverage:
     # 行カバレッジを測る。閾値はまだ設けず、lcov と要約を出すだけにする。
     # Tauri（src-tauri）は WebView とフロントのビルドが要るので外し、default-members の crate を測る。
@@ -401,6 +462,7 @@ jobs:
       - frontend
       - rust
       - sdk-integration
+      - web-render
       - rust-coverage
       - rust-msrv
       - rust-deny
