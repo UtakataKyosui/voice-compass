@@ -19,4 +19,8 @@
 
 #### Scenario: 追加のライブラリ
 - **WHEN** 公開用のビルドの著作権表示を開く
-- **THEN** Steam Audio、内蔵 HRTF、PFFFT、libmysofa、zlib の表示がある
+- **THEN** Steam Audio、内蔵 HRTF、Google Spherical Harmonics Library、FlatBuffers、PFFFT、libmysofa、zlib、Emscripten と標準ライブラリ、Rust の crate と標準ライブラリ、画面のライブラリの表示がある
+
+#### Scenario: 変換中に開く
+- **WHEN** 変換中に著作権表示を開く
+- **THEN** 別のタブに開き、変換は続く

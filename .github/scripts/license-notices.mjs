@@ -286,11 +286,11 @@ export function checkBundle(root, bundle, { deps } = {}) {
 }
 
 // cargo metadata の resolve から、workspace の member が通常の依存で到達する外部 crate を返す。
-// dev 依存と build 依存は配布物に入らないのでたどらない。
-export function rustPackages(metadata) {
+// dev 依存と build 依存は配布物に入らないのでたどらない。roots は、たどり始める member の id。
+export function rustPackages(metadata, roots = metadata.workspace_members) {
   const nodes = new Map(metadata.resolve.nodes.map((node) => [node.id, node]));
-  const seen = new Set(metadata.workspace_members);
-  const queue = [...metadata.workspace_members];
+  const seen = new Set(roots);
+  const queue = [...roots];
   while (queue.length > 0) {
     for (const dep of nodes.get(queue.pop()).deps) {
       if (!seen.has(dep.pkg) && dep.dep_kinds.some((kind) => kind.kind === null)) {
@@ -358,16 +358,27 @@ function run(command, args, cwd) {
   });
 }
 
-function generateDependencyNotices(root) {
-  const host = /^host: (.+)$/m.exec(run("rustc", ["-vV"], root))[1];
+// `target` 向けの Rust の依存。`member` を渡すと、その crate を `features` 付きで使うときの依存に絞る。
+export function rustDependencies(root, target, { member, features = [] } = {}) {
+  const selected = member
+    ? ["--manifest-path", `${member}/Cargo.toml`, "--features", features.join(",")]
+    : [];
   const metadata = JSON.parse(
     run(
       "cargo",
-      ["metadata", "--format-version", "1", "--locked", "--filter-platform", host],
+      ["metadata", "--format-version", "1", "--locked", "--filter-platform", target, ...selected],
       root,
     ),
   );
-  const rust = rustPackages(metadata).map((item) => ({
+  const roots = member
+    ? metadata.packages
+        .filter((item) => item.manifest_path === path.join(metadata.workspace_root, member, "Cargo.toml"))
+        .map((item) => item.id)
+    : undefined;
+  if (roots?.length === 0) {
+    throw new Error(`workspace に crate がありません: ${member}`);
+  }
+  return rustPackages(metadata, roots).map((item) => ({
     ecosystem: "crate",
     name: item.name,
     version: item.version,
@@ -375,11 +386,15 @@ function generateDependencyNotices(root) {
     url: `https://crates.io/crates/${item.name}/${item.version}`,
     texts: licenseTexts(path.dirname(item.manifest_path), item.license_file),
   }));
+}
+
+// 画面に使う JavaScript の依存。
+export function javascriptDependencies(root) {
   // `vp pm licenses` は package.json の vp（1.0.0）にないので、vp が用意する pnpm を直接呼ぶ。
   const list = (flags) =>
     javascriptPackages(JSON.parse(run("pnpm", ["licenses", "list", ...flags, "--json"], root)));
   const bundled = new Set(loadLedger(root).bundledDevDependencies ?? []);
-  const javascript = [...list(["--prod"]), ...list(["--dev"]).filter((x) => bundled.has(x.name))].map(
+  return [...list(["--prod"]), ...list(["--dev"]).filter((x) => bundled.has(x.name))].map(
     (item) => ({
       ecosystem: "npm",
       name: item.name,
@@ -389,6 +404,12 @@ function generateDependencyNotices(root) {
       texts: licenseTexts(item.dir),
     }),
   );
+}
+
+function generateDependencyNotices(root) {
+  const host = /^host: (.+)$/m.exec(run("rustc", ["-vV"], root))[1];
+  const rust = rustDependencies(root, host);
+  const javascript = javascriptDependencies(root);
   const packages = [...rust, ...javascript].sort((a, b) =>
     `${a.ecosystem} ${a.name} ${a.version}`.localeCompare(`${b.ecosystem} ${b.name} ${b.version}`, "en"),
   );
