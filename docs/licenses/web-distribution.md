@@ -101,4 +101,4 @@ C の候補は SADIE II（ヨーク大学）です。Steam Audio のタグには
 決まった後に、次を行います。
 
 - 公開した URL でも、Worker から配信元以外へ通信できないことを確かめる（手元の配信では確認済み）。
-- `tasks.md` の 3.2 と、AEL の仮定 `e08_builtin_hrtf_may_be_served_on_the_web` を、決めた内容に合わせる。
+- `tasks.md` の 3.2 を、決めた内容に合わせる。
