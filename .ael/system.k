@@ -1746,3 +1746,82 @@ ael.Decision("e07_macos_arm64_release_with_evidence") {
     }
     governs = [ref.component("desktop_shell"), ref.component("render_cli")]
 }
+
+# ---- E-08 Web 版（OpenSpec change: e08-web-render、Issue #198）----
+# web_render と Web 版の画面はまだない。impl.Bind と verified_by はコードとテストができた PR で足す。
+
+ael.Interface("web_render_worker") {
+    mechanism = "api"
+    compatibility = "Web 用のビルドで web_ui と web_render を同時に配信する。メッセージの形を変えるときは両側を同じ PR で直す"
+    title = "Web Worker の変換メッセージ"
+    statement = "web_ui が Web Worker に変換を頼み、web_render が進捗、完了、失敗を返す境界。"
+    description = "取消は Worker の終了で行い、完了の通知が届いた出力だけを画面に渡す（e08-web-render の D4、Issue #198）。"
+}
+
+ael.Component("web_render") {
+    runtime = "wasm32_emscripten_module"
+    title = "ブラウザ内の変換"
+    statement = "crates/web-render。offline_render の変換を WebAssembly にして、Web Worker から呼べる入口を提供する。"
+    description = "JavaScript との受け渡しだけを受け持つ。crate は未作成（e08-web-render の D1、Issue #198）。"
+    implements = [ref.interface("web_render_worker")]
+    uses = [
+        ael.Use(ref.component("offline_render")) { purpose = "パスを使わない変換を呼び、進捗を受け取る（e08-web-render の D1）。" }
+        ael.Use(ref.component("dsp_core")) { purpose = "位置と音の設定をデスクトップ版と同じ型と範囲で検証する。" }
+        ael.Use(ref.component("trajectory")) { purpose = "軌跡 JSON をデスクトップ版と同じ規則で読む。" }
+        ael.Use(ref.component("audio_io")) { purpose = "WAV を区切って読み書きし、エラーを分類する（e08-web-render の D5）。" }
+    ]
+    forbids = [
+        ael.Forbid(ref.component("desktop_shell")) { reason = "Issue #198（D1）: Web 版は Tauri を含まない。" }
+        ael.Forbid(ref.component("render_cli")) { reason = "Issue #198（D1）: 仮想ファイルシステムと CLI の引数を通さず、変換を直接呼ぶ。" }
+        ael.Forbid(ref.component("live_audio")) { reason = "Issue #198: ブラウザでのリアルタイム処理は範囲外。" }
+        ael.Forbid(ref.component("live_record")) { reason = "Issue #198: ブラウザでの録音は範囲外。" }
+    ]
+    preserves = [
+        ref.invariant("web_audio_never_leaves_the_browser")
+        ref.invariant("web_failure_exposes_no_partial_output")
+        ref.invariant("no_silent_hrtf_substitute")
+    ]
+}
+
+ael.Invariant("web_audio_never_leaves_the_browser") {
+    category = "security"
+    title = "音声をブラウザの外に送らない"
+    statement = "Web 版は入力、出力、ファイル名、変換の設定をブラウザの外に送らない。"
+    description = "Content Security Policy で通信先を配信元だけにし、変換の間に通信がないことをブラウザのテストで確かめる。テストは未整備（e08-web-render の D9、Issue #198）。"
+    scope = [ref.component("web_render"), ref.interface("web_render_worker")]
+}
+
+ael.Invariant("web_failure_exposes_no_partial_output") {
+    category = "safety"
+    title = "途中の出力を渡さない"
+    statement = "Web 版で失敗したか取り消した変換は、途中までの出力を試聴も保存もできる状態にしない。"
+    description = "テストは未整備（e08-web-render の browser-render、Issue #198）。"
+    scope = [ref.component("web_render"), ref.interface("web_render_worker")]
+}
+
+ael.Decision("e08_browser_only_render_in_worker") {
+    title = "ブラウザの Worker だけで変換する"
+    statement = "Web 版は offline_render を wasm32-unknown-emscripten でビルドし、スレッドなしの Web Worker で変換し、取消は Worker の終了で行う。"
+    rationale = "Issue #198 の方針。#199 の試作で、スレッドなしの Chromium でネイティブ版との差が最大 1.8e-7 だった。SharedArrayBuffer 用の HTTP ヘッダも要らない。"
+    rejected_alternatives = {
+        "vc_render_in_virtual_fs" = "入出力の全体が wasm のメモリに載り、ハードリンクがないため上書きしない保存が失敗する。"
+        "shared_memory_cancel_flag" = "SharedArrayBuffer が要り、COOP と COEP を返せる公開先に限られる。"
+        "server_side_render" = "音声をサーバーに送ることになり、#198 の方針に反する。"
+    }
+    governs = [ref.component("web_render"), ref.interface("web_render_worker")]
+}
+
+ael.Assumption("e08_builtin_hrtf_may_be_served_on_the_web") {
+    title = "内蔵 HRTF の Web 配布"
+    statement = "Steam Audio の内蔵 HRTF を含む wasm を、公開の Web ページから配布できる。"
+    description = "条件は未確認。確認の記録ができるまで公開しない（e08-web-render の D10、Issue #198）。"
+    if_broken = "Web 版を公開できず、条件の明確な HRTF データを使う別の処理が要る。"
+}
+
+impl.Bind(ref.invariant("web_audio_never_leaves_the_browser")) {
+    unverified = [impl.Gap { reason = "Web 版が未実装。変換の間に通信がないことを確かめるブラウザのテストを、画面を作る PR で足す（08-09）" }]
+}
+
+impl.Bind(ref.invariant("web_failure_exposes_no_partial_output")) {
+    unverified = [impl.Gap { reason = "crates/web-render が未実装。取消と失敗のテストを、Worker を作る PR で足す（08-07）" }]
+}
