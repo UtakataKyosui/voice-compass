@@ -21,7 +21,9 @@ fetch mysofa https://github.com/hoene/libmysofa.git dd315a8ec1fee7193d40e4a59b12
 
 simd="-O3 -msimd128 -mfpu=neon -D__arm__=1"
 
+# PFFFT は CMake 2.8 向けに書かれていて、CMake 4 は最低の版を 3.5 と指定しないと受け付けない。
 emcmake cmake -S "$work/pffft" -B "$work/build-pffft" -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
   -DEMSCRIPTEN_SYSTEM_PROCESSOR=armv7l \
   -DPFFFT_USE_TYPE_DOUBLE=OFF -DPFFFT_USE_FFTPACK=OFF \
   -DPFFFT_USE_BENCH_GREEN=OFF -DPFFFT_USE_BENCH_KISS=OFF -DPFFFT_USE_BENCH_POCKET=OFF \
