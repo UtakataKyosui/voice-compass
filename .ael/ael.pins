@@ -916,6 +916,16 @@
         }
       }
     },
+    "invariant.web_failure_exposes_no_partial_output": {
+      "verifier_files": {
+        "src/platform/web-render/renderer.test.ts": {
+          "content_hash": "ff494841be3b789c5300ebc0d180831cf478ac8108014ce3e53e7aa1d370eec0"
+        },
+        "src/platform/web-render/run.test.ts": {
+          "content_hash": "cd49b905c6aaa5fcea33be2a5f77556681047a11c8f4009f9b6b8ca85cfd52be"
+        }
+      }
+    },
     "component.desktop_shell": {
       "signatures": {
         "src-tauri::src::lib::run": {
@@ -941,6 +951,14 @@
         "crates::offline-render::src::job::render_file_observed": {
           "file": "crates/offline-render/src/job.rs",
           "signature_hash": "c59a4f2610bf8c115c532dda40fca73e4f79be2acc0c8cfedcdab4bdc26cdc2e"
+        }
+      }
+    },
+    "component.web_render": {
+      "signatures": {
+        "crates::web-render::src::lib::render": {
+          "file": "crates/web-render/src/lib.rs",
+          "signature_hash": "a3e946f4115355d9cffb7063c6f45bf2461023367dd391e08af2e4ce58438aac"
         }
       }
     },
