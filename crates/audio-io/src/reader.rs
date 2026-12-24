@@ -22,14 +22,14 @@ pub enum InputFormat {
 ///
 /// hound は「データが途中で終わる」ことも `io::Error` で返すので、OS の失敗と区別するために使う。
 #[derive(Debug)]
-struct Source {
-    file: BufReader<File>,
+struct Source<R> {
+    input: BufReader<R>,
     failure: Arc<OnceLock<(io::ErrorKind, String)>>,
 }
 
-impl Read for Source {
+impl<R: Read> Read for Source<R> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        self.file.read(buf).inspect_err(|error| {
+        self.input.read(buf).inspect_err(|error| {
             if error.kind() != io::ErrorKind::Interrupted {
                 // 2 回目以降の失敗は、最初の原因を残せばよいので捨てる。
                 let _ = self.failure.set((error.kind(), error.to_string()));
@@ -38,16 +38,16 @@ impl Read for Source {
     }
 }
 
-/// 入力 WAV の reader。
-pub struct WavReader {
-    inner: hound::WavReader<Source>,
+/// 入力 WAV の reader。既定はファイルから読む。
+pub struct WavReader<R = File> {
+    inner: hound::WavReader<Source<R>>,
     failure: Arc<OnceLock<(io::ErrorKind, String)>>,
     format: InputFormat,
     frames: u64,
     position: u64,
 }
 
-impl std::fmt::Debug for WavReader {
+impl<R> std::fmt::Debug for WavReader<R> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("WavReader")
             .field("format", &self.format)
@@ -74,13 +74,13 @@ fn map_error(
 }
 
 /// 先頭 4 バイトで RF64（BW64）を判定してから、位置を先頭に戻す。
-fn reject_rf64(file: &mut BufReader<File>) -> Result<(), WavError> {
+fn reject_rf64<R: Read + Seek>(input: &mut BufReader<R>) -> Result<(), WavError> {
     let mut magic = Vec::with_capacity(4);
-    file.by_ref().take(4).read_to_end(&mut magic)?;
+    input.by_ref().take(4).read_to_end(&mut magic)?;
     if magic == b"RF64" || magic == b"BW64" {
         return Err(WavError::Rf64);
     }
-    file.seek(SeekFrom::Start(0))?;
+    input.seek(SeekFrom::Start(0))?;
     Ok(())
 }
 
@@ -90,11 +90,23 @@ impl WavReader {
     /// # Errors
     /// 対応外の形式、壊れた header、空の入力は入力の誤り。開けない、読めない場合は `Io`。
     pub fn open(path: &Path) -> Result<Self, WavError> {
-        let mut file = BufReader::new(File::open(path)?);
-        reject_rf64(&mut file)?;
+        Self::from_source(File::open(path)?)
+    }
+}
+
+impl<R: Read + Seek> WavReader<R> {
+    /// `input` の先頭から読み、header を検査する。音声データはまだ読まない。
+    ///
+    /// ファイルのパスがない入力（ブラウザで選んだファイルなど）に使う。
+    ///
+    /// # Errors
+    /// [`open`](WavReader::open) と同じ。
+    pub fn from_source(input: R) -> Result<Self, WavError> {
+        let mut input = BufReader::new(input);
+        reject_rf64(&mut input)?;
         let failure = Arc::new(OnceLock::new());
         let source = Source {
-            file,
+            input,
             failure: Arc::clone(&failure),
         };
         let inner = hound::WavReader::new(source).map_err(|error| {
